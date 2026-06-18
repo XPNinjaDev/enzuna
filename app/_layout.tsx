@@ -1,56 +1,107 @@
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { DatabaseProvider } from '@/contexts/DatabaseContext';
+import { theme } from '@/constants/theme';
+import {
+  configureNotificationHandler,
+  handleColdStartNotification,
+  rescheduleAllNotifications,
+  subscribeToNotificationResponses,
+} from '@/lib/notifications';
+import { isOnboardingComplete } from '@/lib/storage';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+export { ErrorBoundary } from 'expo-router';
 
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
-
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+  const [bootstrapped, setBootstrapped] = useState(false);
+  const router = useRouter();
+  const segments = useSegments();
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    async function bootstrap() {
+      setBootstrapped(true);
+      await SplashScreen.hideAsync();
     }
-  }, [loaded]);
 
-  if (!loaded) {
-    return null;
+    bootstrap().catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    configureNotificationHandler().catch(console.error);
+    const unsubscribe = subscribeToNotificationResponses(router);
+    handleColdStartNotification(router).catch(console.error);
+    return unsubscribe;
+  }, [router]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        rescheduleAllNotifications().catch(console.error);
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!bootstrapped) return;
+
+    async function syncOnboardingRoute() {
+      const done = await isOnboardingComplete();
+      const inOnboarding = segments[0] === 'onboarding';
+
+      if (!done && !inOnboarding) {
+        router.replace('/onboarding/welcome');
+        return;
+      }
+
+      if (done && inOnboarding) {
+        router.replace('/(tabs)');
+      }
+    }
+
+    syncOnboardingRoute().catch(console.error);
+  }, [bootstrapped, router, segments]);
+
+  if (!bootstrapped) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator color={theme.colors.accent} />
+      </View>
+    );
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    <DatabaseProvider>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="person/[id]"
+          options={{
+            headerShown: true,
+            headerTitle: '',
+            headerBackTitle: 'People',
+            headerTintColor: theme.colors.accent,
+            headerStyle: { backgroundColor: theme.colors.background },
+            headerShadowVisible: false,
+          }}
+        />
       </Stack>
-    </ThemeProvider>
+    </DatabaseProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loader: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.background,
+  },
+});

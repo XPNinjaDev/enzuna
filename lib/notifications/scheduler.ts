@@ -1,0 +1,246 @@
+import { Platform } from 'react-native';
+
+import { getDatabase, getCheckInIntervalMonths } from '@/lib/database';
+import {
+  followUpTriggerDate,
+  nextCheckInDate,
+  parseStoredDate,
+} from '@/lib/utils/dates';
+import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
+
+export type NotificationPayload = {
+  type: 'birthday' | 'checkin' | 'life_event' | 'followup';
+  contactId: string;
+};
+
+const ID_PREFIX = 'crm:';
+const DEFAULT_HOUR = 9;
+const DEFAULT_MINUTE = 0;
+const REMINDER_CHANNEL = 'reminders';
+
+type NotificationPrefs = {
+  birthdays: boolean;
+  lifeEvents: boolean;
+  checkIns: boolean;
+};
+
+async function getNotificationPrefs(): Promise<NotificationPrefs> {
+  const db = await getDatabase();
+  const keys = ['notify_birthdays', 'notify_life_events', 'notify_check_ins'] as const;
+  const rows = await Promise.all(
+    keys.map((key) =>
+      db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key),
+    ),
+  );
+  return {
+    birthdays: rows[0]?.value !== '0',
+    lifeEvents: rows[1]?.value !== '0',
+    checkIns: rows[2]?.value !== '0',
+  };
+}
+
+async function getNotificationsModule() {
+  return import('expo-notifications');
+}
+
+async function ensureAndroidChannel() {
+  if (Platform.OS !== 'android') return;
+  const Notifications = await getNotificationsModule();
+  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
+    name: 'Reminders',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    vibrationPattern: [0, 250],
+  });
+}
+
+async function cancelManagedNotifications() {
+  const Notifications = await getNotificationsModule();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((item) => item.identifier.startsWith(ID_PREFIX))
+      .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+  );
+}
+
+function scheduleDateTrigger(date: Date): boolean {
+  return date.getTime() > Date.now() + 60_000;
+}
+
+export async function rescheduleAllNotifications(): Promise<void> {
+  if (isExpoGo()) return;
+  if (!(await hasNotificationPermission())) return;
+
+  const Notifications = await getNotificationsModule();
+  await ensureAndroidChannel();
+  await cancelManagedNotifications();
+
+  const db = await getDatabase();
+  const prefs = await getNotificationPrefs();
+  const checkInMonths = await getCheckInIntervalMonths();
+
+  if (prefs.birthdays) {
+    const birthdays = await db.getAllAsync<{
+      contact_id: string;
+      display_name: string;
+      birthday_day: number;
+      birthday_month: number;
+    }>(
+      `SELECT c.id as contact_id, c.display_name,
+              COALESCE(p.birthday_day, c.birthday_day) as birthday_day,
+              COALESCE(p.birthday_month, c.birthday_month) as birthday_month
+       FROM contacts c
+       LEFT JOIN person_profiles p ON p.contact_id = c.id
+       WHERE COALESCE(p.birthday_day, c.birthday_day) IS NOT NULL
+         AND COALESCE(p.birthday_month, c.birthday_month) IS NOT NULL`,
+    );
+
+    for (const row of birthdays) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}birthday:${row.contact_id}`,
+        content: {
+          title: `${row.display_name}'s birthday today`,
+          body: 'A small note. Reach out when you have a moment.',
+          data: {
+            type: 'birthday',
+            contactId: row.contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.YEARLY,
+          month: row.birthday_month - 1,
+          day: row.birthday_day,
+          hour: DEFAULT_HOUR,
+          minute: DEFAULT_MINUTE,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  }
+
+  if (prefs.checkIns) {
+    const profiles = await db.getAllAsync<{
+      profile_id: string;
+      contact_id: string;
+      display_name: string;
+      last_met_date: string | null;
+      created_at: string;
+    }>(
+      `SELECT p.id as profile_id, p.contact_id, c.display_name, p.last_met_date, p.created_at
+       FROM person_profiles p
+       JOIN contacts c ON c.id = p.contact_id`,
+    );
+
+    for (const row of profiles) {
+      const triggerDate = nextCheckInDate(row.last_met_date, row.created_at, checkInMonths);
+      if (!scheduleDateTrigger(triggerDate)) continue;
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}checkin:${row.profile_id}`,
+        content: {
+          title: `Maybe reach out to ${row.display_name}`,
+          body: "It's been a while since you last met.",
+          data: {
+            type: 'checkin',
+            contactId: row.contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  }
+
+  if (prefs.lifeEvents) {
+    const lifeEvents = await db.getAllAsync<{
+      id: string;
+      title: string;
+      follow_up_date: string | null;
+      updated_at: string;
+      contact_id: string;
+      display_name: string;
+    }>(
+      `SELECT le.id, le.title, le.follow_up_date, le.updated_at, p.contact_id, c.display_name
+       FROM life_events le
+       JOIN person_profiles p ON p.id = le.profile_id
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE le.follow_up_enabled = 1`,
+    );
+
+    for (const row of lifeEvents) {
+      const triggerDate = followUpTriggerDate(row.follow_up_date, row.updated_at);
+      if (!scheduleDateTrigger(triggerDate)) continue;
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}life_event:${row.id}`,
+        content: {
+          title: `Follow up with ${row.display_name}`,
+          body: row.title.trim() || 'You wanted to follow up on something.',
+          data: {
+            type: 'life_event',
+            contactId: row.contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+
+    const followUps = await db.getAllAsync<{
+      id: string;
+      description: string;
+      due_date: string | null;
+      contact_id: string;
+      display_name: string;
+    }>(
+      `SELECT f.id, f.description, f.due_date, p.contact_id, c.display_name
+       FROM follow_ups f
+       JOIN person_profiles p ON p.id = f.profile_id
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE f.reminder_scheduled = 1 AND f.completed = 0 AND f.due_date IS NOT NULL`,
+    );
+
+    for (const row of followUps) {
+      const triggerDate = parseStoredDate(row.due_date ?? '');
+      if (!triggerDate || !scheduleDateTrigger(triggerDate)) continue;
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}followup:${row.id}`,
+        content: {
+          title: `Follow-up with ${row.display_name}`,
+          body: row.description.trim() || 'Something you wanted to remember.',
+          data: {
+            type: 'followup',
+            contactId: row.contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: triggerDate,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  }
+}
+
+export async function getScheduledNotificationCount(): Promise<number> {
+  if (isExpoGo()) return 0;
+  try {
+    const Notifications = await getNotificationsModule();
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    return scheduled.filter((item) => item.identifier.startsWith(ID_PREFIX)).length;
+  } catch {
+    return 0;
+  }
+}

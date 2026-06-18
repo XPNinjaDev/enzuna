@@ -1,0 +1,293 @@
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export const MONTH_OPTIONS = MONTH_NAMES.map((label, index) => ({
+  value: index + 1,
+  label,
+}));
+
+export function monthName(month: number | null | undefined): string {
+  if (!month || month < 1 || month > 12) return '';
+  return MONTH_NAMES[month - 1];
+}
+
+export function monthShort(month: number | null | undefined): string {
+  if (!month || month < 1 || month > 12) return '';
+  return MONTH_SHORT[month - 1];
+}
+
+export function formatBirthdayHeader(
+  day: number | null | undefined,
+  month: number | null | undefined,
+  year: number | null | undefined,
+): string | null {
+  if (!month || !day) return null;
+  const label = `${monthShort(month)} ${day}`;
+  return year ? `${label}, ${year}` : label;
+}
+
+/** Header inside the birthday wheel picker, e.g. "2 Nov 1969". */
+export function formatBirthdayWheelHeader(
+  day: number,
+  month: number,
+  year: number | null,
+  includeYear: boolean,
+): string {
+  const base = `${day} ${monthShort(month)}`;
+  return includeYear && year ? `${base} ${year}` : base;
+}
+
+export function daysInMonth(month: number, year: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+export function birthdayToDate(day: number, month: number, year: number): Date {
+  return new Date(year, month - 1, day, 12, 0, 0, 0);
+}
+
+export function partsFromDate(date: Date): { day: number; month: number; year: number } {
+  return {
+    day: date.getDate(),
+    month: date.getMonth() + 1,
+    year: date.getFullYear(),
+  };
+}
+
+export function formatBirthdayMeta(
+  day: number | null | undefined,
+  month: number | null | undefined,
+  year: number | null | undefined,
+): string {
+  const parts: string[] = [];
+  const bday = formatBirthdayHeader(day, month, year);
+  if (bday) parts.push(`Birthday ${bday}`);
+  return parts.join(' · ');
+}
+
+export function ageFromBirthYear(year: number | null | undefined): number | null {
+  if (!year) return null;
+  return new Date().getFullYear() - year;
+}
+
+export function formatLastMet(isoDate: string | null | undefined): string | null {
+  if (!isoDate) return null;
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffDays <= 0) return 'today';
+  if (diffDays === 1) return 'yesterday';
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+  if (diffDays < 365) return `${Math.floor(diffDays / 30)} months ago`;
+  return `${Math.floor(diffDays / 365)} years ago`;
+}
+
+export function monthsSince(isoDate: string | null | undefined): number | null {
+  if (!isoDate) return null;
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return null;
+  const now = new Date();
+  return (
+    (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth())
+  );
+}
+
+export function isToday(isoDate: string | null | undefined): boolean {
+  if (!isoDate) return false;
+  const date = new Date(isoDate);
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
+}
+
+export function todayIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function parseDueDate(input: string): Date | null {
+  const match = input.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day, 9, 0, 0, 0);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function formatIsoDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const match = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function parseDisplayDate(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const date = parseDueDate(trimmed);
+  if (!date) return null;
+  return dateToIso(date);
+}
+
+export function isoToDate(iso: string | null | undefined): Date | null {
+  if (!iso) return null;
+  const match = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function dateToIso(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatPickerDate(iso: string | null | undefined): string {
+  const date = isoToDate(iso);
+  if (!date) return '';
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+/** Used when year is unknown — keeps the date picker usable without showing a fake year. */
+export const BIRTHDAY_PICKER_FALLBACK_YEAR = 2000;
+
+export function birthdayToIso(
+  day: number | null | undefined,
+  month: number | null | undefined,
+  year: number | null | undefined,
+): string | null {
+  if (!day || !month) return null;
+  const y = year ?? BIRTHDAY_PICKER_FALLBACK_YEAR;
+  const m = String(month).padStart(2, '0');
+  const d = String(day).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function birthdayPartsFromIso(
+  iso: string | null,
+): { day: number; month: number; year: number } | null {
+  const date = isoToDate(iso);
+  if (!date) return null;
+  return {
+    day: date.getDate(),
+    month: date.getMonth() + 1,
+    year: date.getFullYear(),
+  };
+}
+
+export function parseStoredDate(input: string | null | undefined): Date | null {
+  if (!input?.trim()) return null;
+  const iso = isoToDate(input);
+  if (iso) return iso;
+  return parseDueDate(input);
+}
+
+export function atNineAm(date: Date): Date {
+  const next = new Date(date);
+  next.setHours(9, 0, 0, 0);
+  return next;
+}
+
+export function nextMorningNine(from = new Date()): Date {
+  const next = new Date(from);
+  next.setDate(next.getDate() + 1);
+  return atNineAm(next);
+}
+
+export function nextCheckInDate(
+  lastMetDate: string | null,
+  createdAt: string,
+  intervalMonths: number,
+): Date {
+  const base = lastMetDate ? new Date(lastMetDate) : new Date(createdAt);
+  const due = new Date(base);
+  due.setMonth(due.getMonth() + intervalMonths);
+  due.setHours(9, 0, 0, 0);
+  return due > new Date() ? due : nextMorningNine();
+}
+
+export function followUpTriggerDate(followUpDate: string | null, updatedAt: string): Date {
+  if (followUpDate) {
+    const parsed = new Date(followUpDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      const atNine = atNineAm(parsed);
+      return atNine > new Date() ? atNine : nextMorningNine();
+    }
+  }
+  const due = new Date(updatedAt);
+  due.setDate(due.getDate() + 7);
+  return atNineAm(due) > new Date() ? atNineAm(due) : nextMorningNine();
+}
+
+export function isBirthdayToday(
+  day: number | null | undefined,
+  month: number | null | undefined,
+): boolean {
+  if (!day || !month) return false;
+  const now = new Date();
+  return now.getDate() === day && now.getMonth() + 1 === month;
+}
+
+export function formatFollowUpDue(isoDate: string | null | undefined): string {
+  if (!isoDate) return 'Follow up soon';
+  if (isToday(isoDate)) return 'Due today';
+
+  const date = isoToDate(isoDate);
+  if (!date) return 'Due soon';
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  date.setHours(0, 0, 0, 0);
+
+  const diffDays = Math.round((date.getTime() - startOfToday.getTime()) / 86_400_000);
+  if (diffDays < 0) {
+    const overdue = Math.abs(diffDays);
+    return overdue === 1 ? '1 day overdue' : `${overdue} days overdue`;
+  }
+  if (diffDays === 1) return 'Due tomorrow';
+  if (diffDays <= 7) return `Due in ${diffDays} days`;
+  return `Due ${formatPickerDate(isoDate)}`;
+}
+
+export function isBirthdayThisWeek(
+  day: number | null | undefined,
+  month: number | null | undefined,
+): boolean {
+  if (!day || !month) return false;
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const bday = new Date(thisYear, month - 1, day);
+  const diffDays = Math.floor((bday.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  return diffDays >= 0 && diffDays <= 7;
+}
