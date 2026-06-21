@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+
+import {
+  addMonthsToIso,
+  checkInReferenceDate,
+  dateToIso,
+  isCheckInDue,
+  isCheckInSnoozed,
+  nextCheckInDate,
+  snoozeUntilFromToday,
+} from './dates';
+
+const createdAt = '2024-01-01';
+
+assert.equal(
+  dateToIso(checkInReferenceDate('2024-06-01', '2024-08-15', createdAt)!),
+  '2024-08-15',
+);
+assert.equal(
+  dateToIso(checkInReferenceDate('2024-09-01', '2024-03-01', createdAt)!),
+  '2024-09-01',
+);
+assert.equal(dateToIso(checkInReferenceDate(null, null, createdAt)!), '2024-01-01');
+
+assert.equal(
+  isCheckInDue('2024-01-01', createdAt, 3, new Date('2024-04-01T12:00:00')),
+  true,
+);
+assert.equal(
+  isCheckInDue('2024-01-01', createdAt, 3, new Date('2024-03-15T12:00:00')),
+  false,
+);
+assert.equal(
+  isCheckInDue('2024-01-01', createdAt, 3, new Date('2024-04-01T12:00:00'), '2024-03-20'),
+  false,
+);
+
+assert.equal(addMonthsToIso('2024-06-15', 3), '2024-09-15');
+assert.equal(snoozeUntilFromToday(3, new Date('2024-06-15T10:00:00')), '2024-09-15');
+
+assert.equal(isCheckInSnoozed('2025-01-01', '2024-06-01'), true);
+assert.equal(isCheckInSnoozed('2024-05-01', '2024-06-01'), false);
+assert.equal(isCheckInSnoozed(null, '2024-06-01'), false);
+
+const futureDue = nextCheckInDate('2024-01-01', createdAt, 3, 9, 0, {
+  lastContactedDate: null,
+});
+assert.ok(futureDue > new Date('2024-06-01'));
+
+const snoozedTrigger = nextCheckInDate('2020-01-01', createdAt, 3, 9, 0, {
+  snoozedUntil: '2030-06-15',
+});
+assert.equal(snoozedTrigger.getFullYear(), 2030);
+assert.equal(snoozedTrigger.getMonth(), 5);
+assert.equal(snoozedTrigger.getDate(), 15);
+assert.equal(snoozedTrigger.getHours(), 9);
+
+console.log('dates tests passed');

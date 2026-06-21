@@ -3,14 +3,18 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card, Screen, ScreenHeader } from '@/components/ui/Screen';
+import { NotificationTimeField } from '@/components/ui/NotificationTimeField';
 import { theme } from '@/constants/theme';
 import {
   CHECK_IN_INTERVAL_OPTIONS,
   formatCheckInInterval,
   getCheckInIntervalMonths,
   getDatabase,
+  getNotificationTime,
   setCheckInIntervalMonths,
+  setNotificationTime,
   type CheckInIntervalMonths,
+  type NotificationTime,
 } from '@/lib/database';
 import { getScheduledNotificationCount, rescheduleAllNotifications } from '@/lib/notifications';
 import { resetOnboarding } from '@/lib/storage';
@@ -47,11 +51,15 @@ export default function SettingsScreen() {
   );
   const [scheduledCount, setScheduledCount] = useState<number | null>(null);
   const [checkInMonths, setCheckInMonths] = useState<CheckInIntervalMonths>(3);
+  const [notificationTime, setNotificationTimeState] = useState<NotificationTime>({
+    hour: 9,
+    minute: 0,
+  });
 
   useEffect(() => {
     async function loadSettings() {
       const db = await getDatabase();
-      const [next, interval] = await Promise.all([
+      const [next, interval, time] = await Promise.all([
         Promise.all(
           NOTIFICATION_SETTINGS.map(async (row) => {
             const result = await db.getFirstAsync<{ value: string }>(
@@ -62,9 +70,11 @@ export default function SettingsScreen() {
           }),
         ),
         getCheckInIntervalMonths(),
+        getNotificationTime(),
       ]);
       setRows(next);
       setCheckInMonths(interval as CheckInIntervalMonths);
+      setNotificationTimeState(time);
     }
 
     loadSettings();
@@ -92,6 +102,14 @@ export default function SettingsScreen() {
     setScheduledCount(count);
   }
 
+  async function updateNotificationTime(hour: number, minute: number) {
+    setNotificationTimeState({ hour, minute });
+    await setNotificationTime(hour, minute);
+    await rescheduleAllNotifications();
+    const count = await getScheduledNotificationCount();
+    setScheduledCount(count);
+  }
+
   return (
     <Screen edges={['top']}>
       <ScreenHeader title="Settings" />
@@ -99,6 +117,18 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Card>
           <Text style={styles.cardTitle}>Notifications</Text>
+          <View style={styles.timeSetting}>
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Reminder time</Text>
+              <Text style={styles.timeSubtitle}>Delivered at this time on your phone.</Text>
+            </View>
+            <NotificationTimeField
+              hour={notificationTime.hour}
+              minute={notificationTime.minute}
+              onChange={updateNotificationTime}
+              style={styles.timeField}
+            />
+          </View>
           {rows.map((row, index) => (
             <View
               key={row.key}
@@ -155,7 +185,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Text style={styles.footer}>Enzuna · v1.0.1</Text>
+        <Text style={styles.footer}>Enzuna · v1.0.6</Text>
         {scheduledCount != null ? (
           <Text style={styles.scheduledCount}>
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled
@@ -203,6 +233,20 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.meta,
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing[3],
+  },
+  timeSetting: {
+    paddingBottom: theme.spacing[3],
+    marginBottom: theme.spacing[1],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    gap: theme.spacing[2],
+  },
+  timeSubtitle: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+  },
+  timeField: {
+    marginTop: theme.spacing[1],
   },
   intervalPills: {
     flexDirection: 'row',

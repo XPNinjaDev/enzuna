@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 7;
 
 export const MIGRATIONS = [
   `
@@ -138,5 +138,55 @@ export const MIGRATIONS = [
     DROP TABLE related_people;
 
     ALTER TABLE related_people_new RENAME TO related_people;
+  `,
+  `
+    INSERT OR IGNORE INTO app_settings (key, value) VALUES ('notification_hour', '9');
+    INSERT OR IGNORE INTO app_settings (key, value) VALUES ('notification_minute', '0');
+  `,
+  `
+    ALTER TABLE contacts ADD COLUMN first_name TEXT;
+    ALTER TABLE contacts ADD COLUMN middle_name TEXT;
+    ALTER TABLE contacts ADD COLUMN last_name TEXT;
+  `,
+  `
+    ALTER TABLE contacts ADD COLUMN phones_json TEXT;
+    ALTER TABLE contacts ADD COLUMN emails_json TEXT;
+    ALTER TABLE contacts ADD COLUMN company TEXT;
+    ALTER TABLE contacts ADD COLUMN job_title TEXT;
+    ALTER TABLE contacts ADD COLUMN department TEXT;
+    ALTER TABLE contacts ADD COLUMN nickname TEXT;
+    ALTER TABLE contacts ADD COLUMN addresses_json TEXT;
+    ALTER TABLE contacts ADD COLUMN urls_json TEXT;
+
+    UPDATE contacts SET job_title = (
+      SELECT p.profession FROM person_profiles p WHERE p.contact_id = contacts.id
+    )
+    WHERE job_title IS NULL AND EXISTS (
+      SELECT 1 FROM person_profiles p
+      WHERE p.contact_id = contacts.id AND p.profession IS NOT NULL AND trim(p.profession) != ''
+    );
+
+    UPDATE contacts SET
+      birthday_day = (SELECT p.birthday_day FROM person_profiles p WHERE p.contact_id = contacts.id),
+      birthday_month = (SELECT p.birthday_month FROM person_profiles p WHERE p.contact_id = contacts.id),
+      birthday_year = (SELECT p.birthday_year FROM person_profiles p WHERE p.contact_id = contacts.id)
+    WHERE birthday_day IS NULL AND birthday_month IS NULL
+      AND EXISTS (
+        SELECT 1 FROM person_profiles p
+        WHERE p.contact_id = contacts.id
+          AND p.birthday_day IS NOT NULL
+          AND p.birthday_month IS NOT NULL
+      );
+
+    UPDATE contacts SET phones_json = json_array(json_object('label', 'mobile', 'number', phone, 'isPrimary', 1))
+    WHERE phones_json IS NULL AND phone IS NOT NULL AND trim(phone) != '';
+
+    UPDATE contacts SET emails_json = json_array(json_object('label', 'home', 'email', email, 'isPrimary', 1))
+    WHERE emails_json IS NULL AND email IS NOT NULL AND trim(email) != '';
+  `,
+  `
+    ALTER TABLE person_profiles ADD COLUMN last_contacted_date TEXT;
+    ALTER TABLE person_profiles ADD COLUMN check_in_snoozed_until TEXT;
+    ALTER TABLE person_profiles ADD COLUMN check_in_muted INTEGER NOT NULL DEFAULT 0;
   `,
 ];

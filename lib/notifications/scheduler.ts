@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 
-import { getDatabase, getCheckInIntervalMonths } from '@/lib/database';
+import { getDatabase, getCheckInIntervalMonths, getNotificationTime } from '@/lib/database';
 import {
+  atPreferredTime,
   followUpTriggerDate,
   nextCheckInDate,
   parseStoredDate,
@@ -14,8 +15,6 @@ export type NotificationPayload = {
 };
 
 const ID_PREFIX = 'crm:';
-const DEFAULT_HOUR = 9;
-const DEFAULT_MINUTE = 0;
 const REMINDER_CHANNEL = 'reminders';
 
 type NotificationPrefs = {
@@ -78,6 +77,7 @@ export async function rescheduleAllNotifications(): Promise<void> {
   const db = await getDatabase();
   const prefs = await getNotificationPrefs();
   const checkInMonths = await getCheckInIntervalMonths();
+  const { hour, minute } = await getNotificationTime();
 
   if (prefs.birthdays) {
     const birthdays = await db.getAllAsync<{
@@ -87,12 +87,10 @@ export async function rescheduleAllNotifications(): Promise<void> {
       birthday_month: number;
     }>(
       `SELECT c.id as contact_id, c.display_name,
-              COALESCE(p.birthday_day, c.birthday_day) as birthday_day,
-              COALESCE(p.birthday_month, c.birthday_month) as birthday_month
+              c.birthday_day, c.birthday_month
        FROM contacts c
-       LEFT JOIN person_profiles p ON p.contact_id = c.id
-       WHERE COALESCE(p.birthday_day, c.birthday_day) IS NOT NULL
-         AND COALESCE(p.birthday_month, c.birthday_month) IS NOT NULL`,
+       WHERE c.birthday_day IS NOT NULL
+         AND c.birthday_month IS NOT NULL`,
     );
 
     for (const row of birthdays) {
@@ -111,8 +109,8 @@ export async function rescheduleAllNotifications(): Promise<void> {
           type: Notifications.SchedulableTriggerInputTypes.YEARLY,
           month: row.birthday_month - 1,
           day: row.birthday_day,
-          hour: DEFAULT_HOUR,
-          minute: DEFAULT_MINUTE,
+          hour,
+          minute,
           channelId: REMINDER_CHANNEL,
         },
       });
@@ -125,15 +123,31 @@ export async function rescheduleAllNotifications(): Promise<void> {
       contact_id: string;
       display_name: string;
       last_met_date: string | null;
+      last_contacted_date: string | null;
+      check_in_snoozed_until: string | null;
+      check_in_muted: number;
       created_at: string;
     }>(
-      `SELECT p.id as profile_id, p.contact_id, c.display_name, p.last_met_date, p.created_at
+      `SELECT p.id as profile_id, p.contact_id, c.display_name, p.last_met_date,
+              p.last_contacted_date, p.check_in_snoozed_until, p.check_in_muted, p.created_at
        FROM person_profiles p
        JOIN contacts c ON c.id = p.contact_id`,
     );
 
     for (const row of profiles) {
-      const triggerDate = nextCheckInDate(row.last_met_date, row.created_at, checkInMonths);
+      if (row.check_in_muted === 1) continue;
+
+      const triggerDate = nextCheckInDate(
+        row.last_met_date,
+        row.created_at,
+        checkInMonths,
+        hour,
+        minute,
+        {
+          lastContactedDate: row.last_contacted_date,
+          snoozedUntil: row.check_in_snoozed_until,
+        },
+      );
       if (!scheduleDateTrigger(triggerDate)) continue;
 
       await Notifications.scheduleNotificationAsync({
@@ -173,7 +187,7 @@ export async function rescheduleAllNotifications(): Promise<void> {
     );
 
     for (const row of lifeEvents) {
-      const triggerDate = followUpTriggerDate(row.follow_up_date, row.updated_at);
+      const triggerDate = followUpTriggerDate(row.follow_up_date, row.updated_at, hour, minute);
       if (!scheduleDateTrigger(triggerDate)) continue;
 
       await Notifications.scheduleNotificationAsync({
@@ -210,8 +224,10 @@ export async function rescheduleAllNotifications(): Promise<void> {
     );
 
     for (const row of followUps) {
-      const triggerDate = parseStoredDate(row.due_date ?? '');
-      if (!triggerDate || !scheduleDateTrigger(triggerDate)) continue;
+      const dueDate = parseStoredDate(row.due_date ?? '');
+      if (!dueDate) continue;
+      const triggerDate = atPreferredTime(dueDate, hour, minute);
+      if (!scheduleDateTrigger(triggerDate)) continue;
 
       await Notifications.scheduleNotificationAsync({
         identifier: `${ID_PREFIX}followup:${row.id}`,

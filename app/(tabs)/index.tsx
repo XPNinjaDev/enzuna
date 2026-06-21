@@ -10,17 +10,22 @@ import {
   View,
 } from 'react-native';
 
-import { ReminderBadge } from '@/components/ui/Buttons';
 import { Avatar } from '@/components/ui/Avatar';
+import { CheckInLaterSheet } from '@/components/ui/CheckInLaterSheet';
 import { Card, PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
+import { getCheckInIntervalMonths } from '@/lib/database';
 import {
   dismissTodayBirthday,
-  dismissTodayCheckIn,
   dismissTodayFollowUp,
   dismissTodayLifeEvent,
 } from '@/lib/database/today-dismissals';
+import {
+  logReachedOut,
+  setCheckInMuted,
+  snoozeCheckIn,
+} from '@/lib/database/profiles';
 import {
   getTodayFeed,
   type TodayBirthday,
@@ -33,7 +38,6 @@ import {
   ageFromBirthYear,
   formatBirthdayHeader,
   formatFollowUpDue,
-  formatLastMet,
 } from '@/lib/utils/dates';
 
 function formatTodayDate() {
@@ -46,12 +50,18 @@ function formatTodayDate() {
 
 function TodayRow({
   name,
+  firstName,
+  middleName,
+  lastName,
   meta,
   badge,
   onPress,
   onDismiss,
 }: {
   name: string;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   meta: string;
   badge?: React.ReactNode;
   onPress: () => void;
@@ -60,7 +70,13 @@ function TodayRow({
   return (
     <View style={styles.row}>
       <Pressable style={styles.rowMain} onPress={onPress}>
-        <Avatar name={name} size="md" />
+        <Avatar
+          name={name}
+          firstName={firstName}
+          middleName={middleName}
+          lastName={lastName}
+          size="md"
+        />
         <View style={styles.rowText}>
           <Text style={styles.rowName}>{name}</Text>
           <View style={styles.metaRow}>
@@ -123,6 +139,9 @@ function BirthdayRows({
             {index > 0 ? <View style={styles.rowDivider} /> : null}
             <TodayRow
               name={item.displayName}
+              firstName={item.firstName}
+              middleName={item.middleName}
+              lastName={item.lastName}
               meta={meta}
               onPress={() => onOpen(item.contactId)}
               onDismiss={() => onDismiss(item.contactId)}
@@ -150,6 +169,9 @@ function FollowUpRows({
           {index > 0 ? <View style={styles.rowDivider} /> : null}
           <TodayRow
             name={item.displayName}
+            firstName={item.firstName}
+            middleName={item.middleName}
+            lastName={item.lastName}
             meta={`${item.label} · ${formatFollowUpDue(item.dueDate)}`}
             onPress={() => onOpen(item.contactId)}
             onDismiss={() => onDismiss(item)}
@@ -160,33 +182,85 @@ function FollowUpRows({
   );
 }
 
+function formatCheckInMeta(item: TodayCheckIn): string {
+  if (item.monthsSince == null) return 'Never logged a meetup';
+  if (item.monthsSince === 0) return 'Last in touch recently';
+  if (item.monthsSince === 1) return 'Last in touch 1 month ago';
+  return `Last in touch ${item.monthsSince} months ago`;
+}
+
+function CheckInRow({
+  item,
+  onOpen,
+  onReachedOut,
+  onLater,
+}: {
+  item: TodayCheckIn;
+  onOpen: (contactId: string) => void;
+  onReachedOut: (contactId: string) => void;
+  onLater: (item: TodayCheckIn) => void;
+}) {
+  return (
+    <View style={styles.row}>
+      <Pressable style={styles.rowMain} onPress={() => onOpen(item.contactId)}>
+        <Avatar
+          name={item.displayName}
+          firstName={item.firstName}
+          middleName={item.middleName}
+          lastName={item.lastName}
+          size="md"
+        />
+        <View style={styles.rowText}>
+          <Text style={styles.rowName}>{item.displayName}</Text>
+          <Text style={styles.rowMeta}>{formatCheckInMeta(item)}</Text>
+        </View>
+      </Pressable>
+      <View style={styles.checkInActions}>
+        <Pressable
+          onPress={() => onReachedOut(item.contactId)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Reached out to ${item.displayName}`}
+          style={styles.reachedOutButton}>
+          <Text style={styles.reachedOutLabel}>Reached out</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => onLater(item)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Later for ${item.displayName}`}
+          style={styles.dismissButton}>
+          <Text style={styles.dismissLabel}>Later</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function CheckInRows({
   items,
   onOpen,
-  onDismiss,
+  onReachedOut,
+  onLater,
 }: {
   items: TodayCheckIn[];
   onOpen: (contactId: string) => void;
-  onDismiss: (contactId: string) => void;
+  onReachedOut: (contactId: string) => void;
+  onLater: (item: TodayCheckIn) => void;
 }) {
   return (
     <View style={styles.rowList}>
-      {items.map((item, index) => {
-        const lastMet = formatLastMet(item.lastMetDate);
-        const meta = lastMet ? `Last met ${lastMet}` : 'Never logged a meetup';
-        return (
-          <View key={item.contactId}>
-            {index > 0 ? <View style={styles.rowDivider} /> : null}
-            <TodayRow
-              name={item.displayName}
-              meta={meta}
-              badge={<ReminderBadge kind="checkin" />}
-              onPress={() => onOpen(item.contactId)}
-              onDismiss={() => onDismiss(item.contactId)}
-            />
-          </View>
-        );
-      })}
+      {items.map((item, index) => (
+        <View key={item.contactId}>
+          {index > 0 ? <View style={styles.rowDivider} /> : null}
+          <CheckInRow
+            item={item}
+            onOpen={onOpen}
+            onReachedOut={onReachedOut}
+            onLater={onLater}
+          />
+        </View>
+      ))}
     </View>
   );
 }
@@ -198,6 +272,8 @@ export default function TodayScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkInMonths, setCheckInMonths] = useState(3);
+  const [laterSheetItem, setLaterSheetItem] = useState<TodayCheckIn | null>(null);
   const hasLoadedOnceRef = useRef(false);
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -223,6 +299,11 @@ export default function TodayScreen() {
       hasLoadedOnceRef.current = true;
     }, [ready, loadFeed]),
   );
+
+  useEffect(() => {
+    if (!ready) return;
+    getCheckInIntervalMonths().then(setCheckInMonths).catch(console.error);
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -259,11 +340,41 @@ export default function TodayScreen() {
     });
   }
 
-  function handleDismissCheckIn(contactId: string) {
+  function removeCheckInFromFeed(contactId: string) {
     setFeed((prev) =>
       prev ? { ...prev, checkIns: prev.checkIns.filter((item) => item.contactId !== contactId) } : prev,
     );
-    dismissTodayCheckIn(contactId).catch((err) => {
+  }
+
+  function handleReachedOut(contactId: string) {
+    removeCheckInFromFeed(contactId);
+    logReachedOut(contactId).catch((err) => {
+      console.error(err);
+      loadFeed({ silent: true });
+    });
+  }
+
+  function handleOpenLaterSheet(item: TodayCheckIn) {
+    setLaterSheetItem(item);
+  }
+
+  function handleSnoozeCheckIn() {
+    if (!laterSheetItem) return;
+    const { contactId } = laterSheetItem;
+    setLaterSheetItem(null);
+    removeCheckInFromFeed(contactId);
+    snoozeCheckIn(contactId, checkInMonths).catch((err) => {
+      console.error(err);
+      loadFeed({ silent: true });
+    });
+  }
+
+  function handleMuteCheckIn() {
+    if (!laterSheetItem) return;
+    const { contactId } = laterSheetItem;
+    setLaterSheetItem(null);
+    removeCheckInFromFeed(contactId);
+    setCheckInMuted(contactId, true).catch((err) => {
       console.error(err);
       loadFeed({ silent: true });
     });
@@ -335,13 +446,24 @@ export default function TodayScreen() {
                 <CheckInRows
                   items={feed!.checkIns}
                   onOpen={openPerson}
-                  onDismiss={handleDismissCheckIn}
+                  onReachedOut={handleReachedOut}
+                  onLater={handleOpenLaterSheet}
                 />
               </FeedSection>
             </>
           )}
         </ScrollView>
       )}
+
+      <CheckInLaterSheet
+        visible={laterSheetItem != null}
+        displayName={laterSheetItem?.displayName ?? ''}
+        firstName={laterSheetItem?.firstName}
+        intervalMonths={checkInMonths}
+        onSnooze={handleSnoozeCheckIn}
+        onMute={handleMuteCheckIn}
+        onCancel={() => setLaterSheetItem(null)}
+      />
     </Screen>
   );
 }
@@ -374,6 +496,22 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[1],
   },
+  checkInActions: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: theme.spacing[1],
+  },
+  reachedOutButton: {
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: theme.spacing[1],
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.accentSoft,
+  },
+  reachedOutLabel: {
+    fontSize: theme.font.sizes.caption,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.accent,
+  },
   rowMain: {
     flex: 1,
     flexDirection: 'row',
@@ -384,12 +522,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[1],
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.border,
+    backgroundColor: theme.colors.dismissSoft,
   },
   dismissLabel: {
     fontSize: theme.font.sizes.caption,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.colors.dismiss,
   },
   rowDivider: {
     height: 1,

@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -18,6 +19,7 @@ import {
 
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Avatar } from '@/components/ui/Avatar';
+import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
 import { DatePickerField } from '@/components/ui/DateFields';
 import { NationalityPickerField } from '@/components/ui/NationalityPickerField';
@@ -34,7 +36,13 @@ import {
 } from '@/components/ui/SectionCard';
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
-import { resolveContactAndProfile, type ContactRow } from '@/lib/database/contacts';
+import {
+  getContactById,
+  presentDeviceContactEditor,
+  resolveContactAndProfile,
+  saveContactFields,
+  type ContactRow,
+} from '@/lib/database/contacts';
 import {
   addFollowUp,
   addLifeEvent,
@@ -48,6 +56,7 @@ import {
   getFullProfile,
   getProfileRelations,
   logMetToday,
+  setCheckInMuted,
   updateFollowUp,
   updateLifeEvent,
   updatePreference,
@@ -62,11 +71,11 @@ import {
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
-  formatLastMet,
   formatPickerDate,
   isToday,
 } from '@/lib/utils/dates';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
+import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 
 const RELATIONSHIP_OPTIONS: { value: RelatedPersonRelationship; label: string }[] = [
@@ -85,6 +94,46 @@ const PREFERENCE_GROUPS: { category: PreferenceCategory; label: string }[] = [
 
 function relationshipLabel(value: RelatedPersonRelationship): string {
   return RELATIONSHIP_OPTIONS.find((o) => o.value === value)?.label ?? value;
+}
+
+function ProfileMetaChip({
+  icon,
+  label,
+  variant = 'neutral',
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  variant?: 'accent' | 'neutral';
+}) {
+  const isAccent = variant === 'accent';
+
+  return (
+    <View style={[styles.metaChip, isAccent ? styles.metaChipAccent : styles.metaChipNeutral]}>
+      <Ionicons
+        name={icon}
+        size={13}
+        color={isAccent ? theme.colors.accent : theme.colors.text.secondary}
+      />
+      <Text
+        style={[styles.metaChipText, isAccent ? styles.metaChipTextAccent : null]}
+        numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function formatBirthdayChipLabel(
+  day: number | null | undefined,
+  month: number | null | undefined,
+  year: number | null | undefined,
+): string | null {
+  const birthdayLabel = formatBirthdayHeader(day, month, year);
+  if (!birthdayLabel) return null;
+
+  const age = ageFromBirthYear(year);
+  if (age == null) return birthdayLabel;
+  return `${birthdayLabel} · ${age} years`;
 }
 
 type FollowUpSnapshot = {
@@ -158,10 +207,43 @@ function initRelationBaselines(
   );
 }
 
+type ContactDetailsBaseline = {
+  phones: StoredPhone[];
+  emails: StoredEmail[];
+  jobTitle: string;
+  company: string;
+  birthdayDay: number | null;
+  birthdayMonth: number | null;
+  birthdayYear: number | null;
+};
+
 type PersonalDetailsBaseline = {
-  profession: string;
   relationshipStatus: string;
 };
+
+function contactDetailsBaseline(contact: ContactRow): ContactDetailsBaseline {
+  return {
+    phones: contact.phones,
+    emails: contact.emails,
+    jobTitle: contact.jobTitle ?? '',
+    company: contact.company ?? '',
+    birthdayDay: contact.birthdayDay,
+    birthdayMonth: contact.birthdayMonth,
+    birthdayYear: contact.birthdayYear,
+  };
+}
+
+function contactDetailsDirty(contact: ContactRow, baseline: ContactDetailsBaseline): boolean {
+  return (
+    JSON.stringify(contact.phones) !== JSON.stringify(baseline.phones) ||
+    JSON.stringify(contact.emails) !== JSON.stringify(baseline.emails) ||
+    (contact.jobTitle ?? '') !== baseline.jobTitle ||
+    (contact.company ?? '') !== baseline.company ||
+    contact.birthdayDay !== baseline.birthdayDay ||
+    contact.birthdayMonth !== baseline.birthdayMonth ||
+    contact.birthdayYear !== baseline.birthdayYear
+  );
+}
 
 type OverviewBaseline = {
   howWeMet: string;
@@ -173,7 +255,6 @@ function personalDetailsBaseline(
   profile: FullProfile['profile'],
 ): PersonalDetailsBaseline {
   return {
-    profession: profile.profession ?? '',
     relationshipStatus: profile.relationshipStatus ?? '',
   };
 }
@@ -188,11 +269,13 @@ function overviewBaseline(profile: FullProfile['profile']): OverviewBaseline {
 
 function personalDetailsDirty(
   profile: FullProfile['profile'],
-  baseline: PersonalDetailsBaseline,
+  contact: ContactRow,
+  profileBaseline: PersonalDetailsBaseline,
+  contactBaseline: ContactDetailsBaseline,
 ): boolean {
   return (
-    (profile.profession ?? '') !== baseline.profession ||
-    (profile.relationshipStatus ?? '') !== baseline.relationshipStatus
+    (profile.relationshipStatus ?? '') !== profileBaseline.relationshipStatus ||
+    contactDetailsDirty(contact, contactBaseline)
   );
 }
 
@@ -288,12 +371,14 @@ export default function PersonProfileScreen() {
   const [unsavedRelatedIds, setUnsavedRelatedIds] = useState<Set<string>>(() => new Set());
   const [unsavedPreferenceIds, setUnsavedPreferenceIds] = useState<Set<string>>(() => new Set());
   const [focusPreferenceId, setFocusPreferenceId] = useState<string | null>(null);
+  const [pushNotice, setPushNotice] = useState<string | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const followUpBaselinesRef = useRef<Map<string, FollowUpSnapshot>>(new Map());
   const relatedBaselinesRef = useRef<Map<string, RelatedPersonSnapshot>>(new Map());
   const lifeEventBaselinesRef = useRef<Map<string, LifeEventSnapshot>>(new Map());
   const preferenceBaselinesRef = useRef<Map<string, PreferenceSnapshot>>(new Map());
   const personalDetailsBaselineRef = useRef<PersonalDetailsBaseline | null>(null);
+  const contactDetailsBaselineRef = useRef<ContactDetailsBaseline | null>(null);
   const overviewBaselineRef = useRef<OverviewBaseline | null>(null);
   const dataRef = useRef(data);
   const unsavedPreferenceIdsRef = useRef(unsavedPreferenceIds);
@@ -320,13 +405,18 @@ export default function PersonProfileScreen() {
       personalDetailsBaselineRef.current = personalDetailsBaseline(full.profile);
       overviewBaselineRef.current = overviewBaseline(full.profile);
     }
-  }, [profileId]);
+    if (id) {
+      const refreshedContact = await getContactById(id);
+      if (refreshedContact) {
+        setContact(refreshedContact);
+        contactDetailsBaselineRef.current = contactDetailsBaseline(refreshedContact);
+      }
+    }
+  }, [profileId, id]);
 
   useLayoutEffect(() => {
-    if (contact?.displayName) {
-      navigation.setOptions({ title: contact.displayName });
-    }
-  }, [navigation, contact?.displayName]);
+    navigation.setOptions({ title: '' });
+  }, [navigation]);
 
   useEffect(() => {
     async function load() {
@@ -341,6 +431,7 @@ export default function PersonProfileScreen() {
           return;
         }
         setContact(resolved.contact);
+        contactDetailsBaselineRef.current = contactDetailsBaseline(resolved.contact);
         setProfileId(resolved.profileId);
         setData({
           profile: resolved.profile,
@@ -370,6 +461,20 @@ export default function PersonProfileScreen() {
     load();
   }, [id]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      getContactById(id)
+        .then((row) => {
+          if (row) {
+            setContact(row);
+            contactDetailsBaselineRef.current = contactDetailsBaseline(row);
+          }
+        })
+        .catch(console.error);
+    }, [id]),
+  );
+
   const saveField = async (fields: Parameters<typeof updateProfileFields>[1]) => {
     if (!profileId) return;
     await updateProfileFields(profileId, fields);
@@ -377,11 +482,102 @@ export default function PersonProfileScreen() {
   };
 
   const savePersonalDetails = async () => {
-    if (!data) return;
+    if (!data || !contact) return;
+
+    const phones =
+      contact.phones.length > 0
+        ? contact.phones
+        : contact.phone
+          ? [{ label: 'mobile', number: contact.phone, isPrimary: true }]
+          : [];
+    const emails =
+      contact.emails.length > 0
+        ? contact.emails
+        : contact.email
+          ? [{ label: 'home', email: contact.email, isPrimary: true }]
+          : [];
+
+    const { contact: saved, push } = await saveContactFields(contact.id, {
+      phones,
+      emails,
+      jobTitle: contact.jobTitle,
+      company: contact.company,
+      birthdayDay: contact.birthdayDay,
+      birthdayMonth: contact.birthdayMonth,
+      birthdayYear: contact.birthdayYear,
+    });
+
+    if (saved) {
+      setContact(saved);
+      contactDetailsBaselineRef.current = contactDetailsBaseline(saved);
+    }
+
     await saveField({
-      profession: data.profile.profession ?? '',
       relationshipStatus: data.profile.relationshipStatus ?? '',
     });
+
+    if (!push.pushed) {
+      setPushNotice(
+        'Saved in Enzuna. Edit this person in Contacts to keep your address book in sync.',
+      );
+    } else {
+      setPushNotice(null);
+    }
+  };
+
+  const saveContactBirthday = async (
+    value: { day: number; month: number; year: number | null } | null,
+  ) => {
+    if (!contact) return;
+
+    const patch = value
+      ? {
+          birthdayDay: value.day,
+          birthdayMonth: value.month,
+          birthdayYear: value.year,
+        }
+      : {
+          birthdayDay: null,
+          birthdayMonth: null,
+          birthdayYear: null,
+        };
+
+    setContact((current) =>
+      current
+        ? {
+            ...current,
+            birthdayDay: patch.birthdayDay ?? null,
+            birthdayMonth: patch.birthdayMonth ?? null,
+            birthdayYear: patch.birthdayYear ?? null,
+          }
+        : current,
+    );
+
+    const { contact: saved, push } = await saveContactFields(contact.id, patch);
+    if (saved) {
+      setContact(saved);
+      contactDetailsBaselineRef.current = contactDetailsBaseline(saved);
+    }
+    if (!push.pushed) {
+      setPushNotice(
+        'Saved in Enzuna. Edit this person in Contacts to keep your address book in sync.',
+      );
+    } else {
+      setPushNotice(null);
+    }
+    rescheduleNotificationsInBackground();
+  };
+
+  const handleEditInContacts = async () => {
+    if (!contact) return;
+    const synced = await presentDeviceContactEditor(contact.deviceContactId);
+    if (!synced) return;
+    const refreshed = await getContactById(contact.id);
+    if (refreshed) {
+      setContact(refreshed);
+      contactDetailsBaselineRef.current = contactDetailsBaseline(refreshed);
+      setPushNotice(null);
+    }
   };
 
   const saveOverviewNotes = async () => {
@@ -585,26 +781,6 @@ export default function PersonProfileScreen() {
     rescheduleNotificationsInBackground();
   };
 
-  const toggleFollowUpReminder = async (item: FollowUp) => {
-    const reminderScheduled = !item.reminderScheduled;
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            followUps: prev.followUps.map((f) =>
-              f.id === item.id ? { ...f, reminderScheduled } : f,
-            ),
-          }
-        : prev,
-    );
-    await updateFollowUp(item.id, { reminderScheduled });
-    followUpBaselinesRef.current.set(
-      item.id,
-      followUpSnapshot({ ...item, reminderScheduled }),
-    );
-    rescheduleNotificationsInBackground();
-  };
-
   const toggleFollowUpCompleted = async (item: FollowUp) => {
     const completed = !item.completed;
     setData((prev) =>
@@ -636,27 +812,20 @@ export default function PersonProfileScreen() {
     rescheduleNotificationsInBackground();
   };
 
-  const saveBirthday = async (value: {
-    day: number;
-    month: number;
-    year: number | null;
-  } | null) => {
-    if (!profileId) return;
-    if (!value) {
-      await updateProfileFields(profileId, {
-        birthdayDay: null,
-        birthdayMonth: null,
-        birthdayYear: null,
-      });
-    } else {
-      await updateProfileFields(profileId, {
-        birthdayDay: value.day,
-        birthdayMonth: value.month,
-        birthdayYear: value.year,
-      });
+  const handleCheckInRemindersToggle = async (enabled: boolean) => {
+    if (!contact) return;
+    setData((prev) =>
+      prev
+        ? { ...prev, profile: { ...prev.profile, checkInMuted: !enabled } }
+        : prev,
+    );
+    try {
+      await setCheckInMuted(contact.id, !enabled);
+      await reloadProfileData();
+    } catch (err) {
+      console.error(err);
+      await reloadProfileData();
     }
-    await reloadProfileData();
-    rescheduleNotificationsInBackground();
   };
 
   const handleSaveNote = async () => {
@@ -701,21 +870,21 @@ export default function PersonProfileScreen() {
   const pastFollowUps = followUps.filter((f) => f.completed);
   const personalDetailsIsDirty =
     personalDetailsBaselineRef.current != null &&
-    personalDetailsDirty(profile, personalDetailsBaselineRef.current);
+    contactDetailsBaselineRef.current != null &&
+    personalDetailsDirty(
+      profile,
+      contact,
+      personalDetailsBaselineRef.current,
+      contactDetailsBaselineRef.current,
+    );
   const overviewIsDirty =
     overviewBaselineRef.current != null &&
     overviewDirty(profile, overviewBaselineRef.current);
-  const birthdayLabel = formatBirthdayHeader(
-    profile.birthdayDay,
-    profile.birthdayMonth,
-    profile.birthdayYear,
+  const birthdayChipLabel = formatBirthdayChipLabel(
+    contact.birthdayDay,
+    contact.birthdayMonth,
+    contact.birthdayYear,
   );
-  const age = ageFromBirthYear(profile.birthdayYear);
-  const lastMetLabel = profile.lastMetDate
-    ? isToday(profile.lastMetDate)
-      ? 'Met today'
-      : `Last met ${formatLastMet(profile.lastMetDate)}`
-    : null;
 
   const renderFollowUpCard = (item: FollowUp) => {
     const isNew = unsavedFollowUpIds.has(item.id);
@@ -738,21 +907,7 @@ export default function PersonProfileScreen() {
               />
             </Pressable>
           ) : null}
-          <Pressable
-            style={[
-              styles.reminderPill,
-              item.reminderScheduled && styles.reminderPillActive,
-            ]}
-            onPress={() => toggleFollowUpReminder(item)}>
-            <Ionicons
-              name={item.reminderScheduled ? 'notifications' : 'notifications-outline'}
-              size={15}
-              color={theme.colors.accent}
-            />
-            <Text style={styles.reminderPillLabel} numberOfLines={1}>
-              {item.reminderScheduled ? 'Reminder on' : 'Set reminder'}
-            </Text>
-          </Pressable>
+          <View style={styles.followUpHeaderSpacer} />
           <RemoveButton
             onPress={async () => {
               await deleteFollowUp(item.id);
@@ -805,23 +960,38 @@ export default function PersonProfileScreen() {
   };
 
   return (
-    <Screen edges={['bottom']}>
-      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.header}>
-          <Avatar name={contact.displayName} photoUri={contact.photoUri} size="xl" />
-          <View style={styles.headerText}>
-            <Text style={styles.name}>{contact.displayName}</Text>
-            {birthdayLabel ? (
-              <Text style={styles.meta}>
-                {birthdayLabel}
-                {age != null ? ` · ${age}y` : ''}
-              </Text>
-            ) : null}
-            {contact.phone ? <Text style={styles.meta}>{contact.phone}</Text> : null}
-            {lastMetLabel ? <Text style={styles.metaAccent}>{lastMetLabel}</Text> : null}
-          </View>
+    <Screen edges={['bottom']} style={styles.screen}>
+      <View style={styles.stickyHeader}>
+        <Avatar
+          name={contact.displayName}
+          firstName={contact.firstName}
+          middleName={contact.middleName}
+          lastName={contact.lastName}
+          photoUri={contact.photoUri}
+          cacheKey={contact.updatedAt}
+          size="profile"
+        />
+        <View style={styles.stickyHeaderText}>
+          <Text style={styles.name} numberOfLines={2}>
+            {contact.displayName}
+          </Text>
+          {birthdayChipLabel || contact.phone || contact.email ? (
+            <View style={styles.metaChipRow}>
+              {birthdayChipLabel ? (
+                <ProfileMetaChip icon="calendar-outline" label={birthdayChipLabel} variant="accent" />
+              ) : null}
+              {contact.phone ? (
+                <ProfileMetaChip icon="call-outline" label={contact.phone} variant="neutral" />
+              ) : null}
+              {contact.email ? (
+                <ProfileMetaChip icon="mail-outline" label={contact.email} variant="neutral" />
+              ) : null}
+            </View>
+          ) : null}
         </View>
+      </View>
 
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
         <View style={styles.actions}>
           <QuickActionButton
             label={isToday(profile.lastMetDate) ? 'Met today ✓' : 'Met today'}
@@ -837,7 +1007,14 @@ export default function PersonProfileScreen() {
           />
         </View>
 
-        <SectionCard title="Personal details" subtitle="Birthday, nationality, profession">
+        <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality">
+          {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
+          <ContactFieldsEditor
+            contact={contact}
+            onChange={setContact}
+            onEditInContacts={handleEditInContacts}
+            onSaveBirthday={saveContactBirthday}
+          />
           <FieldLabel label="Nationality">
             <NationalityPickerField
               value={profile.nationality}
@@ -850,17 +1027,6 @@ export default function PersonProfileScreen() {
                 saveField({ nationality: nationality ?? '' });
               }}
               placeholder="e.g. British"
-            />
-          </FieldLabel>
-          <FieldLabel label="Profession">
-            <InlineInput
-              value={profile.profession ?? ''}
-              onChangeText={(text) =>
-                setData((prev) =>
-                  prev ? { ...prev, profile: { ...prev.profile, profession: text } } : prev,
-                )
-              }
-              placeholder="e.g. Product Manager"
             />
           </FieldLabel>
           <FieldLabel label="Relationship status">
@@ -876,19 +1042,26 @@ export default function PersonProfileScreen() {
               placeholder="Select relationship status"
             />
           </FieldLabel>
-          <FieldLabel label="Birthday">
-            <BirthdayPickerField
-              day={profile.birthdayDay}
-              month={profile.birthdayMonth}
-              year={profile.birthdayYear}
-              onChange={saveBirthday}
-              placeholder="Pick birthday"
-            />
-          </FieldLabel>
           {personalDetailsIsDirty ? <SaveButton onPress={savePersonalDetails} /> : null}
         </SectionCard>
 
         <SectionCard title="Overview" subtitle="How you met, notes, last catch-up">
+          <View style={styles.reminderToggleRow}>
+            <View style={styles.reminderToggleCopy}>
+              <Text style={styles.reminderToggleTitle}>Reach-out reminders</Text>
+              <Text style={styles.reminderToggleSubtitle}>
+                {profile.checkInMuted
+                  ? `You won't get check-in nudges for ${contact.displayName}.`
+                  : 'Gentle nudges when it has been a while since you were in touch.'}
+              </Text>
+            </View>
+            <Switch
+              value={!profile.checkInMuted}
+              onValueChange={handleCheckInRemindersToggle}
+              trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
           <FieldLabel label="Last met">
             <DatePickerField
               value={profile.lastMetDate}
@@ -897,6 +1070,11 @@ export default function PersonProfileScreen() {
               placeholder="Pick last met date"
             />
           </FieldLabel>
+          {profile.lastContactedDate ? (
+            <FieldLabel label="Last contacted">
+              <Text style={styles.readOnlyDate}>{formatPickerDate(profile.lastContactedDate)}</Text>
+            </FieldLabel>
+          ) : null}
           <FieldLabel label="How we met">
             <InlineInput
               value={profile.howWeMet ?? ''}
@@ -1246,43 +1424,45 @@ export default function PersonProfileScreen() {
           })}
         </SectionCard>
 
-        <SectionCard title="Follow-ups" subtitle="To-dos with optional reminders">
+        <SectionCard title="Follow-ups" subtitle="To-dos with reminders">
           {activeFollowUps.map(renderFollowUpCard)}
           {pastFollowUps.length > 0 ? (
             <CollapsibleSubSection title="Past follow ups" count={pastFollowUps.length}>
               {pastFollowUps.map(renderFollowUpCard)}
             </CollapsibleSubSection>
           ) : null}
-          <DashedAddButton
-            label="+ Add follow-up"
-            onPress={async () => {
-              if (!profileId) return;
-              const newId = await addFollowUp(profileId);
-              setData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      followUps: [
-                        ...prev.followUps,
-                        {
-                          id: newId,
-                          profileId,
-                          description: '',
-                          dueDate: null,
-                          reminderScheduled: false,
-                          completed: false,
-                          sortOrder: prev.followUps.length,
-                        },
-                      ],
-                    }
-                  : prev,
-              );
-              setUnsavedFollowUpIds((current) => new Set(current).add(newId));
-              requestAnimationFrame(() => {
-                scrollRef.current?.scrollToEnd({ animated: true });
-              });
-            }}
-          />
+          {unsavedFollowUpIds.size === 0 ? (
+            <DashedAddButton
+              label="+ Add follow-up"
+              onPress={async () => {
+                if (!profileId) return;
+                const newId = await addFollowUp(profileId);
+                setData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        followUps: [
+                          ...prev.followUps,
+                          {
+                            id: newId,
+                            profileId,
+                            description: '',
+                            dueDate: null,
+                            reminderScheduled: true,
+                            completed: false,
+                            sortOrder: prev.followUps.length,
+                          },
+                        ],
+                      }
+                    : prev,
+                );
+                setUnsavedFollowUpIds((current) => new Set(current).add(newId));
+                requestAnimationFrame(() => {
+                  scrollRef.current?.scrollToEnd({ animated: true });
+                });
+              }}
+            />
+          ) : null}
         </SectionCard>
       </KeyboardAwareScrollView>
 
@@ -1318,6 +1498,9 @@ export default function PersonProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scrollContent: {
     paddingBottom: theme.spacing[8],
     flexGrow: 1,
@@ -1328,37 +1511,96 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: theme.spacing[6],
   },
-  header: {
+  stickyHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[4],
+    gap: theme.spacing[3],
     paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[4],
+    paddingTop: theme.spacing[1],
+    paddingBottom: theme.spacing[2],
+    backgroundColor: theme.colors.background,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border,
   },
-  headerText: {
+  stickyHeaderText: {
     flex: 1,
     gap: theme.spacing[1],
+  },
+  metaChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing[2],
+  },
+  pushNotice: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    lineHeight: 20,
+    marginBottom: theme.spacing[2],
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    maxWidth: '100%',
+    paddingHorizontal: theme.spacing[2],
+    paddingVertical: 5,
+    borderRadius: theme.radius.full,
+  },
+  metaChipAccent: {
+    backgroundColor: theme.colors.accentSoft,
+  },
+  metaChipNeutral: {
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  metaChipText: {
+    flexShrink: 1,
+    fontSize: theme.font.sizes.caption,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.text.secondary,
+  },
+  metaChipTextAccent: {
+    color: theme.colors.accent,
   },
   name: {
     fontSize: theme.font.sizes.title,
     fontWeight: theme.font.weights.semibold,
     color: theme.colors.text.primary,
   },
-  meta: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-  },
-  metaAccent: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.accent,
-    fontWeight: theme.font.weights.medium,
-  },
   actions: {
     flexDirection: 'row',
     gap: theme.spacing[3],
     paddingHorizontal: theme.spacing[4],
     marginBottom: theme.spacing[4],
+  },
+  reminderToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[3],
+    marginBottom: theme.spacing[3],
+    paddingBottom: theme.spacing[3],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border,
+  },
+  reminderToggleCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  reminderToggleTitle: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.text.primary,
+  },
+  reminderToggleSubtitle: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    lineHeight: 18,
+  },
+  readOnlyDate: {
+    fontSize: theme.font.sizes.body,
+    color: theme.colors.text.primary,
+    paddingVertical: theme.spacing[2],
   },
   subCardHeader: {
     flexDirection: 'row',
@@ -1375,32 +1617,15 @@ const styles = StyleSheet.create({
   followUpCheckbox: {
     flexShrink: 0,
   },
+  followUpHeaderSpacer: {
+    flex: 1,
+  },
   compactInput: {
     minHeight: 36,
     paddingVertical: theme.spacing[1],
   },
   followUpDateRow: {
     marginTop: theme.spacing[1],
-  },
-  reminderPill: {
-    flex: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[1],
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: theme.spacing[1],
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.border,
-  },
-  reminderPillActive: {
-    backgroundColor: theme.colors.accentSoft,
-  },
-  reminderPillLabel: {
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.secondary,
-    fontWeight: theme.font.weights.medium,
   },
   subCardTitle: {
     flex: 1,

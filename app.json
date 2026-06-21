@@ -3,7 +3,7 @@
     "name": "Enzuna",
     "slug": "enzuna",
     "owner": "nijatm",
-    "version": "1.0.1",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "enzuna",
@@ -11,9 +11,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.enzuna.app",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
-        "NSContactsUsageDescription": "We'll read your contacts so you can pick the people who matter most. Nothing is uploaded, ever.",
+        "NSContactsUsageDescription": "Enzuna reads and updates your contacts so phone numbers, emails, work details, and birthdays stay in sync. Nothing is uploaded, ever.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
           "fetch",
@@ -23,19 +23,20 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FAFAF8",
+        "backgroundColor": "#0A1F44",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "permissions": [
         "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
         "android.permission.POST_NOTIFICATIONS"
       ],
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.enzuna.app",
-      "versionCode": 2
+      "versionCode": 8
     },
     "web": {
       "bundler": "metro",
@@ -50,7 +51,7 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#FAFAF8"
+          "backgroundColor": "#0A1F44"
         }
       ],
       "expo-sqlite",

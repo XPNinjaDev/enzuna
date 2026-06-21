@@ -26,6 +26,9 @@ export type PersonProfile = {
   birthdayMonth: number | null;
   birthdayYear: number | null;
   checkInIntervalMonths: number | null;
+  lastContactedDate: string | null;
+  checkInSnoozedUntil: string | null;
+  checkInMuted: boolean;
   createdAt: string;
   updatedAt: string;
 };

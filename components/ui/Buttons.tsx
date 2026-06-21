@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   primaryLabel: {
-    color: '#FFFFFF',
+    color: theme.colors.onAccent,
   },
   ghostLabel: {
     color: theme.colors.text.primary,

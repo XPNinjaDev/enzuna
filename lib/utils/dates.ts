@@ -101,13 +101,79 @@ export function formatLastMet(isoDate: string | null | undefined): string | null
 }
 
 export function monthsSince(isoDate: string | null | undefined): number | null {
-  if (!isoDate) return null;
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return null;
+  const date = isoDate ? isoToDate(isoDate) : null;
+  if (!date) return null;
   const now = new Date();
-  return (
-    (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth())
-  );
+  let months =
+    (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+  if (now.getDate() < date.getDate()) months -= 1;
+  return months;
+}
+
+export function checkInReferenceDate(
+  lastMetDate: string | null,
+  lastContactedDate: string | null,
+  createdAt: string,
+): Date | null {
+  const candidates: Date[] = [];
+  const met = lastMetDate ? (isoToDate(lastMetDate) ?? parseStoredDate(lastMetDate)) : null;
+  const contacted = lastContactedDate
+    ? (isoToDate(lastContactedDate) ?? parseStoredDate(lastContactedDate))
+    : null;
+  const created = isoToDate(createdAt) ?? parseStoredDate(createdAt);
+
+  if (met) candidates.push(met);
+  if (contacted) candidates.push(contacted);
+  if (created) candidates.push(created);
+  if (candidates.length === 0) return null;
+
+  return candidates.reduce((latest, date) => (date > latest ? date : latest));
+}
+
+export function checkInBaseDate(
+  lastMetDate: string | null,
+  createdAt: string,
+  lastContactedDate: string | null = null,
+): Date | null {
+  return checkInReferenceDate(lastMetDate, lastContactedDate, createdAt);
+}
+
+export function isCheckInDue(
+  lastMetDate: string | null,
+  createdAt: string,
+  intervalMonths: number,
+  now = new Date(),
+  lastContactedDate: string | null = null,
+): boolean {
+  const base = checkInReferenceDate(lastMetDate, lastContactedDate, createdAt);
+  if (!base) return false;
+
+  const due = new Date(base);
+  due.setMonth(due.getMonth() + intervalMonths);
+  due.setHours(0, 0, 0, 0);
+
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return due <= today;
+}
+
+export function addMonthsToIso(isoDate: string, intervalMonths: number): string {
+  const date = isoToDate(isoDate) ?? new Date();
+  const next = new Date(date);
+  next.setMonth(next.getMonth() + intervalMonths);
+  return dateToIso(next);
+}
+
+export function snoozeUntilFromToday(intervalMonths: number, from = new Date()): string {
+  return addMonthsToIso(dateToIso(from), intervalMonths);
+}
+
+export function isCheckInSnoozed(
+  snoozedUntil: string | null | undefined,
+  today = todayIsoDate(),
+): boolean {
+  if (!snoozedUntil) return false;
+  return snoozedUntil > today;
 }
 
 export function isToday(isoDate: string | null | undefined): boolean {
@@ -213,41 +279,66 @@ export function parseStoredDate(input: string | null | undefined): Date | null {
   return parseDueDate(input);
 }
 
-export function atNineAm(date: Date): Date {
+export function atPreferredTime(date: Date, hour: number, minute: number): Date {
   const next = new Date(date);
-  next.setHours(9, 0, 0, 0);
+  next.setHours(hour, minute, 0, 0);
   return next;
 }
 
-export function nextMorningNine(from = new Date()): Date {
-  const next = new Date(from);
-  next.setDate(next.getDate() + 1);
-  return atNineAm(next);
+export function nextPreferredTime(from = new Date(), hour: number, minute: number): Date {
+  const today = atPreferredTime(from, hour, minute);
+  if (today > from) return today;
+  const tomorrow = new Date(from);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return atPreferredTime(tomorrow, hour, minute);
 }
 
 export function nextCheckInDate(
   lastMetDate: string | null,
   createdAt: string,
   intervalMonths: number,
+  hour: number,
+  minute: number,
+  options?: {
+    lastContactedDate?: string | null;
+    snoozedUntil?: string | null;
+  },
 ): Date {
-  const base = lastMetDate ? new Date(lastMetDate) : new Date(createdAt);
+  const lastContactedDate = options?.lastContactedDate ?? null;
+  const snoozedUntil = options?.snoozedUntil ?? null;
+
+  if (snoozedUntil && isCheckInSnoozed(snoozedUntil)) {
+    const snoozeDate = isoToDate(snoozedUntil);
+    if (snoozeDate) {
+      return atPreferredTime(snoozeDate, hour, minute);
+    }
+  }
+
+  const base =
+    checkInReferenceDate(lastMetDate, lastContactedDate, createdAt) ?? new Date();
   const due = new Date(base);
   due.setMonth(due.getMonth() + intervalMonths);
-  due.setHours(9, 0, 0, 0);
-  return due > new Date() ? due : nextMorningNine();
+  due.setHours(hour, minute, 0, 0);
+  return due > new Date() ? due : nextPreferredTime(new Date(), hour, minute);
 }
 
-export function followUpTriggerDate(followUpDate: string | null, updatedAt: string): Date {
+export function followUpTriggerDate(
+  followUpDate: string | null,
+  updatedAt: string,
+  hour: number,
+  minute: number,
+): Date {
   if (followUpDate) {
     const parsed = new Date(followUpDate);
     if (!Number.isNaN(parsed.getTime())) {
-      const atNine = atNineAm(parsed);
-      return atNine > new Date() ? atNine : nextMorningNine();
+      const atPreferred = atPreferredTime(parsed, hour, minute);
+      return atPreferred > new Date() ? atPreferred : nextPreferredTime(new Date(), hour, minute);
     }
   }
   const due = new Date(updatedAt);
   due.setDate(due.getDate() + 7);
-  return atNineAm(due) > new Date() ? atNineAm(due) : nextMorningNine();
+  const atPreferred = atPreferredTime(due, hour, minute);
+  return atPreferred > new Date() ? atPreferred : nextPreferredTime(new Date(), hour, minute);
 }
 
 export function isBirthdayToday(

@@ -57,11 +57,6 @@ export async function dismissTodayBirthday(contactId: string): Promise<void> {
   invalidateTodayFeed();
 }
 
-export async function dismissTodayCheckIn(contactId: string): Promise<void> {
-  await recordTodayDismissal('checkin', contactId);
-  invalidateTodayFeed();
-}
-
 export async function dismissTodayFollowUp(followUpId: string): Promise<void> {
   await updateFollowUp(followUpId, { completed: true });
   await recordTodayDismissal('followup', followUpId);

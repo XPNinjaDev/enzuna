@@ -1,9 +1,11 @@
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -21,13 +23,16 @@ import {
   type PeopleListItem,
   type SortMode,
 } from '@/lib/database/contacts';
-import { getCheckInIntervalMonths } from '@/lib/database';
+import { getTodayCheckInContactIds } from '@/lib/database/today';
+import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
+import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
   formatBirthdayMeta,
   formatLastMet,
   isBirthdayThisWeek,
-  monthsSince,
 } from '@/lib/utils/dates';
+
+const SYNC_THROTTLE_MS = 30_000;
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: 'az', label: 'A–Z' },
@@ -37,10 +42,10 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
 
 function PeopleRowMeta({
   person,
-  checkInMonths,
+  showCheckIn,
 }: {
   person: PeopleListItem;
-  checkInMonths: number;
+  showCheckIn: boolean;
 }) {
   const lastMet = formatLastMet(person.lastMetDate);
   const birthdayMeta = formatBirthdayMeta(
@@ -49,8 +54,6 @@ function PeopleRowMeta({
     person.birthdayYear,
   );
   const showBirthday = isBirthdayThisWeek(person.birthdayDay, person.birthdayMonth);
-  const months = monthsSince(person.lastMetDate);
-  const needsCheckIn = months === null || months >= checkInMonths;
 
   const metaParts: string[] = [];
   if (lastMet) metaParts.push(`Last met ${lastMet}`);
@@ -60,10 +63,10 @@ function PeopleRowMeta({
   return (
     <View style={styles.metaRow}>
       {metaParts.length > 0 ? <Text style={styles.rowMeta}>{metaParts.join(' · ')}</Text> : null}
-      {(showBirthday || needsCheckIn) && (
+      {(showBirthday || showCheckIn) && (
         <View style={styles.badges}>
           {showBirthday ? <ReminderBadge kind="birthday" /> : null}
-          {needsCheckIn ? <ReminderBadge kind="checkin" /> : null}
+          {showCheckIn ? <ReminderBadge kind="checkin" /> : null}
         </View>
       )}
     </View>
@@ -78,9 +81,20 @@ export default function PeopleScreen() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
-  const [checkInMonths, setCheckInMonths] = useState(3);
+  const [checkInContactIds, setCheckInContactIds] = useState<Set<string>>(() => new Set());
   const hasCachedData = useRef(false);
   const isFirstSortEffect = useRef(true);
+  const lastSyncedAtRef = useRef(0);
+  const isSyncingRef = useRef(false);
+
+  const loadCheckInContactIds = useCallback(async () => {
+    try {
+      const ids = await getTodayCheckInContactIds();
+      setCheckInContactIds(ids);
+    } catch (error) {
+      console.error(error);
+    }
+  }, []);
 
   const refreshList = useCallback(async (nextSort: SortMode) => {
     const rows = await getPeopleList(nextSort);
@@ -89,7 +103,13 @@ export default function PeopleScreen() {
   }, []);
 
   const syncFromDevice = useCallback(
-    async (nextSort: SortMode) => {
+    async (nextSort: SortMode, options?: { force?: boolean }) => {
+      const force = options?.force ?? false;
+
+      if (isSyncingRef.current && !force) return;
+      if (!force && Date.now() - lastSyncedAtRef.current < SYNC_THROTTLE_MS) return;
+
+      isSyncingRef.current = true;
       setSyncing(true);
       try {
         const result = await syncContactsFromDevice();
@@ -101,11 +121,16 @@ export default function PeopleScreen() {
           return;
         }
         setPermissionDenied(false);
+        if (result.deletedCount > 0) {
+          rescheduleNotificationsInBackground();
+        }
         const rows = await refreshList(nextSort);
         hasCachedData.current = rows.length > 0;
       } catch (error) {
         console.error(error);
       } finally {
+        lastSyncedAtRef.current = Date.now();
+        isSyncingRef.current = false;
         setSyncing(false);
         setLoading(false);
       }
@@ -113,20 +138,30 @@ export default function PeopleScreen() {
     [refreshList],
   );
 
+  const onRefresh = useCallback(() => {
+    syncFromDevice(sort, { force: true });
+  }, [syncFromDevice, sort]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCheckInContactIds();
+      syncFromDevice(sort);
+    }, [loadCheckInContactIds, syncFromDevice, sort]),
+  );
+
+  useEffect(() => {
+    return subscribeTodayFeedInvalidation(loadCheckInContactIds);
+  }, [loadCheckInContactIds]);
+
   useEffect(() => {
     async function init() {
       try {
-        const interval = await getCheckInIntervalMonths();
-        setCheckInMonths(interval);
-
         const cached = await refreshList('az');
         hasCachedData.current = cached.length > 0;
 
         if (hasCachedData.current) {
           setLoading(false);
         }
-
-        await syncFromDevice('az');
       } catch (error) {
         console.error(error);
         setLoading(false);
@@ -134,7 +169,7 @@ export default function PeopleScreen() {
     }
 
     init();
-  }, [refreshList, syncFromDevice]);
+  }, [refreshList]);
 
   useEffect(() => {
     if (isFirstSortEffect.current) {
@@ -163,15 +198,26 @@ export default function PeopleScreen() {
       <ScreenHeader title="People" subtitle={subtitle} />
 
       <View style={styles.searchWrap}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search by name"
-          placeholderTextColor={theme.colors.text.tertiary}
-          style={styles.searchInput}
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-        />
+        <View style={styles.searchBar}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by name"
+            placeholderTextColor={theme.colors.text.tertiary}
+            style={styles.searchInput}
+            autoCorrect={false}
+          />
+          {query.length > 0 ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.searchClear}>
+              <Ionicons name="close-circle" size={20} color={theme.colors.text.tertiary} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {showList && !permissionDenied ? (
@@ -188,7 +234,7 @@ export default function PeopleScreen() {
           <Text style={styles.emptyBody}>
             Enable contacts in onboarding or Settings to sync your people.
           </Text>
-          <Pressable onPress={() => syncFromDevice(sort)} style={styles.retryButton}>
+          <Pressable onPress={() => syncFromDevice(sort, { force: true })} style={styles.retryButton}>
             <Text style={styles.retryLabel}>Try again</Text>
           </Pressable>
         </View>
@@ -197,6 +243,13 @@ export default function PeopleScreen() {
           data={filtered}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={syncing}
+              onRefresh={onRefresh}
+              tintColor={theme.colors.accent}
+            />
+          }
           initialNumToRender={24}
           maxToRenderPerBatch={16}
           windowSize={7}
@@ -211,10 +264,17 @@ export default function PeopleScreen() {
             <Pressable
               style={styles.row}
               onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.id } })}>
-              <Avatar name={item.displayName} />
+              <Avatar
+                name={item.displayName}
+                firstName={item.firstName}
+                middleName={item.middleName}
+                lastName={item.lastName}
+                photoUri={item.photoUri}
+                cacheKey={item.updatedAt}
+              />
               <View style={styles.rowText}>
                 <Text style={styles.rowName}>{item.displayName}</Text>
-                <PeopleRowMeta person={item} checkInMonths={checkInMonths} />
+                <PeopleRowMeta person={item} showCheckIn={checkInContactIds.has(item.id)} />
               </View>
             </Pressable>
           )}
@@ -229,17 +289,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[4],
     marginBottom: theme.spacing[3],
   },
-  searchInput: {
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.full,
+    paddingRight: theme.spacing[2],
+  },
+  searchInput: {
+    flex: 1,
     paddingHorizontal: theme.spacing[4],
     paddingVertical: 10,
     fontSize: theme.font.sizes.subhead,
     color: theme.colors.text.primary,
   },
+  searchClear: {
+    padding: theme.spacing[1],
+  },
   listContent: {
+    flexGrow: 1,
     paddingBottom: theme.spacing[8],
   },
   row: {

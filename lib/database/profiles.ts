@@ -1,7 +1,8 @@
 import { getDatabase } from '@/lib/database';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
+import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { createId } from '@/lib/utils/id';
-import { todayIsoDate } from '@/lib/utils/dates';
+import { snoozeUntilFromToday, todayIsoDate } from '@/lib/utils/dates';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
 
 export type PersonProfile = {
@@ -17,6 +18,9 @@ export type PersonProfile = {
   birthdayDay: number | null;
   birthdayMonth: number | null;
   birthdayYear: number | null;
+  lastContactedDate: string | null;
+  checkInSnoozedUntil: string | null;
+  checkInMuted: boolean;
   updatedAt: string;
 };
 
@@ -82,6 +86,9 @@ type DbProfile = {
   birthday_day: number | null;
   birthday_month: number | null;
   birthday_year: number | null;
+  last_contacted_date: string | null;
+  check_in_snoozed_until: string | null;
+  check_in_muted: number;
   updated_at: string;
 };
 
@@ -99,6 +106,9 @@ export function mapProfileRow(row: DbProfile): PersonProfile {
     birthdayDay: row.birthday_day,
     birthdayMonth: row.birthday_month,
     birthdayYear: row.birthday_year,
+    lastContactedDate: row.last_contacted_date ?? null,
+    checkInSnoozedUntil: row.check_in_snoozed_until ?? null,
+    checkInMuted: (row.check_in_muted ?? 0) === 1,
     updatedAt: row.updated_at,
   };
 }
@@ -109,6 +119,26 @@ async function touchProfile(profileId: string) {
     `UPDATE person_profiles SET updated_at = datetime('now') WHERE id = ?`,
     profileId,
   );
+}
+
+async function ensureProfileIdForContact(contactId: string): Promise<string> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ profile_id: string | null; contact_id: string }>(
+    `SELECT c.id as contact_id, p.id as profile_id
+     FROM contacts c
+     LEFT JOIN person_profiles p ON p.contact_id = c.id
+     WHERE c.id = ? OR c.device_contact_id = ?`,
+    contactId,
+    contactId,
+  );
+  if (!row) {
+    throw new Error('Contact not found');
+  }
+  if (row.profile_id) return row.profile_id;
+
+  const profileId = createId();
+  await db.runAsync(`INSERT INTO person_profiles (id, contact_id) VALUES (?, ?)`, profileId, row.contact_id);
+  return profileId;
 }
 
 export async function getProfileRelations(profileId: string): Promise<
@@ -224,6 +254,9 @@ export async function updateProfileFields(
     birthdayDay: number | null;
     birthdayMonth: number | null;
     birthdayYear: number | null;
+    lastContactedDate: string | null;
+    checkInSnoozedUntil: string | null;
+    checkInMuted: boolean;
   }>,
 ) {
   const db = await getDatabase();
@@ -241,14 +274,21 @@ export async function updateProfileFields(
     birthdayDay: 'birthday_day',
     birthdayMonth: 'birthday_month',
     birthdayYear: 'birthday_year',
+    lastContactedDate: 'last_contacted_date',
+    checkInSnoozedUntil: 'check_in_snoozed_until',
+    checkInMuted: 'check_in_muted',
   };
 
   for (const [key, column] of Object.entries(mapping)) {
-    const value = fields[key as keyof typeof fields];
-    if (value !== undefined) {
+    let value = fields[key as keyof typeof fields];
+    if (value === undefined) continue;
+    if (key === 'checkInMuted') {
       sets.push(`${column} = ?`);
-      values.push(value as string | number | null);
+      values.push(value ? 1 : 0);
+      continue;
     }
+    sets.push(`${column} = ?`);
+    values.push(value as string | number | null);
   }
 
   if (sets.length === 0) return;
@@ -265,17 +305,51 @@ export async function updateProfileFields(
     fields.birthdayDay !== undefined ||
     fields.birthdayMonth !== undefined ||
     fields.birthdayYear !== undefined ||
-    fields.lastMetDate !== undefined;
+    fields.lastMetDate !== undefined ||
+    fields.lastContactedDate !== undefined ||
+    fields.checkInSnoozedUntil !== undefined ||
+    fields.checkInMuted !== undefined;
   if (affectsToday) {
     invalidateTodayFeed();
   }
+}
+
+export async function logReachedOut(contactId: string): Promise<void> {
+  const profileId = await ensureProfileIdForContact(contactId);
+  const db = await getDatabase();
+  const today = todayIsoDate();
+  await db.runAsync(
+    `UPDATE person_profiles
+     SET last_contacted_date = ?, check_in_snoozed_until = NULL, updated_at = datetime('now')
+     WHERE id = ?`,
+    today,
+    profileId,
+  );
+  invalidateTodayFeed();
+  rescheduleNotificationsInBackground();
+}
+
+export async function snoozeCheckIn(contactId: string, intervalMonths: number): Promise<void> {
+  const profileId = await ensureProfileIdForContact(contactId);
+  const until = snoozeUntilFromToday(intervalMonths);
+  await updateProfileFields(profileId, { checkInSnoozedUntil: until });
+  rescheduleNotificationsInBackground();
+}
+
+export async function setCheckInMuted(contactId: string, muted: boolean): Promise<void> {
+  const profileId = await ensureProfileIdForContact(contactId);
+  await updateProfileFields(profileId, { checkInMuted: muted });
+  rescheduleNotificationsInBackground();
 }
 
 export async function logMetToday(profileId: string, note?: string) {
   const db = await getDatabase();
   const today = todayIsoDate();
   await db.runAsync(
-    `UPDATE person_profiles SET last_met_date = ?, last_met_note = COALESCE(?, last_met_note), updated_at = datetime('now') WHERE id = ?`,
+    `UPDATE person_profiles
+     SET last_met_date = ?, last_met_note = COALESCE(?, last_met_note),
+         check_in_snoozed_until = NULL, updated_at = datetime('now')
+     WHERE id = ?`,
     today,
     note ?? null,
     profileId,
@@ -463,7 +537,8 @@ export async function addFollowUp(profileId: string): Promise<string> {
     profileId,
   );
   await db.runAsync(
-    `INSERT INTO follow_ups (id, profile_id, description, sort_order) VALUES (?, ?, '', ?)`,
+    `INSERT INTO follow_ups (id, profile_id, description, reminder_scheduled, sort_order)
+     VALUES (?, ?, '', 1, ?)`,
     id,
     profileId,
     count?.c ?? 0,
