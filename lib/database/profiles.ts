@@ -314,8 +314,7 @@ export async function updateProfileFields(
   }
 }
 
-export async function logReachedOut(contactId: string): Promise<void> {
-  const profileId = await ensureProfileIdForContact(contactId);
+export async function logContactedToday(profileId: string): Promise<void> {
   const db = await getDatabase();
   const today = todayIsoDate();
   await db.runAsync(
@@ -326,6 +325,11 @@ export async function logReachedOut(contactId: string): Promise<void> {
     profileId,
   );
   invalidateTodayFeed();
+}
+
+export async function logReachedOut(contactId: string): Promise<void> {
+  const profileId = await ensureProfileIdForContact(contactId);
+  await logContactedToday(profileId);
   rescheduleNotificationsInBackground();
 }
 

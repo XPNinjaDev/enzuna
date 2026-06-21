@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enzuna Marketing Screens</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<!--
+  UI sync checklist — keep mockups aligned with shipped Expo app:
+  - Today:     mobile/app/(tabs)/index.tsx
+  - People:    mobile/app/(tabs)/people.tsx
+  - Profile:   mobile/app/person/[id].tsx
+  - Settings:  mobile/app/(tabs)/settings.tsx
+  - Onboarding: mobile/app/onboarding/welcome.tsx, notifications.tsx
+  - Theme:     mobile/constants/theme.ts
+  All names and details are fictional dummy data for public marketing.
+-->
+<div id="capture-root">
+
+<!-- TODAY -->
+<div class="screen-wrap" id="screen-today">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="screen-scroll">
+      <div class="screen-scroll-inner">
+        <div class="header">
+          <div class="eyebrow">Friday, 19 June</div>
+          <div class="title">Today</div>
+        </div>
+        <p class="page-subtitle">A quiet look at who you might be thinking of.</p>
+
+        <div class="card">
+          <div class="card-title">Birthday today</div>
+          <div class="feed-row-list">
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar sage">MR</div>
+                <div class="row-text">
+                  <div class="row-name">Maya Rosen</div>
+                  <div class="meta-row"><span class="row-meta">Jun 19, 1987 · 39y</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Follow-ups</div>
+          <div class="feed-row-list">
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar blue">DK</div>
+                <div class="row-text">
+                  <div class="row-name">Daniel Kim</div>
+                  <div class="meta-row"><span class="row-meta">Trip to Lisbon · Due today</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+            <div class="row-divider"></div>
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar tan">JT</div>
+                <div class="row-text">
+                  <div class="row-name">Jordan Taylor</div>
+                  <div class="meta-row"><span class="row-meta">Dinner together · Due today</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Maybe reach out</div>
+          <div class="feed-row-list">
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar tan">LO</div>
+                <div class="row-text">
+                  <div class="row-name">Lee Okafor</div>
+                  <div class="meta-row"><span class="row-meta">Last met 10 months ago</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+            <div class="row-divider"></div>
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar pink">MR</div>
+                <div class="row-text">
+                  <div class="row-name">Maya Rosen</div>
+                  <div class="meta-row"><span class="row-meta">Last met 5 months ago</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+            <div class="row-divider"></div>
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar blue">SC</div>
+                <div class="row-text">
+                  <div class="row-name">Sam Chen (River North)</div>
+                  <div class="meta-row"><span class="row-meta">Last met 9 months ago</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+            <div class="row-divider"></div>
+            <div class="feed-row">
+              <div class="feed-row-main">
+                <div class="avatar tan">VR</div>
+                <div class="row-text">
+                  <div class="row-name">Veronica Reed</div>
+                  <div class="meta-row"><span class="row-meta">Last met 1 month ago</span></div>
+                </div>
+              </div>
+              <button class="dismiss-btn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tab-bar">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<!-- PEOPLE -->
+<div class="screen-wrap" id="screen-people">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="screen-scroll">
+      <div class="screen-scroll-inner people-scroll">
+        <div class="header">
+          <div class="eyebrow">11 from your contacts</div>
+          <div class="title">People</div>
+        </div>
+        <div class="search"><span class="search-placeholder">Search by name</span></div>
+        <div class="pills">
+          <span class="pill active">A–Z</span>
+          <span class="pill">Last met</span>
+          <span class="pill">Recently updated</span>
+        </div>
+
+        <div class="people-list">
+          <div class="people-row">
+            <div class="avatar blue">AM</div>
+            <div class="row-text">
+              <div class="row-name">Alex Morgan</div>
+              <div class="meta-row"><span class="row-meta">+1 555-010-8899</span></div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar tan">DK</div>
+            <div class="row-text">
+              <div class="row-name">Daniel Kim</div>
+              <div class="meta-row">
+                <span class="row-meta">+1 555-010-4421</span>
+                <span class="badge checkin">Check in</span>
+              </div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar pink">LO</div>
+            <div class="row-text">
+              <div class="row-name">Lee Okafor</div>
+              <div class="meta-row"><span class="row-meta">+1 555-010-7733</span></div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar sage">MR</div>
+            <div class="row-text">
+              <div class="row-name">Maya Rosen</div>
+              <div class="meta-row">
+                <span class="row-meta">+1 555-010-2290</span>
+                <span class="badge birthday">Birthday</span>
+              </div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar green">SC</div>
+            <div class="row-text">
+              <div class="row-name">Sam Chen</div>
+              <div class="meta-row"><span class="row-meta">+1 555-010-6612</span></div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar tan">IM</div>
+            <div class="row-text">
+              <div class="row-name">Inês Moreira</div>
+              <div class="meta-row">
+                <span class="row-meta">+1 555-010-3344</span>
+                <span class="badge checkin">Check in</span>
+              </div>
+            </div>
+          </div>
+          <div class="people-row">
+            <div class="avatar blue">JT</div>
+            <div class="row-text">
+              <div class="row-name">Jordan Taylor</div>
+              <div class="meta-row"><span class="row-meta">+1 555-010-9981</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tab-bar">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div class="screen-wrap" id="screen-profile">
+  <div class="phone">
+    <div class="stack-nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="sticky-profile-header">
+      <div class="profile-header-top">
+        <div class="avatar profile blue">AM</div>
+        <div class="profile-name">Alex Morgan</div>
+      </div>
+      <div class="meta-chip-row">
+        <span class="meta-chip accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Apr 18 · 39 years
+        </span>
+        <span class="meta-chip neutral">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+          +1 555-010-8899
+        </span>
+      </div>
+    </div>
+    <div class="screen-scroll profile-screen-scroll">
+      <div class="screen-scroll-inner profile-scroll">
+        <div class="profile-actions">
+          <div class="profile-actions-row">
+            <div class="btn-primary">Met today</div>
+            <div class="btn-primary">Contacted today</div>
+          </div>
+          <div class="btn-secondary">Add note</div>
+        </div>
+
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Personal details</div><div class="section-sub">Birthday, nationality, profession</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Overview</div><div class="section-sub">How you met, notes, last catch-up</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Family & People</div><div class="section-sub">Partner, kids, pets</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Life events</div><div class="section-sub">Moves, milestones, moments</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Preferences</div><div class="section-sub">Gift ideas, topics, places, avoid</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Follow-ups</div><div class="section-sub">To-dos with optional reminders</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE FAMILY -->
+<div class="screen-wrap" id="screen-profile-family">
+  <div class="phone">
+    <div class="stack-nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="sticky-profile-header">
+      <div class="profile-header-top">
+        <div class="avatar profile blue">AM</div>
+        <div class="profile-name">Alex Morgan</div>
+      </div>
+      <div class="meta-chip-row">
+        <span class="meta-chip accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Apr 18 · 39 years
+        </span>
+        <span class="meta-chip neutral">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+          +1 555-010-8899
+        </span>
+      </div>
+    </div>
+    <div class="screen-scroll profile-screen-scroll">
+      <div class="screen-scroll-inner profile-scroll" style="padding-top:8px;">
+        <div class="section-card expanded">
+          <div class="section-head">
+            <div><div class="section-title">Family & People</div><div class="section-sub">Partner, kids, pets</div></div>
+            <div class="section-chevron open">⌃</div>
+          </div>
+          <div class="section-body">
+            <div class="sub-card saved">
+              <div class="sub-card-header">
+                <span class="sub-tag">Partner</span>
+                <span class="remove-link">Remove</span>
+              </div>
+              <div class="field-label">Name</div>
+              <div class="field">Rina</div>
+              <div class="field-label">Birthday</div>
+              <div class="field field-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Pick birthday</div>
+              <div class="field">Works in pediatric nursing</div>
+            </div>
+
+            <div class="sub-card saved">
+              <div class="sub-card-header">
+                <span class="sub-tag">Kid</span>
+                <span class="remove-link">Remove</span>
+              </div>
+              <div class="field-label">Name</div>
+              <div class="field">Theo</div>
+              <div class="field-label">Birthday</div>
+              <div class="field field-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Pick birthday</div>
+              <div class="field">6 · football obsessed</div>
+            </div>
+
+            <div class="sub-card saved">
+              <div class="sub-card-header">
+                <span class="sub-tag">Kid</span>
+                <span class="remove-link">Remove</span>
+              </div>
+              <div class="field-label">Name</div>
+              <div class="field">Iris</div>
+              <div class="field-label">Birthday</div>
+              <div class="field field-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Pick birthday</div>
+              <div class="field">2 · just started talking in sentences</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE PREFERENCES -->
+<div class="screen-wrap" id="screen-profile-preferences">
+  <div class="phone">
+    <div class="stack-nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="sticky-profile-header">
+      <div class="profile-header-top">
+        <div class="avatar profile blue">AM</div>
+        <div class="profile-name">Alex Morgan</div>
+      </div>
+      <div class="meta-chip-row">
+        <span class="meta-chip accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Apr 18 · 39 years
+        </span>
+        <span class="meta-chip neutral">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+          +1 555-010-8899
+        </span>
+      </div>
+    </div>
+    <div class="screen-scroll profile-screen-scroll">
+      <div class="screen-scroll-inner profile-scroll" style="padding-top:8px;">
+        <div class="section-card expanded">
+          <div class="section-head">
+            <div><div class="section-title">Preferences</div><div class="section-sub">Gift ideas, topics, places, avoid</div></div>
+            <div class="section-chevron open">⌃</div>
+          </div>
+          <div class="section-body">
+            <div class="pref-group">
+              <div class="pref-label">Gift ideas</div>
+              <button class="dashed-add">+ Gift ideas</button>
+            </div>
+            <div class="pref-group">
+              <div class="pref-label">Topics</div>
+              <div class="pref-pill-row">
+                <div class="pref-pill-wrap">
+                  <div class="pref-pill saved">Building teams</div>
+                  <span class="pref-pill-remove" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+                  </span>
+                </div>
+                <div class="pref-pill-wrap">
+                  <div class="pref-pill saved">Fatherhood</div>
+                  <span class="pref-pill-remove" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+                  </span>
+                </div>
+              </div>
+              <button class="dashed-add">+ Topics</button>
+            </div>
+            <div class="pref-group">
+              <div class="pref-label">Places</div>
+              <button class="dashed-add">+ Places</button>
+            </div>
+            <div class="pref-group">
+              <div class="pref-label">Avoid</div>
+              <button class="dashed-add">+ Avoid</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Follow-ups</div><div class="section-sub">To-dos with optional reminders</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING WELCOME -->
+<div class="screen-wrap" id="screen-onboarding-welcome">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="onboarding">
+      <div class="onboarding-top">
+        <div class="progress-dots">
+          <span class="dot active"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+        </div>
+        <div class="skip">Skip</div>
+      </div>
+      <div class="onboarding-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+      </div>
+      <div class="onboarding-label">Welcome</div>
+      <div class="onboarding-title">Remember what matters about people you care about.</div>
+      <div class="onboarding-body">A quiet, private notebook for the friends you don't see often. Notes, life details, and gentle reminders, nothing more.</div>
+      <div class="onboarding-footer">
+        <div class="btn-primary" style="width:100%;">Continue</div>
+        <div class="onboarding-secondary">Not now</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING NOTIFICATIONS -->
+<div class="screen-wrap" id="screen-onboarding-notifications">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="onboarding">
+      <div class="onboarding-top">
+        <div class="progress-dots">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot active"></span>
+        </div>
+        <div class="skip">Skip</div>
+      </div>
+      <div class="onboarding-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      </div>
+      <div class="onboarding-label">Notifications</div>
+      <div class="onboarding-title">Gentle reminders, never spam.</div>
+      <div class="onboarding-body">A small nudge for birthdays, a follow-up you wrote, or when it's been a while. No streaks, no badges.</div>
+      <div class="onboarding-footer">
+        <div class="onboarding-hint">You're in control. Skip this if you'd rather check on your own.</div>
+        <div class="btn-primary" style="width:100%;">Allow notifications</div>
+        <div class="onboarding-secondary">Not now</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="screen-wrap" id="screen-settings">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="screen-scroll">
+      <div class="screen-scroll-inner">
+        <div class="header">
+          <div class="title">Settings</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Notifications</div>
+          <div class="time-setting">
+            <div class="setting-title">Reminder time</div>
+            <div class="time-subtitle">Delivered at this time on your phone.</div>
+            <div class="time-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+              <span class="time-field-value">08:00</span>
+              <svg class="time-field-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+          <div class="setting-row setting-row-border">
+            <div><div class="setting-title">Birthdays</div><div class="setting-sub inline">A small note, day-of.</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div class="setting-row setting-row-border">
+            <div><div class="setting-title">Life events</div><div class="setting-sub inline">Nudges to follow up on what's changed.</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">Check-ins</div><div class="setting-sub inline">When it's been a while since you met.</div></div>
+            <div class="toggle"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Check-in interval</div>
+          <div class="setting-sub interval-copy">Every 3 months without a meetup before a nudge appears.</div>
+          <div class="interval-pills">
+            <span class="pill">1 mo</span>
+            <span class="pill">2 mo</span>
+            <span class="pill active">3 mo</span>
+            <span class="pill">6 mo</span>
+            <span class="pill">12 mo</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">About &amp; privacy</div>
+          <div class="privacy-copy">Everything you write stays on this device. No account, no cloud, no tracking. This is your notebook, nobody else's.</div>
+          <div class="privacy-pills">
+            <span class="privacy-pill">Device only</span>
+            <span class="privacy-pill">No sign-in</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tab-bar">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

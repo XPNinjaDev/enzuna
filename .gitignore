@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Release APKs (hosted on Cloudflare; GitHub limit is 100MB)
+marketing/downloads/*.apk
+app-debug.apk

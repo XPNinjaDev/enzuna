@@ -55,6 +55,7 @@ import {
   deleteRelatedPerson,
   getFullProfile,
   getProfileRelations,
+  logContactedToday,
   logMetToday,
   setCheckInMuted,
   updateFollowUp,
@@ -805,9 +806,23 @@ export default function PersonProfileScreen() {
     rescheduleNotificationsInBackground();
   };
 
+  const handleContactedToday = async () => {
+    if (!profileId) return;
+    await logContactedToday(profileId);
+    await reloadProfileData();
+    rescheduleNotificationsInBackground();
+  };
+
   const saveLastMetDate = async (isoDate: string | null) => {
     if (!profileId) return;
     await updateProfileFields(profileId, { lastMetDate: isoDate });
+    await reloadProfileData();
+    rescheduleNotificationsInBackground();
+  };
+
+  const saveLastContactedDate = async (isoDate: string | null) => {
+    if (!profileId) return;
+    await updateProfileFields(profileId, { lastContactedDate: isoDate });
     await reloadProfileData();
     rescheduleNotificationsInBackground();
   };
@@ -993,16 +1008,28 @@ export default function PersonProfileScreen() {
 
       <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
         <View style={styles.actions}>
-          <QuickActionButton
-            label={isToday(profile.lastMetDate) ? 'Met today ✓' : 'Met today'}
-            flex
-            onPress={handleMetToday}
-            disabled={isToday(profile.lastMetDate)}
-          />
+          <View style={styles.actionsRow}>
+            <QuickActionButton
+              label={isToday(profile.lastMetDate) ? 'Met today ✓' : 'Met today'}
+              flex
+              onPress={handleMetToday}
+              disabled={isToday(profile.lastMetDate)}
+            />
+            <QuickActionButton
+              label={
+                isToday(profile.lastContactedDate) ? 'Contacted today ✓' : 'Contacted today'
+              }
+              flex
+              onPress={handleContactedToday}
+              disabled={isToday(profile.lastContactedDate)}
+            />
+          </View>
+          {isToday(profile.lastMetDate) || isToday(profile.lastContactedDate) ? (
+            <Text style={styles.loggedTodayHint}>Logged today</Text>
+          ) : null}
           <QuickActionButton
             label="Add note"
             variant="ghost"
-            flex
             onPress={() => setNoteModalOpen(true)}
           />
         </View>
@@ -1070,11 +1097,14 @@ export default function PersonProfileScreen() {
               placeholder="Pick last met date"
             />
           </FieldLabel>
-          {profile.lastContactedDate ? (
-            <FieldLabel label="Last contacted">
-              <Text style={styles.readOnlyDate}>{formatPickerDate(profile.lastContactedDate)}</Text>
-            </FieldLabel>
-          ) : null}
+          <FieldLabel label="Last contacted">
+            <DatePickerField
+              value={profile.lastContactedDate}
+              onChange={saveLastContactedDate}
+              onClear={() => saveLastContactedDate(null)}
+              placeholder="Pick last contacted date"
+            />
+          </FieldLabel>
           <FieldLabel label="How we met">
             <InlineInput
               value={profile.howWeMet ?? ''}
@@ -1569,10 +1599,18 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
   },
   actions: {
-    flexDirection: 'row',
     gap: theme.spacing[3],
     paddingHorizontal: theme.spacing[4],
     marginBottom: theme.spacing[4],
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing[3],
+  },
+  loggedTodayHint: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    textAlign: 'center',
   },
   reminderToggleRow: {
     flexDirection: 'row',
@@ -1596,11 +1634,6 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.meta,
     color: theme.colors.text.secondary,
     lineHeight: 18,
-  },
-  readOnlyDate: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
-    paddingVertical: theme.spacing[2],
   },
   subCardHeader: {
     flexDirection: 'row',
