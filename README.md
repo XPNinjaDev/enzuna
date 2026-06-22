@@ -10,12 +10,11 @@ Expo (React Native) app for iOS and Android. Device-only relationship memory on 
 - **expo-notifications** — birthday, follow-up, check-in, and life-event reminders
 - **react-native-reanimated** — collapsible section animations
 
-Design tokens: [`../design-handoff/DESIGN_TOKENS.md`](../design-handoff/DESIGN_TOKENS.md)
+Design tokens: [`design-handoff/DESIGN_TOKENS.md`](design-handoff/DESIGN_TOKENS.md)
 
 ## Getting started
 
 ```bash
-cd mobile
 npm install
 npx expo start --dev-client
 ```

@@ -2,12 +2,11 @@
 # Build a signed Enzuna Android APK via EAS and save it for distribution.
 set -euo pipefail
 
-MOBILE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO_ROOT="$(cd "$MOBILE_DIR/.." && pwd)"
-APK_OUTPUT="$REPO_ROOT/marketing/downloads/enzuna.apk"
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APK_OUTPUT="$PROJECT_DIR/marketing/downloads/enzuna.apk"
 EAS_PROFILE="${EAS_PROFILE:-preview}"
 
-cd "$MOBILE_DIR"
+cd "$PROJECT_DIR"
 
 if ! npx eas-cli whoami >/dev/null 2>&1; then
   echo "Error: Not logged in to EAS. Run: npx eas-cli login" >&2
@@ -19,10 +18,10 @@ node <<'NODE'
 const fs = require('fs');
 const path = require('path');
 
-const mobileDir = process.cwd();
-const appJsonPath = path.join(mobileDir, 'app.json');
-const packageJsonPath = path.join(mobileDir, 'package.json');
-const settingsPath = path.join(mobileDir, 'app/(tabs)/settings.tsx');
+const projectDir = process.cwd();
+const appJsonPath = path.join(projectDir, 'app.json');
+const packageJsonPath = path.join(projectDir, 'package.json');
+const settingsPath = path.join(projectDir, 'app/(tabs)/settings.tsx');
 
 const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
 const [major, minor, patch] = appJson.expo.version.split('.').map(Number);
