@@ -3,7 +3,7 @@
     "name": "Enzuna",
     "slug": "enzuna",
     "owner": "nijatm",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "enzuna",
@@ -36,7 +36,7 @@
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.enzuna.app",
-      "versionCode": 11
+      "versionCode": 12
     },
     "web": {
       "bundler": "metro",

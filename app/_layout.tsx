@@ -92,6 +92,17 @@ export default function RootLayout() {
             headerShadowVisible: false,
           }}
         />
+        <Stack.Screen
+          name="feedback"
+          options={{
+            headerShown: true,
+            headerTitle: 'Send feedback',
+            headerBackTitle: 'Settings',
+            headerTintColor: theme.colors.accent,
+            headerStyle: { backgroundColor: theme.colors.background },
+            headerShadowVisible: false,
+          }}
+        />
       </Stack>
     </DatabaseProvider>
   );

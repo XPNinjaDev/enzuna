@@ -12,10 +12,16 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback"
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback"
+      }
     }
   },
   "submit": {

@@ -170,10 +170,30 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
+          <Text style={styles.cardTitle}>Feedback</Text>
+          <Pressable
+            onPress={() => router.push('/feedback')}
+            style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback">
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Send feedback</Text>
+              <Text style={styles.linkSubtitle}>
+                Ideas, bugs, or anything that would make Enzuna gentler.
+              </Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+        </Card>
+
+        <Card>
           <Text style={styles.cardTitle}>About & privacy</Text>
           <Text style={styles.privacyCopy}>
             Everything you write stays on this device. No account, no cloud, no tracking. This is
             your notebook, nobody else's.
+          </Text>
+          <Text style={styles.privacyNote}>
+            Feedback is sent to our team over the internet. Everything else stays on this device.
           </Text>
           <View style={styles.pillRow}>
             <View style={styles.pill}>
@@ -185,7 +205,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Text style={styles.footer}>Enzuna · v1.0.9</Text>
+        <Text style={styles.footer}>Enzuna · v1.0.10</Text>
         {scheduledCount != null ? (
           <Text style={styles.scheduledCount}>
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled
@@ -278,6 +298,32 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     lineHeight: 22,
     marginBottom: theme.spacing[3],
+  },
+  privacyNote: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.tertiary,
+    lineHeight: 20,
+    marginBottom: theme.spacing[3],
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing[3],
+    paddingVertical: theme.spacing[1],
+  },
+  linkRowPressed: {
+    opacity: 0.85,
+  },
+  linkSubtitle: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    marginTop: 2,
+  },
+  linkChevron: {
+    fontSize: 22,
+    color: theme.colors.text.tertiary,
+    lineHeight: 24,
   },
   pillRow: {
     flexDirection: 'row',
