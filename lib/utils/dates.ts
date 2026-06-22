@@ -115,19 +115,17 @@ export function checkInReferenceDate(
   lastContactedDate: string | null,
   createdAt: string,
 ): Date | null {
-  const candidates: Date[] = [];
   const met = lastMetDate ? (isoToDate(lastMetDate) ?? parseStoredDate(lastMetDate)) : null;
   const contacted = lastContactedDate
     ? (isoToDate(lastContactedDate) ?? parseStoredDate(lastContactedDate))
     : null;
-  const created = isoToDate(createdAt) ?? parseStoredDate(createdAt);
 
-  if (met) candidates.push(met);
-  if (contacted) candidates.push(contacted);
-  if (created) candidates.push(created);
-  if (candidates.length === 0) return null;
+  if (met || contacted) {
+    const touchDates = [met, contacted].filter((date): date is Date => date != null);
+    return touchDates.reduce((latest, date) => (date > latest ? date : latest));
+  }
 
-  return candidates.reduce((latest, date) => (date > latest ? date : latest));
+  return isoToDate(createdAt) ?? parseStoredDate(createdAt);
 }
 
 export function checkInBaseDate(

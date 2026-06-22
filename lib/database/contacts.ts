@@ -4,8 +4,10 @@ import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { createId } from '@/lib/utils/id';
 import {
   addressesFromDevice,
+  attachDevicePhoneIds,
   buildDeviceContactPatch,
   canPushToDevice,
+  dedupePhones,
   emailsFromDevice,
   normalizeEmailsForSave,
   normalizePhonesForSave,
@@ -181,8 +183,9 @@ function trimNullable(value: string | undefined | null): string | null {
 }
 
 export function mapContact(row: DbContact): ContactRow {
-  const phones = parseJsonArray<StoredPhone>(row.phones_json);
+  const phones = dedupePhones(parseJsonArray<StoredPhone>(row.phones_json));
   const emails = parseJsonArray<StoredEmail>(row.emails_json);
+  const primaryPhone = pickPrimaryPhone(phones);
 
   return {
     id: row.id,
@@ -191,7 +194,7 @@ export function mapContact(row: DbContact): ContactRow {
     firstName: row.first_name,
     middleName: row.middle_name,
     lastName: row.last_name,
-    phone: row.phone,
+    phone: primaryPhone?.number ?? row.phone,
     email: row.email,
     phones,
     emails,
@@ -425,10 +428,24 @@ export async function pushContactFieldsToDevice(
     birthday: existingOnDevice.birthday,
   });
 
+  const reconciledPhones = attachDevicePhoneIds(
+    dedupePhones(
+      normalizePhonesForSave(
+        (mergedPatch.phoneNumbers ?? []).map((phone) => ({
+          label: phone.label?.trim() || 'mobile',
+          number: phone.number?.trim() ?? '',
+          isPrimary: phone.isPrimary,
+          id: phone.id,
+        })),
+      ),
+    ),
+    existingOnDevice.phoneNumbers,
+  );
+
   try {
     await ContactsModule.updateContactAsync({
       id: row.device_contact_id,
-      phoneNumbers: mergedPatch.phoneNumbers?.map((phone) => ({
+      phoneNumbers: reconciledPhones.map((phone) => ({
         label: phone.label ?? 'mobile',
         number: phone.number,
         isPrimary: phone.isPrimary,

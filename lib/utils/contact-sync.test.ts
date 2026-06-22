@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 
 import {
   addressesFromDevice,
+  attachDevicePhoneIds,
   buildDeviceBirthday,
   buildDeviceContactPatch,
+  dedupePhones,
   emailsFromDevice,
   formatAddress,
   normalizeEmailsForSave,
+  normalizePhoneDigits,
   normalizePhonesForSave,
   parseJsonArray,
   pickPrimaryEmail,
@@ -63,5 +66,56 @@ assert.equal(addressesFromDevice([{ label: 'home', street: 'A', city: 'B' }])[0]
 assert.equal(urlsFromDevice([{ url: 'https://x.com' }])[0]?.label, 'homepage');
 
 assert.equal(normalizeEmailsForSave([{ label: 'work', email: 'a@b.com' }])[0]?.isPrimary, true);
+
+assert.equal(normalizePhoneDigits('+31 6 34059589'), '+31634059589');
+assert.equal(normalizePhoneDigits('+31634059589'), '+31634059589');
+assert.equal(normalizePhoneDigits('(555) 010-8899'), '5550108899');
+
+const deduped = dedupePhones([
+  { label: 'mobile', number: '+31 6 34059589' },
+  { label: 'mobile', number: '+31634059589' },
+]);
+assert.equal(deduped.length, 1);
+assert.equal(normalizePhoneDigits(deduped[0]!.number), '+31634059589');
+
+const dedupedPrimary = dedupePhones([
+  { label: 'mobile', number: '+31634059589' },
+  { label: 'mobile', number: '+31 6 34059589', isPrimary: true },
+]);
+assert.equal(dedupedPrimary.length, 1);
+assert.equal(dedupedPrimary[0]?.number, '+31 6 34059589');
+assert.equal(dedupedPrimary[0]?.isPrimary, true);
+
+const dedupedWithId = dedupePhones([
+  { label: 'mobile', number: '+31 6 34059589' },
+  { label: 'mobile', number: '+31634059589', id: 'device-phone-id' },
+]);
+assert.equal(dedupedWithId.length, 1);
+assert.equal(dedupedWithId[0]?.id, 'device-phone-id');
+
+const distinctPhones = dedupePhones([
+  { label: 'mobile', number: '+31 6 34059589' },
+  { label: 'home', number: '+31 20 1234567' },
+]);
+assert.equal(distinctPhones.length, 2);
+
+const attached = attachDevicePhoneIds(
+  [{ label: 'mobile', number: '+31 6 34059589' }],
+  [{ label: 'mobile', number: '+31634059589', id: 'ios-phone-id' }],
+);
+assert.equal(attached[0]?.id, 'ios-phone-id');
+
+const normalizedDupes = normalizePhonesForSave([
+  { label: 'mobile', number: '+31 6 34059589' },
+  { label: 'mobile', number: '+31634059589' },
+]);
+assert.equal(normalizedDupes.length, 1);
+
+const importedPhones = phonesFromDevice([
+  { label: 'mobile', number: '+31 6 34059589' },
+  { label: 'mobile', number: '+31634059589', id: 'p1' },
+]);
+assert.equal(importedPhones.length, 1);
+assert.equal(importedPhones[0]?.id, 'p1');
 
 console.log('contact-sync tests passed');

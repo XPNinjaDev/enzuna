@@ -78,16 +78,91 @@ export function pickPrimaryEmail(emails: StoredEmail[]): StoredEmail | null {
   return emails.find((email) => email.isPrimary) ?? emails[0];
 }
 
+export function normalizePhoneDigits(number: string): string {
+  const trimmed = number.trim();
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  return hasPlus ? `+${digits}` : digits;
+}
+
+function phoneDedupeScore(phone: StoredPhone): number {
+  if (phone.isPrimary) return 2;
+  if (phone.id) return 1;
+  return 0;
+}
+
+export function dedupePhones(phones: StoredPhone[]): StoredPhone[] {
+  const byKey = new Map<string, StoredPhone[]>();
+
+  for (const phone of phones) {
+    const key = normalizePhoneDigits(phone.number);
+    const group = byKey.get(key) ?? [];
+    group.push(phone);
+    byKey.set(key, group);
+  }
+
+  const merged: StoredPhone[] = [];
+  for (const group of byKey.values()) {
+    if (group.length === 1) {
+      merged.push(group[0]!);
+      continue;
+    }
+
+    const winner = group.reduce((best, current) =>
+      phoneDedupeScore(current) > phoneDedupeScore(best) ? current : best,
+    );
+    const idFromGroup = group.find((entry) => entry.id)?.id;
+    merged.push({
+      ...winner,
+      id: winner.id ?? idFromGroup,
+    });
+  }
+
+  if (merged.length === 0) return [];
+
+  const primaryIndex = merged.findIndex((phone) => phone.isPrimary);
+  return merged.map((phone, index) => ({
+    ...phone,
+    isPrimary: primaryIndex >= 0 ? index === primaryIndex : index === 0,
+  }));
+}
+
+export function attachDevicePhoneIds(
+  phones: StoredPhone[],
+  devicePhones: DevicePhone[] | undefined,
+): StoredPhone[] {
+  if (!devicePhones?.length) return phones;
+
+  const deviceByDigits = new Map<string, DevicePhone>();
+  for (const phone of devicePhones) {
+    const number = phone.number?.trim();
+    if (!number) continue;
+    const key = normalizePhoneDigits(number);
+    if (!deviceByDigits.has(key)) {
+      deviceByDigits.set(key, phone);
+    }
+  }
+
+  return phones.map((phone) => {
+    if (phone.id) return phone;
+    const match = deviceByDigits.get(normalizePhoneDigits(phone.number));
+    if (match?.id) return { ...phone, id: match.id };
+    return phone;
+  });
+}
+
 export function phonesFromDevice(phoneNumbers: DevicePhone[] | undefined): StoredPhone[] {
   if (!phoneNumbers?.length) return [];
-  return phoneNumbers
-    .map((phone) => ({
-      label: phone.label?.trim() || DEFAULT_PHONE_LABEL,
-      number: phone.number?.trim() ?? '',
-      isPrimary: phone.isPrimary,
-      id: phone.id,
-    }))
-    .filter((phone) => phone.number.length > 0);
+  return dedupePhones(
+    phoneNumbers
+      .map((phone) => ({
+        label: phone.label?.trim() || DEFAULT_PHONE_LABEL,
+        number: phone.number?.trim() ?? '',
+        isPrimary: phone.isPrimary,
+        id: phone.id,
+      }))
+      .filter((phone) => phone.number.length > 0),
+  );
 }
 
 export function emailsFromDevice(emails: DeviceEmail[] | undefined): StoredEmail[] {
@@ -164,13 +239,7 @@ export function normalizePhonesForSave(phones: StoredPhone[]): StoredPhone[] {
     }))
     .filter((phone) => phone.number.length > 0);
 
-  if (cleaned.length === 0) return [];
-
-  const primaryIndex = cleaned.findIndex((phone) => phone.isPrimary);
-  return cleaned.map((phone, index) => ({
-    ...phone,
-    isPrimary: primaryIndex >= 0 ? index === primaryIndex : index === 0,
-  }));
+  return dedupePhones(cleaned);
 }
 
 export function normalizeEmailsForSave(emails: StoredEmail[]): StoredEmail[] {
