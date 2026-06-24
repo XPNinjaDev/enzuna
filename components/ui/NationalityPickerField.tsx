@@ -2,13 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import {
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from '@/constants/theme';
 import { filterNationalities, NATIONALITIES } from '@/lib/constants/nationalities';
@@ -28,6 +31,7 @@ export function NationalityPickerField({
 }: NationalityPickerFieldProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const insets = useSafeAreaInsets();
 
   const options = useMemo(() => {
     const filtered = filterNationalities(query);
@@ -71,47 +75,55 @@ export function NationalityPickerField({
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={closePicker}>
-        <Pressable style={styles.backdrop} onPress={closePicker}>
-          <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
-            <Text style={styles.sheetTitle}>Nationality</Text>
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search nationalities"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={styles.searchInput}
-              autoCorrect={false}
-              autoCapitalize="words"
-              clearButtonMode="while-editing"
-            />
-            <FlatList
-              data={options}
-              keyExtractor={(item) => item}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={
-                <View style={styles.emptyState}>
-                  <Text style={styles.emptyStateText}>No matches</Text>
-                </View>
-              }
-              renderItem={({ item }) => (
-                <Pressable
-                  style={[styles.option, displayValue === item && styles.optionSelected]}
-                  onPress={() => selectNationality(item)}>
-                  <Text
-                    style={[
-                      styles.optionText,
-                      displayValue === item && styles.optionTextSelected,
-                    ]}>
-                    {item}
-                  </Text>
-                </Pressable>
-              )}
-            />
-            <Pressable style={styles.clearOption} onPress={() => selectNationality(null)}>
-              <Text style={styles.clearOptionText}>Clear nationality</Text>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Pressable style={styles.backdrop} onPress={closePicker}>
+            <Pressable
+              style={[styles.sheet, { paddingBottom: theme.spacing[6] + insets.bottom }]}
+              onPress={(event) => event.stopPropagation()}>
+              <Text style={styles.sheetTitle}>Nationality</Text>
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search nationalities"
+                placeholderTextColor={theme.colors.text.tertiary}
+                style={styles.searchInput}
+                autoCorrect={false}
+                autoCapitalize="words"
+                clearButtonMode="while-editing"
+              />
+              <FlatList
+                style={styles.list}
+                data={options}
+                keyExtractor={(item) => item}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <Text style={styles.emptyStateText}>No matches</Text>
+                  </View>
+                }
+                renderItem={({ item }) => (
+                  <Pressable
+                    style={[styles.option, displayValue === item && styles.optionSelected]}
+                    onPress={() => selectNationality(item)}>
+                    <Text
+                      style={[
+                        styles.optionText,
+                        displayValue === item && styles.optionTextSelected,
+                      ]}>
+                      {item}
+                    </Text>
+                  </Pressable>
+                )}
+              />
+              <Pressable style={styles.clearOption} onPress={() => selectNationality(null)}>
+                <Text style={styles.clearOptionText}>Clear nationality</Text>
+              </Pressable>
             </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
@@ -139,6 +151,9 @@ const styles = StyleSheet.create({
   placeholder: {
     color: theme.colors.text.tertiary,
   },
+  flex: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
@@ -151,6 +166,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
     paddingBottom: theme.spacing[6],
+  },
+  list: {
+    flexShrink: 1,
   },
   sheetTitle: {
     fontSize: theme.font.sizes.section,

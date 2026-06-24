@@ -1,23 +1,20 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { FeedbackError, submitFeedback } from '@/lib/feedback';
 
 export default function FeedbackScreen() {
   const router = useRouter();
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const messageInputRef = useRef<TextInput>(null);
   const [message, setMessage] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -46,72 +43,66 @@ export default function FeedbackScreen() {
 
   return (
     <Screen edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled">
-          <Card>
-            <Text style={styles.privacyCopy}>
-              Only what you write here is sent. Nothing from your notebook is included.
-            </Text>
+      <KeyboardAwareScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scrollContent}>
+        <Card>
+          <Text style={styles.privacyCopy}>
+            Only what you write here is sent. Nothing from your notebook is included.
+          </Text>
 
-            <Text style={styles.fieldLabel}>Your message</Text>
-            <TextInput
-              value={message}
-              onChangeText={setMessage}
-              placeholder="What's on your mind?"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={[styles.input, styles.messageInput]}
-              multiline
-              textAlignVertical="top"
-              editable={!submitting}
+          <Text style={styles.fieldLabel}>Your message</Text>
+          <TextInput
+            ref={messageInputRef}
+            value={message}
+            onChangeText={setMessage}
+            onFocus={() => scrollRef.current?.scrollToFocusedInput(messageInputRef.current)}
+            placeholder="What's on your mind?"
+            placeholderTextColor={theme.colors.text.tertiary}
+            style={[styles.input, styles.messageInput]}
+            multiline
+            textAlignVertical="top"
+            editable={!submitting}
+          />
+
+          <Text style={styles.fieldLabel}>Reply email (optional)</Text>
+          <Text style={styles.fieldHint}>If you'd like a reply</Text>
+          <TextInput
+            value={replyEmail}
+            onChangeText={setReplyEmail}
+            placeholder="you@example.com"
+            placeholderTextColor={theme.colors.text.tertiary}
+            style={styles.input}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!submitting}
+          />
+
+          {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+          {successMessage ? <Text style={styles.successText}>{successMessage}</Text> : null}
+
+          <View style={styles.actions}>
+            <Pressable
+              onPress={() => router.back()}
+              disabled={submitting}
+              style={styles.cancelButton}>
+              <Text style={styles.cancelLabel}>Cancel</Text>
+            </Pressable>
+            <QuickActionButton
+              label={submitting ? 'Sending…' : 'Send'}
+              onPress={handleSubmit}
+              disabled={submitting}
+              flex
             />
-
-            <Text style={styles.fieldLabel}>Reply email (optional)</Text>
-            <Text style={styles.fieldHint}>If you'd like a reply</Text>
-            <TextInput
-              value={replyEmail}
-              onChangeText={setReplyEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={styles.input}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!submitting}
-            />
-
-            {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-            {successMessage ? <Text style={styles.successText}>{successMessage}</Text> : null}
-
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => router.back()}
-                disabled={submitting}
-                style={styles.cancelButton}>
-                <Text style={styles.cancelLabel}>Cancel</Text>
-              </Pressable>
-              <QuickActionButton
-                label={submitting ? 'Sending…' : 'Send'}
-                onPress={handleSubmit}
-                disabled={submitting}
-                flex
-              />
-            </View>
-          </Card>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </View>
+        </Card>
+      </KeyboardAwareScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   scrollContent: {
     paddingBottom: theme.spacing[8],
   },

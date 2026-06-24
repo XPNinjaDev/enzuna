@@ -90,7 +90,7 @@ function TodayRow({
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={`Dismiss reminder for ${name}`}
-        style={styles.dismissButton}>
+        style={({ pressed }) => [styles.dismissButton, pressed && styles.buttonPressed]}>
         <Text style={styles.dismissLabel}>Dismiss</Text>
       </Pressable>
     </View>
@@ -221,7 +221,7 @@ function CheckInRow({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Reached out to ${item.displayName}`}
-          style={styles.reachedOutButton}>
+          style={({ pressed }) => [styles.reachedOutButton, pressed && styles.buttonPressed]}>
           <Text style={styles.reachedOutLabel}>Reached out</Text>
         </Pressable>
         <Pressable
@@ -229,7 +229,7 @@ function CheckInRow({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Later for ${item.displayName}`}
-          style={styles.dismissButton}>
+          style={({ pressed }) => [styles.dismissButton, pressed && styles.buttonPressed]}>
           <Text style={styles.dismissLabel}>Later</Text>
         </Pressable>
       </View>
@@ -409,7 +409,10 @@ export default function TodayScreen() {
         <View style={styles.centered}>
           <Text style={styles.emptyTitle}>Could not load Today</Text>
           <PlaceholderText>{error}</PlaceholderText>
-          <Pressable onPress={() => loadFeed()} style={styles.retryButton}>
+          <Pressable
+            onPress={() => loadFeed()}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
             <Text style={styles.retryLabel}>Try again</Text>
           </Pressable>
         </View>
@@ -501,16 +504,22 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: theme.spacing[1],
   },
+  buttonPressed: {
+    opacity: 0.7,
+  },
   reachedOutButton: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: theme.spacing[1],
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.accentSoft,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   reachedOutLabel: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.onAccent,
   },
   rowMain: {
     flex: 1,
@@ -519,14 +528,19 @@ const styles = StyleSheet.create({
     gap: theme.spacing[3],
   },
   dismissButton: {
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[1],
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.dismissSoft,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dismissLabel: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.semibold,
     color: theme.colors.dismiss,
   },
   rowDivider: {
@@ -569,13 +583,17 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     marginTop: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.accentSoft,
+    minHeight: 44,
+    paddingHorizontal: theme.spacing[5],
+    paddingVertical: 12,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   retryLabel: {
-    color: theme.colors.accent,
-    fontWeight: theme.font.weights.medium,
+    color: theme.colors.onAccent,
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.semibold,
   },
 });
