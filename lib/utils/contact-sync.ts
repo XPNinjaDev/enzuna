@@ -376,3 +376,189 @@ export function canPushToDevice(deviceContactId: string): boolean {
   if (trimmed.includes(':')) return true;
   return false;
 }
+
+/** Lowercased, whitespace-collapsed name used to detect same-named duplicates. */
+export function normalizeNameKey(name: string | null | undefined): string {
+  return (name ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** Minimal shape required to group duplicate people for display. */
+export type GroupablePerson = {
+  id: string;
+  displayName: string;
+  phone: string | null;
+  email: string | null;
+  phones: StoredPhone[];
+  emails: StoredEmail[];
+  profileId: string | null;
+  profileUpdatedAt: string | null;
+  updatedAt: string;
+};
+
+function dedupeEmailsByValue(emails: StoredEmail[]): StoredEmail[] {
+  const seen = new Set<string>();
+  const out: StoredEmail[] = [];
+  for (const email of emails) {
+    const key = (email.email ?? '').trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(email);
+  }
+  if (out.length === 0) return [];
+  const primaryIndex = out.findIndex((email) => email.isPrimary);
+  return out.map((email, index) => ({
+    ...email,
+    isPrimary: primaryIndex >= 0 ? index === primaryIndex : index === 0,
+  }));
+}
+
+/**
+ * Collapses duplicate device contacts into one displayed entry per real person.
+ *
+ * Matching: two contacts merge when they share a normalized phone number, OR when
+ * they share an identical normalized name and at least one of them has no phone.
+ * Phone-less contacts attach to a single name "anchor" (preferring a phoned, then a
+ * profiled, then a more recently updated record), so distinct same-named people with
+ * different phone numbers stay separate. Nothing is mutated or deleted; this only
+ * affects what is shown. Each returned item carries `mergedCount` (hidden duplicates).
+ */
+export function groupDuplicatePeople<T extends GroupablePerson>(
+  items: T[],
+): (T & { mergedCount: number })[] {
+  const n = items.length;
+  if (n <= 1) {
+    return items.map((item) => ({ ...item, mergedCount: 0 }));
+  }
+
+  const parent = Array.from({ length: n }, (_, index) => index);
+  const find = (x: number): number => {
+    let root = x;
+    while (parent[root] !== root) root = parent[root]!;
+    let cursor = x;
+    while (parent[cursor] !== root) {
+      const next = parent[cursor]!;
+      parent[cursor] = root;
+      cursor = next;
+    }
+    return root;
+  };
+  const union = (a: number, b: number) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[ra] = rb;
+  };
+
+  const phoneKeysOf = (item: T): string[] => {
+    const keys = new Set<string>();
+    for (const phone of item.phones ?? []) {
+      const digits = normalizePhoneDigits(phone.number ?? '');
+      if (digits) keys.add(digits);
+    }
+    if (item.phone) {
+      const digits = normalizePhoneDigits(item.phone);
+      if (digits) keys.add(digits);
+    }
+    return [...keys];
+  };
+  const hasPhone = (item: T): boolean => phoneKeysOf(item).length > 0;
+  const recencyKey = (item: T): string => item.profileUpdatedAt ?? item.updatedAt ?? '';
+
+  // Step 1: union contacts that share a normalized phone number.
+  const phoneToIndex = new Map<string, number>();
+  items.forEach((item, index) => {
+    for (const key of phoneKeysOf(item)) {
+      const existing = phoneToIndex.get(key);
+      if (existing === undefined) {
+        phoneToIndex.set(key, index);
+      } else {
+        union(existing, index);
+      }
+    }
+  });
+
+  // Step 2: attach phone-less contacts to the best anchor sharing their name.
+  const byName = new Map<string, number[]>();
+  items.forEach((item, index) => {
+    const key = normalizeNameKey(item.displayName);
+    if (!key) return;
+    const list = byName.get(key) ?? [];
+    list.push(index);
+    byName.set(key, list);
+  });
+
+  const anchorScore = (item: T): number => (hasPhone(item) ? 2 : 0) + (item.profileId ? 1 : 0);
+
+  for (const indices of byName.values()) {
+    if (indices.length < 2) continue;
+    let anchor = indices[0]!;
+    for (const index of indices) {
+      const candidate = items[index]!;
+      const current = items[anchor]!;
+      const candidateScore = anchorScore(candidate);
+      const currentScore = anchorScore(current);
+      if (
+        candidateScore > currentScore ||
+        (candidateScore === currentScore && recencyKey(candidate) > recencyKey(current))
+      ) {
+        anchor = index;
+      }
+    }
+    for (const index of indices) {
+      if (index === anchor) continue;
+      if (!hasPhone(items[index]!)) union(index, anchor);
+    }
+  }
+
+  // Collect union groups.
+  const groups = new Map<number, number[]>();
+  for (let index = 0; index < n; index++) {
+    const root = find(index);
+    const list = groups.get(root) ?? [];
+    list.push(index);
+    groups.set(root, list);
+  }
+
+  const primaryScore = (item: T): number => (item.profileId ? 2 : 0) + (hasPhone(item) ? 1 : 0);
+
+  const collected: { item: T & { mergedCount: number }; order: number }[] = [];
+  for (const indices of groups.values()) {
+    let primaryIndex = indices[0]!;
+    for (const index of indices) {
+      const candidate = items[index]!;
+      const current = items[primaryIndex]!;
+      const candidateScore = primaryScore(candidate);
+      const currentScore = primaryScore(current);
+      if (
+        candidateScore > currentScore ||
+        (candidateScore === currentScore && recencyKey(candidate) > recencyKey(current))
+      ) {
+        primaryIndex = index;
+      }
+    }
+
+    const primary = items[primaryIndex]!;
+    const orderedMembers = [
+      primary,
+      ...indices.filter((index) => index !== primaryIndex).map((index) => items[index]!),
+    ];
+    const mergedPhones = dedupePhones(orderedMembers.flatMap((member) => member.phones ?? []));
+    const mergedEmails = dedupeEmailsByValue(orderedMembers.flatMap((member) => member.emails ?? []));
+    const primaryPhone = pickPrimaryPhone(mergedPhones);
+    const primaryEmail = pickPrimaryEmail(mergedEmails);
+
+    collected.push({
+      item: {
+        ...primary,
+        phones: mergedPhones,
+        emails: mergedEmails,
+        phone: primaryPhone?.number ?? primary.phone ?? null,
+        email: primaryEmail?.email ?? primary.email ?? null,
+        mergedCount: indices.length - 1,
+      },
+      order: Math.min(...indices),
+    });
+  }
+
+  collected.sort((a, b) => a.order - b.order);
+  return collected.map((entry) => entry.item);
+}

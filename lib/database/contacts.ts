@@ -9,6 +9,7 @@ import {
   canPushToDevice,
   dedupePhones,
   emailsFromDevice,
+  groupDuplicatePeople,
   normalizeEmailsForSave,
   normalizePhonesForSave,
   parseJsonArray,
@@ -53,6 +54,8 @@ export type PeopleListItem = ContactRow & {
   profileId: string | null;
   lastMetDate: string | null;
   profileUpdatedAt: string | null;
+  /** Number of duplicate device contacts collapsed into this entry for display. */
+  mergedCount?: number;
 };
 
 export type SortMode = 'az' | 'last_met' | 'recent';
@@ -528,12 +531,37 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
      ORDER BY ${orderBy}`,
   );
 
-  return rows.map((row) => ({
+  const mapped: PeopleListItem[] = rows.map((row) => ({
     ...mapContact(row),
     profileId: row.profile_id,
     lastMetDate: row.last_met_date,
     profileUpdatedAt: row.profile_updated_at,
   }));
+
+  // Collapse duplicate device contacts (common on Android, where every account
+  // contributes a separate contact) into one entry per person before display.
+  const grouped = groupDuplicatePeople(mapped);
+  return sortPeople(grouped, sort);
+}
+
+function sortPeople(people: PeopleListItem[], sort: SortMode): PeopleListItem[] {
+  const sorted = [...people];
+  if (sort === 'last_met') {
+    sorted.sort((a, b) => {
+      if (a.lastMetDate && b.lastMetDate) return b.lastMetDate.localeCompare(a.lastMetDate);
+      if (a.lastMetDate) return -1;
+      if (b.lastMetDate) return 1;
+      return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
+    });
+  } else if (sort === 'recent') {
+    const recencyOf = (item: PeopleListItem) => item.profileUpdatedAt ?? item.updatedAt ?? '';
+    sorted.sort((a, b) => recencyOf(b).localeCompare(recencyOf(a)));
+  } else {
+    sorted.sort((a, b) =>
+      a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }),
+    );
+  }
+  return sorted;
 }
 
 export async function getContactById(contactId: string): Promise<ContactRow | null> {
