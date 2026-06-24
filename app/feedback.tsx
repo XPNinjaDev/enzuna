@@ -57,10 +57,14 @@ export default function FeedbackScreen() {
             value={message}
             onChangeText={setMessage}
             onFocus={() => scrollRef.current?.scrollToFocusedInput(messageInputRef.current)}
+            onContentSizeChange={() =>
+              scrollRef.current?.scrollToFocusedInput(messageInputRef.current)
+            }
             placeholder="What's on your mind?"
             placeholderTextColor={theme.colors.text.tertiary}
             style={[styles.input, styles.messageInput]}
             multiline
+            scrollEnabled
             textAlignVertical="top"
             editable={!submitting}
           />
@@ -135,6 +139,7 @@ const styles = StyleSheet.create({
   },
   messageInput: {
     minHeight: 140,
+    maxHeight: 180,
   },
   errorText: {
     fontSize: theme.font.sizes.meta,

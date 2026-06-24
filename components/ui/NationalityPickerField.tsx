@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -31,7 +31,24 @@ export function NationalityPickerField({
 }: NationalityPickerFieldProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!open) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [open]);
 
   const options = useMemo(() => {
     const filtered = filterNationalities(query);
@@ -52,6 +69,7 @@ export function NationalityPickerField({
   function closePicker() {
     setOpen(false);
     setQuery('');
+    setKeyboardHeight(0);
   }
 
   function selectNationality(nationality: string | null) {
@@ -75,55 +93,54 @@ export function NationalityPickerField({
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={closePicker}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Pressable style={styles.backdrop} onPress={closePicker}>
-            <Pressable
-              style={[styles.sheet, { paddingBottom: theme.spacing[6] + insets.bottom }]}
-              onPress={(event) => event.stopPropagation()}>
-              <Text style={styles.sheetTitle}>Nationality</Text>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search nationalities"
-                placeholderTextColor={theme.colors.text.tertiary}
-                style={styles.searchInput}
-                autoCorrect={false}
-                autoCapitalize="words"
-                clearButtonMode="while-editing"
-              />
-              <FlatList
-                style={styles.list}
-                data={options}
-                keyExtractor={(item) => item}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                ListEmptyComponent={
-                  <View style={styles.emptyState}>
-                    <Text style={styles.emptyStateText}>No matches</Text>
-                  </View>
-                }
-                renderItem={({ item }) => (
-                  <Pressable
-                    style={[styles.option, displayValue === item && styles.optionSelected]}
-                    onPress={() => selectNationality(item)}>
-                    <Text
-                      style={[
-                        styles.optionText,
-                        displayValue === item && styles.optionTextSelected,
-                      ]}>
-                      {item}
-                    </Text>
-                  </Pressable>
-                )}
-              />
-              <Pressable style={styles.clearOption} onPress={() => selectNationality(null)}>
-                <Text style={styles.clearOptionText}>Clear nationality</Text>
-              </Pressable>
+        <Pressable style={[styles.backdrop, { paddingBottom: keyboardHeight }]} onPress={closePicker}>
+          <Pressable
+            style={[
+              styles.sheet,
+              { paddingBottom: theme.spacing[6] + (keyboardHeight > 0 ? 0 : insets.bottom) },
+            ]}
+            onPress={(event) => event.stopPropagation()}>
+            <Text style={styles.sheetTitle}>Nationality</Text>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search nationalities"
+              placeholderTextColor={theme.colors.text.tertiary}
+              style={styles.searchInput}
+              autoCorrect={false}
+              autoCapitalize="words"
+              clearButtonMode="while-editing"
+            />
+            <FlatList
+              style={styles.list}
+              data={options}
+              keyExtractor={(item) => item}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateText}>No matches</Text>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[styles.option, displayValue === item && styles.optionSelected]}
+                  onPress={() => selectNationality(item)}>
+                  <Text
+                    style={[
+                      styles.optionText,
+                      displayValue === item && styles.optionTextSelected,
+                    ]}>
+                    {item}
+                  </Text>
+                </Pressable>
+              )}
+            />
+            <Pressable style={styles.clearOption} onPress={() => selectNationality(null)}>
+              <Text style={styles.clearOptionText}>Clear nationality</Text>
             </Pressable>
           </Pressable>
-        </KeyboardAvoidingView>
+        </Pressable>
       </Modal>
     </>
   );
@@ -151,15 +168,13 @@ const styles = StyleSheet.create({
   placeholder: {
     color: theme.colors.text.tertiary,
   },
-  flex: {
-    flex: 1,
-  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'flex-end',
   },
   sheet: {
+    flexShrink: 1,
     maxHeight: '75%',
     backgroundColor: theme.colors.surface,
     borderTopLeftRadius: theme.radius['2xl'],
