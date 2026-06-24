@@ -229,8 +229,8 @@ function CheckInRow({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Later for ${item.displayName}`}
-          style={({ pressed }) => [styles.dismissButton, pressed && styles.buttonPressed]}>
-          <Text style={styles.dismissLabel}>Later</Text>
+          style={({ pressed }) => [styles.laterButton, pressed && styles.buttonPressed]}>
+          <Text style={styles.laterLabel}>Later</Text>
         </Pressable>
       </View>
     </View>
@@ -300,10 +300,12 @@ export default function TodayScreen() {
     }, [ready, loadFeed]),
   );
 
-  useEffect(() => {
-    if (!ready) return;
-    getCheckInIntervalMonths().then(setCheckInMonths).catch(console.error);
-  }, [ready]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!ready) return;
+      getCheckInIntervalMonths().then(setCheckInMonths).catch(console.error);
+    }, [ready]),
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -501,7 +503,7 @@ const styles = StyleSheet.create({
   },
   checkInActions: {
     flexDirection: 'column',
-    alignItems: 'flex-end',
+    alignItems: 'stretch',
     gap: theme.spacing[1],
   },
   buttonPressed: {
@@ -517,6 +519,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   reachedOutLabel: {
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.onAccent,
+  },
+  laterButton: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.dismiss,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  laterLabel: {
     fontSize: theme.font.sizes.meta,
     fontWeight: theme.font.weights.semibold,
     color: theme.colors.onAccent,

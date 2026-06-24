@@ -340,6 +340,22 @@ export async function snoozeCheckIn(contactId: string, intervalMonths: number): 
   rescheduleNotificationsInBackground();
 }
 
+export async function updatePendingCheckInSnoozes(intervalMonths: number): Promise<void> {
+  const db = await getDatabase();
+  const today = todayIsoDate();
+  const snoozeUntil = snoozeUntilFromToday(intervalMonths);
+  await db.runAsync(
+    `UPDATE person_profiles
+     SET check_in_snoozed_until = ?, updated_at = datetime('now')
+     WHERE check_in_muted = 0
+       AND check_in_snoozed_until IS NOT NULL
+       AND check_in_snoozed_until > ?`,
+    snoozeUntil,
+    today,
+  );
+  invalidateTodayFeed();
+}
+
 export async function setCheckInMuted(contactId: string, muted: boolean): Promise<void> {
   const profileId = await ensureProfileIdForContact(contactId);
   await updateProfileFields(profileId, { checkInMuted: muted });

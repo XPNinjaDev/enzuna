@@ -17,6 +17,7 @@ import {
   type NotificationTime,
 } from '@/lib/database';
 import { getScheduledNotificationCount, rescheduleAllNotifications } from '@/lib/notifications';
+import { updatePendingCheckInSnoozes } from '@/lib/database/profiles';
 import { resetOnboarding } from '@/lib/storage';
 
 type SettingRow = {
@@ -97,6 +98,7 @@ export default function SettingsScreen() {
   async function updateCheckInInterval(months: CheckInIntervalMonths) {
     setCheckInMonths(months);
     await setCheckInIntervalMonths(months);
+    await updatePendingCheckInSnoozes(months);
     await rescheduleAllNotifications();
     const count = await getScheduledNotificationCount();
     setScheduledCount(count);
