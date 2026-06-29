@@ -14,6 +14,7 @@ export type PersonProfile = {
   lastMetNote: string | null;
   freeformNotes: string | null;
   nationality: string | null;
+  currentLocation: string | null;
   profession: string | null;
   relationshipStatus: string | null;
   birthdayDay: number | null;
@@ -123,6 +124,7 @@ type DbProfile = {
   last_met_note: string | null;
   freeform_notes: string | null;
   nationality: string | null;
+  current_location: string | null;
   profession: string | null;
   relationship_status: string | null;
   birthday_day: number | null;
@@ -143,6 +145,7 @@ export function mapProfileRow(row: DbProfile): PersonProfile {
     lastMetNote: row.last_met_note,
     freeformNotes: row.freeform_notes,
     nationality: row.nationality,
+    currentLocation: row.current_location ?? null,
     profession: row.profession,
     relationshipStatus: row.relationship_status,
     birthdayDay: row.birthday_day,
@@ -258,6 +261,7 @@ export async function updateProfileFields(
     lastMetNote: string;
     freeformNotes: string;
     nationality: string;
+    currentLocation: string;
     profession: string;
     relationshipStatus: string;
     birthdayDay: number | null;
@@ -278,6 +282,7 @@ export async function updateProfileFields(
     lastMetNote: 'last_met_note',
     freeformNotes: 'freeform_notes',
     nationality: 'nationality',
+    currentLocation: 'current_location',
     profession: 'profession',
     relationshipStatus: 'relationship_status',
     birthdayDay: 'birthday_day',

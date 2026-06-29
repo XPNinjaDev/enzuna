@@ -22,6 +22,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
 import { DatePickerField } from '@/components/ui/DateFields';
+import { LocationPickerField } from '@/components/ui/LocationPickerField';
 import { NationalityPickerField } from '@/components/ui/NationalityPickerField';
 import { RelationshipStatusPickerField } from '@/components/ui/RelationshipStatusPickerField';
 import {
@@ -1055,7 +1056,7 @@ export default function PersonProfileScreen() {
           />
         </View>
 
-        <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality">
+        <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality, location">
           {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
           <ContactFieldsEditor
             contact={contact}
@@ -1075,6 +1076,20 @@ export default function PersonProfileScreen() {
                 saveField({ nationality: nationality ?? '' });
               }}
               placeholder="e.g. British"
+            />
+          </FieldLabel>
+          <FieldLabel label="Current location">
+            <LocationPickerField
+              value={profile.currentLocation}
+              onChange={(currentLocation) => {
+                setData((prev) =>
+                  prev
+                    ? { ...prev, profile: { ...prev.profile, currentLocation } }
+                    : prev,
+                );
+                saveField({ currentLocation: currentLocation ?? '' });
+              }}
+              placeholder="e.g. London, United Kingdom"
             />
           </FieldLabel>
           <FieldLabel label="Relationship status">

@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export const MIGRATIONS = [
   `
@@ -198,5 +198,8 @@ export const MIGRATIONS = [
     ALTER TABLE follow_ups ADD COLUMN recurrence_end_occurrences INTEGER;
 
     DELETE FROM app_settings WHERE key = 'notify_life_events';
+  `,
+  `
+    ALTER TABLE person_profiles ADD COLUMN current_location TEXT;
   `,
 ];
