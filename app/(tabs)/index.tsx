@@ -19,7 +19,6 @@ import { getCheckInIntervalMonths } from '@/lib/database';
 import {
   dismissTodayBirthday,
   dismissTodayFollowUp,
-  dismissTodayLifeEvent,
 } from '@/lib/database/today-dismissals';
 import {
   logReachedOut,
@@ -165,7 +164,7 @@ function FollowUpRows({
   return (
     <View style={styles.rowList}>
       {items.map((item, index) => (
-        <View key={`${item.kind}:${item.id}`}>
+        <View key={item.id}>
           {index > 0 ? <View style={styles.rowDivider} /> : null}
           <TodayRow
             name={item.displayName}
@@ -332,11 +331,7 @@ export default function TodayScreen() {
     setFeed((prev) =>
       prev ? { ...prev, followUps: prev.followUps.filter((row) => row.id !== item.id) } : prev,
     );
-    const dismiss =
-      item.kind === 'followup'
-        ? dismissTodayFollowUp(item.id)
-        : dismissTodayLifeEvent(item.id);
-    dismiss.catch((err) => {
+    dismissTodayFollowUp(item.id).catch((err) => {
       console.error(err);
       loadFeed({ silent: true });
     });

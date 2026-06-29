@@ -3,14 +3,13 @@ import { Platform } from 'react-native';
 import { getDatabase, getCheckInIntervalMonths, getNotificationTime } from '@/lib/database';
 import {
   atPreferredTime,
-  followUpTriggerDate,
   nextCheckInDate,
   parseStoredDate,
 } from '@/lib/utils/dates';
 import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
 
 export type NotificationPayload = {
-  type: 'birthday' | 'checkin' | 'life_event' | 'followup';
+  type: 'birthday' | 'checkin' | 'followup';
   contactId: string;
 };
 
@@ -19,13 +18,12 @@ const REMINDER_CHANNEL = 'reminders';
 
 type NotificationPrefs = {
   birthdays: boolean;
-  lifeEvents: boolean;
   checkIns: boolean;
 };
 
 async function getNotificationPrefs(): Promise<NotificationPrefs> {
   const db = await getDatabase();
-  const keys = ['notify_birthdays', 'notify_life_events', 'notify_check_ins'] as const;
+  const keys = ['notify_birthdays', 'notify_check_ins'] as const;
   const rows = await Promise.all(
     keys.map((key) =>
       db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key),
@@ -33,8 +31,7 @@ async function getNotificationPrefs(): Promise<NotificationPrefs> {
   );
   return {
     birthdays: rows[0]?.value !== '0',
-    lifeEvents: rows[1]?.value !== '0',
-    checkIns: rows[2]?.value !== '0',
+    checkIns: rows[1]?.value !== '0',
   };
 }
 
@@ -170,83 +167,43 @@ export async function rescheduleAllNotifications(): Promise<void> {
     }
   }
 
-  if (prefs.lifeEvents) {
-    const lifeEvents = await db.getAllAsync<{
-      id: string;
-      title: string;
-      follow_up_date: string | null;
-      updated_at: string;
-      contact_id: string;
-      display_name: string;
-    }>(
-      `SELECT le.id, le.title, le.follow_up_date, le.updated_at, p.contact_id, c.display_name
-       FROM life_events le
-       JOIN person_profiles p ON p.id = le.profile_id
-       JOIN contacts c ON c.id = p.contact_id
-       WHERE le.follow_up_enabled = 1`,
-    );
+  const followUps = await db.getAllAsync<{
+    id: string;
+    description: string;
+    due_date: string | null;
+    contact_id: string;
+    display_name: string;
+  }>(
+    `SELECT f.id, f.description, f.due_date, p.contact_id, c.display_name
+     FROM follow_ups f
+     JOIN person_profiles p ON p.id = f.profile_id
+     JOIN contacts c ON c.id = p.contact_id
+     WHERE f.reminder_scheduled = 1 AND f.completed = 0 AND f.due_date IS NOT NULL`,
+  );
 
-    for (const row of lifeEvents) {
-      const triggerDate = followUpTriggerDate(row.follow_up_date, row.updated_at, hour, minute);
-      if (!scheduleDateTrigger(triggerDate)) continue;
+  for (const row of followUps) {
+    const dueDate = parseStoredDate(row.due_date ?? '');
+    if (!dueDate) continue;
+    const triggerDate = atPreferredTime(dueDate, hour, minute);
+    if (!scheduleDateTrigger(triggerDate)) continue;
 
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${ID_PREFIX}life_event:${row.id}`,
-        content: {
-          title: `Follow up with ${row.display_name}`,
-          body: row.title.trim() || 'You wanted to follow up on something.',
-          data: {
-            type: 'life_event',
-            contactId: row.contact_id,
-          } satisfies NotificationPayload,
-          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: triggerDate,
-          channelId: REMINDER_CHANNEL,
-        },
-      });
-    }
-
-    const followUps = await db.getAllAsync<{
-      id: string;
-      description: string;
-      due_date: string | null;
-      contact_id: string;
-      display_name: string;
-    }>(
-      `SELECT f.id, f.description, f.due_date, p.contact_id, c.display_name
-       FROM follow_ups f
-       JOIN person_profiles p ON p.id = f.profile_id
-       JOIN contacts c ON c.id = p.contact_id
-       WHERE f.reminder_scheduled = 1 AND f.completed = 0 AND f.due_date IS NOT NULL`,
-    );
-
-    for (const row of followUps) {
-      const dueDate = parseStoredDate(row.due_date ?? '');
-      if (!dueDate) continue;
-      const triggerDate = atPreferredTime(dueDate, hour, minute);
-      if (!scheduleDateTrigger(triggerDate)) continue;
-
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${ID_PREFIX}followup:${row.id}`,
-        content: {
-          title: `Follow-up with ${row.display_name}`,
-          body: row.description.trim() || 'Something you wanted to remember.',
-          data: {
-            type: 'followup',
-            contactId: row.contact_id,
-          } satisfies NotificationPayload,
-          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: triggerDate,
-          channelId: REMINDER_CHANNEL,
-        },
-      });
-    }
+    await Notifications.scheduleNotificationAsync({
+      identifier: `${ID_PREFIX}followup:${row.id}`,
+      content: {
+        title: `Follow-up with ${row.display_name}`,
+        body: row.description.trim() || 'Something you wanted to remember.',
+        data: {
+          type: 'followup',
+          contactId: row.contact_id,
+        } satisfies NotificationPayload,
+        ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: triggerDate,
+        channelId: REMINDER_CHANNEL,
+      },
+    });
   }
 }
 

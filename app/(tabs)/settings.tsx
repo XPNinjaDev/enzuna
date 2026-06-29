@@ -34,11 +34,6 @@ const NOTIFICATION_SETTINGS: Omit<SettingRow, 'enabled'>[] = [
     subtitle: 'A small note, day-of.',
   },
   {
-    key: 'notify_life_events',
-    title: 'Life events',
-    subtitle: "Nudges to follow up on what's changed.",
-  },
-  {
     key: 'notify_check_ins',
     title: 'Check-ins',
     subtitle: "When it's been a while since you met.",
@@ -207,7 +202,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Text style={styles.footer}>Enzuna · v1.0.12</Text>
+        <Text style={styles.footer}>Enzuna · v1.0.13</Text>
         {scheduledCount != null ? (
           <Text style={styles.scheduledCount}>
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled

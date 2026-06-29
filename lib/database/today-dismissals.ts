@@ -1,10 +1,10 @@
 import { getDatabase } from '@/lib/database';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
-import { updateFollowUp } from '@/lib/database/profiles';
+import { completeFollowUp } from '@/lib/database/profiles';
 import { createId } from '@/lib/utils/id';
 import { todayIsoDate } from '@/lib/utils/dates';
 
-export type TodayDismissalKind = 'birthday' | 'checkin' | 'followup' | 'life_event';
+export type TodayDismissalKind = 'birthday' | 'checkin' | 'followup';
 
 export type TodayDismissedKeys = Record<TodayDismissalKind, Set<string>>;
 
@@ -12,7 +12,6 @@ const EMPTY_DISMISSED: TodayDismissedKeys = {
   birthday: new Set(),
   checkin: new Set(),
   followup: new Set(),
-  life_event: new Set(),
 };
 
 export async function recordTodayDismissal(
@@ -42,11 +41,12 @@ export async function getDismissedKeysForToday(): Promise<TodayDismissedKeys> {
     birthday: new Set(),
     checkin: new Set(),
     followup: new Set(),
-    life_event: new Set(),
   };
 
   for (const row of rows) {
-    dismissed[row.kind].add(row.item_key);
+    if (row.kind in dismissed) {
+      dismissed[row.kind].add(row.item_key);
+    }
   }
 
   return dismissed;
@@ -58,13 +58,10 @@ export async function dismissTodayBirthday(contactId: string): Promise<void> {
 }
 
 export async function dismissTodayFollowUp(followUpId: string): Promise<void> {
-  await updateFollowUp(followUpId, { completed: true });
+  await completeFollowUp(followUpId);
+  // Recurring follow-ups stay active (advanced to their next occurrence), so we
+  // also record a dismissal to keep them out of Today for the rest of the day.
   await recordTodayDismissal('followup', followUpId);
-  invalidateTodayFeed();
-}
-
-export async function dismissTodayLifeEvent(lifeEventId: string): Promise<void> {
-  await recordTodayDismissal('life_event', lifeEventId);
   invalidateTodayFeed();
 }
 

@@ -3,6 +3,7 @@ import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { createId } from '@/lib/utils/id';
 import { snoozeUntilFromToday, todayIsoDate } from '@/lib/utils/dates';
+import { advanceRecurrence, type RecurrenceRule } from '@/lib/utils/recurrence';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
 
 export type PersonProfile = {
@@ -36,17 +37,6 @@ export type RelatedPerson = {
   sortOrder: number;
 };
 
-export type LifeEvent = {
-  id: string;
-  profileId: string;
-  whenLabel: string;
-  title: string;
-  note: string | null;
-  eventDate: string | null;
-  followUpEnabled: boolean;
-  sortOrder: number;
-};
-
 export type Preference = {
   id: string;
   profileId: string;
@@ -62,16 +52,68 @@ export type FollowUp = {
   dueDate: string | null;
   reminderScheduled: boolean;
   completed: boolean;
+  recurrence: RecurrenceRule | null;
   sortOrder: number;
 };
 
 export type FullProfile = {
   profile: PersonProfile;
   relatedPeople: RelatedPerson[];
-  lifeEvents: LifeEvent[];
   preferences: Preference[];
   followUps: FollowUp[];
 };
+
+type DbFollowUpRow = {
+  id: string;
+  profile_id: string;
+  description: string;
+  due_date: string | null;
+  reminder_scheduled: number;
+  completed: number;
+  recurrence_type: string | null;
+  recurrence_interval: number | null;
+  recurrence_days_of_week: string | null;
+  recurrence_end_type: string | null;
+  recurrence_end_date: string | null;
+  recurrence_end_occurrences: number | null;
+  sort_order: number;
+};
+
+function parseRecurrence(row: DbFollowUpRow): RecurrenceRule | null {
+  if (!row.recurrence_type) return null;
+  let daysOfWeek: number[] | null = null;
+  if (row.recurrence_days_of_week) {
+    try {
+      const parsed = JSON.parse(row.recurrence_days_of_week);
+      if (Array.isArray(parsed)) {
+        daysOfWeek = parsed.filter((d) => typeof d === 'number');
+      }
+    } catch {
+      daysOfWeek = null;
+    }
+  }
+  return {
+    frequency: row.recurrence_type as RecurrenceRule['frequency'],
+    interval: row.recurrence_interval ?? 1,
+    daysOfWeek,
+    endType: (row.recurrence_end_type as RecurrenceRule['endType']) ?? 'never',
+    endDate: row.recurrence_end_date,
+    endOccurrences: row.recurrence_end_occurrences,
+  };
+}
+
+function mapFollowUpRow(row: DbFollowUpRow): FollowUp {
+  return {
+    id: row.id,
+    profileId: row.profile_id,
+    description: row.description,
+    dueDate: row.due_date,
+    reminderScheduled: row.reminder_scheduled === 1,
+    completed: row.completed === 1,
+    recurrence: parseRecurrence(row),
+    sortOrder: row.sort_order,
+  };
+}
 
 type DbProfile = {
   id: string;
@@ -142,10 +184,10 @@ async function ensureProfileIdForContact(contactId: string): Promise<string> {
 }
 
 export async function getProfileRelations(profileId: string): Promise<
-  Pick<FullProfile, 'relatedPeople' | 'lifeEvents' | 'preferences' | 'followUps'>
+  Pick<FullProfile, 'relatedPeople' | 'preferences' | 'followUps'>
 > {
   const db = await getDatabase();
-  const [relatedPeople, lifeEvents, preferences, followUps] = await Promise.all([
+  const [relatedPeople, preferences, followUps] = await Promise.all([
     db.getAllAsync<{
       id: string;
       profile_id: string;
@@ -160,29 +202,14 @@ export async function getProfileRelations(profileId: string): Promise<
     db.getAllAsync<{
       id: string;
       profile_id: string;
-      when_label: string;
-      title: string;
-      note: string | null;
-      event_date: string | null;
-      follow_up_enabled: number;
-      sort_order: number;
-    }>('SELECT * FROM life_events WHERE profile_id = ? ORDER BY sort_order ASC', profileId),
-    db.getAllAsync<{
-      id: string;
-      profile_id: string;
       category: PreferenceCategory;
       value: string;
       sort_order: number;
     }>('SELECT * FROM preferences WHERE profile_id = ? ORDER BY sort_order ASC', profileId),
-    db.getAllAsync<{
-      id: string;
-      profile_id: string;
-      description: string;
-      due_date: string | null;
-      reminder_scheduled: number;
-      completed: number;
-      sort_order: number;
-    }>('SELECT * FROM follow_ups WHERE profile_id = ? ORDER BY sort_order ASC', profileId),
+    db.getAllAsync<DbFollowUpRow>(
+      'SELECT * FROM follow_ups WHERE profile_id = ? ORDER BY sort_order ASC',
+      profileId,
+    ),
   ]);
 
   return {
@@ -197,16 +224,6 @@ export async function getProfileRelations(profileId: string): Promise<
       notes: r.notes,
       sortOrder: r.sort_order,
     })),
-    lifeEvents: lifeEvents.map((e) => ({
-      id: e.id,
-      profileId: e.profile_id,
-      whenLabel: e.when_label,
-      title: e.title,
-      note: e.note,
-      eventDate: e.event_date,
-      followUpEnabled: e.follow_up_enabled === 1,
-      sortOrder: e.sort_order,
-    })),
     preferences: preferences.map((p) => ({
       id: p.id,
       profileId: p.profile_id,
@@ -214,15 +231,7 @@ export async function getProfileRelations(profileId: string): Promise<
       value: p.value,
       sortOrder: p.sort_order,
     })),
-    followUps: followUps.map((f) => ({
-      id: f.id,
-      profileId: f.profile_id,
-      description: f.description,
-      dueDate: f.due_date,
-      reminderScheduled: f.reminder_scheduled === 1,
-      completed: f.completed === 1,
-      sortOrder: f.sort_order,
-    })),
+    followUps: followUps.map(mapFollowUpRow),
   };
 }
 
@@ -450,73 +459,6 @@ export async function deleteRelatedPerson(id: string) {
   if (row) await touchProfile(row.profile_id);
 }
 
-export async function addLifeEvent(profileId: string): Promise<string> {
-  const db = await getDatabase();
-  const id = createId();
-  const count = await db.getFirstAsync<{ c: number }>(
-    'SELECT COUNT(*) as c FROM life_events WHERE profile_id = ?',
-    profileId,
-  );
-  await db.runAsync(
-    `INSERT INTO life_events (id, profile_id, when_label, title, sort_order) VALUES (?, ?, '', '', ?)`,
-    id,
-    profileId,
-    count?.c ?? 0,
-  );
-  await touchProfile(profileId);
-  invalidateTodayFeed();
-  return id;
-}
-
-export async function updateLifeEvent(
-  id: string,
-  fields: Partial<{
-    whenLabel: string;
-    title: string;
-    note: string;
-    eventDate: string | null;
-    followUpEnabled: boolean;
-  }>,
-) {
-  const db = await getDatabase();
-  const sets: string[] = [];
-  const values: (string | number | null)[] = [];
-  if (fields.whenLabel !== undefined) {
-    sets.push('when_label = ?');
-    values.push(fields.whenLabel);
-  }
-  if (fields.title !== undefined) {
-    sets.push('title = ?');
-    values.push(fields.title);
-  }
-  if (fields.note !== undefined) {
-    sets.push('note = ?');
-    values.push(fields.note);
-  }
-  if (fields.eventDate !== undefined) {
-    sets.push('event_date = ?');
-    values.push(fields.eventDate);
-  }
-  if (fields.followUpEnabled !== undefined) {
-    sets.push('follow_up_enabled = ?');
-    values.push(fields.followUpEnabled ? 1 : 0);
-  }
-  if (!sets.length) return;
-  values.push(id);
-  await db.runAsync(`UPDATE life_events SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`, ...values);
-  const row = await db.getFirstAsync<{ profile_id: string }>('SELECT profile_id FROM life_events WHERE id = ?', id);
-  if (row) await touchProfile(row.profile_id);
-  invalidateTodayFeed();
-}
-
-export async function deleteLifeEvent(id: string) {
-  const db = await getDatabase();
-  const row = await db.getFirstAsync<{ profile_id: string }>('SELECT profile_id FROM life_events WHERE id = ?', id);
-  await db.runAsync('DELETE FROM life_events WHERE id = ?', id);
-  if (row) await touchProfile(row.profile_id);
-  invalidateTodayFeed();
-}
-
 export async function addPreference(profileId: string, category: PreferenceCategory): Promise<string> {
   const db = await getDatabase();
   const id = createId();
@@ -570,7 +512,13 @@ export async function addFollowUp(profileId: string): Promise<string> {
 
 export async function updateFollowUp(
   id: string,
-  fields: Partial<{ description: string; dueDate: string | null; completed: boolean; reminderScheduled: boolean }>,
+  fields: Partial<{
+    description: string;
+    dueDate: string | null;
+    completed: boolean;
+    reminderScheduled: boolean;
+    recurrence: RecurrenceRule | null;
+  }>,
 ) {
   const db = await getDatabase();
   const sets: string[] = [];
@@ -591,12 +539,58 @@ export async function updateFollowUp(
     sets.push('reminder_scheduled = ?');
     values.push(fields.reminderScheduled ? 1 : 0);
   }
+  if (fields.recurrence !== undefined) {
+    const rule = fields.recurrence;
+    sets.push('recurrence_type = ?');
+    values.push(rule ? rule.frequency : null);
+    sets.push('recurrence_interval = ?');
+    values.push(rule ? Math.max(1, Math.floor(rule.interval || 1)) : 1);
+    sets.push('recurrence_days_of_week = ?');
+    values.push(rule && rule.daysOfWeek ? JSON.stringify(rule.daysOfWeek) : null);
+    sets.push('recurrence_end_type = ?');
+    values.push(rule ? rule.endType : null);
+    sets.push('recurrence_end_date = ?');
+    values.push(rule ? rule.endDate : null);
+    sets.push('recurrence_end_occurrences = ?');
+    values.push(rule ? rule.endOccurrences : null);
+  }
   if (!sets.length) return;
   values.push(id);
   await db.runAsync(`UPDATE follow_ups SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`, ...values);
   const row = await db.getFirstAsync<{ profile_id: string }>('SELECT profile_id FROM follow_ups WHERE id = ?', id);
   if (row) await touchProfile(row.profile_id);
   invalidateTodayFeed();
+}
+
+export type CompleteFollowUpResult =
+  | { rescheduled: true; dueDate: string; recurrence: RecurrenceRule | null }
+  | { rescheduled: false };
+
+/**
+ * Marks a follow-up complete. For recurring follow-ups this instead advances the
+ * due date to the next occurrence (and keeps it active) until the recurrence ends.
+ */
+export async function completeFollowUp(id: string): Promise<CompleteFollowUpResult> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<DbFollowUpRow>('SELECT * FROM follow_ups WHERE id = ?', id);
+  if (!row) return { rescheduled: false };
+
+  const recurrence = parseRecurrence(row);
+  if (recurrence) {
+    const anchor = row.due_date ?? todayIsoDate();
+    const advanced = advanceRecurrence(anchor, recurrence);
+    if (advanced) {
+      await updateFollowUp(id, {
+        dueDate: advanced.dueDate,
+        recurrence: advanced.rule,
+        completed: false,
+      });
+      return { rescheduled: true, dueDate: advanced.dueDate, recurrence: advanced.rule };
+    }
+  }
+
+  await updateFollowUp(id, { completed: true });
+  return { rescheduled: false };
 }
 
 export async function deleteFollowUp(id: string) {

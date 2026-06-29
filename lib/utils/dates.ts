@@ -320,24 +320,6 @@ export function nextCheckInDate(
   return due > new Date() ? due : nextPreferredTime(new Date(), hour, minute);
 }
 
-export function followUpTriggerDate(
-  followUpDate: string | null,
-  updatedAt: string,
-  hour: number,
-  minute: number,
-): Date {
-  if (followUpDate) {
-    const parsed = new Date(followUpDate);
-    if (!Number.isNaN(parsed.getTime())) {
-      const atPreferred = atPreferredTime(parsed, hour, minute);
-      return atPreferred > new Date() ? atPreferred : nextPreferredTime(new Date(), hour, minute);
-    }
-  }
-  const due = new Date(updatedAt);
-  due.setDate(due.getDate() + 7);
-  const atPreferred = atPreferredTime(due, hour, minute);
-  return atPreferred > new Date() ? atPreferred : nextPreferredTime(new Date(), hour, minute);
-}
 
 export function isBirthdayToday(
   day: number | null | undefined,

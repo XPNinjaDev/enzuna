@@ -18,7 +18,6 @@ export type TodayBirthday = ContactNameFields & {
 
 export type TodayFollowUp = ContactNameFields & {
   id: string;
-  kind: 'followup' | 'life_event';
   contactId: string;
   displayName: string;
   label: string;
@@ -63,7 +62,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   weekAhead.setDate(weekAhead.getDate() + 7);
   const weekAheadIso = `${weekAhead.getFullYear()}-${String(weekAhead.getMonth() + 1).padStart(2, '0')}-${String(weekAhead.getDate()).padStart(2, '0')}`;
 
-  const [birthdayRows, followUpRows, lifeEventRows, profileRows] = await Promise.all([
+  const [birthdayRows, followUpRows, profileRows] = await Promise.all([
     db.getAllAsync<
       ContactNameRow & {
         contact_id: string;
@@ -104,29 +103,6 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ),
     db.getAllAsync<
       ContactNameRow & {
-        id: string;
-        title: string;
-        follow_up_date: string | null;
-        updated_at: string;
-        contact_id: string;
-        display_name: string;
-      }
-    >(
-      `SELECT le.id, le.title, le.follow_up_date, le.updated_at, p.contact_id, c.display_name,
-              c.first_name, c.middle_name, c.last_name
-       FROM life_events le
-       JOIN person_profiles p ON p.id = le.profile_id
-       JOIN contacts c ON c.id = p.contact_id
-       WHERE le.follow_up_enabled = 1
-         AND (
-           (le.follow_up_date IS NOT NULL AND le.follow_up_date <= ?)
-           OR (le.follow_up_date IS NULL AND date(le.updated_at, '+7 days') <= date('now'))
-         )
-       ORDER BY COALESCE(le.follow_up_date, date(le.updated_at, '+7 days')) ASC`,
-      weekAheadIso,
-    ),
-    db.getAllAsync<
-      ContactNameRow & {
         contact_id: string;
         display_name: string;
         last_met_date: string | null;
@@ -154,30 +130,20 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ...mapContactNameFields(row),
   }));
 
-  const followUps: TodayFollowUp[] = [
-    ...followUpRows.map((row) => ({
+  const followUps: TodayFollowUp[] = followUpRows
+    .map((row) => ({
       id: row.id,
-      kind: 'followup' as const,
       contactId: row.contact_id,
       displayName: row.display_name,
       label: row.description.trim() || 'Follow-up',
       dueDate: row.due_date,
       ...mapContactNameFields(row),
-    })),
-    ...lifeEventRows.map((row) => ({
-      id: row.id,
-      kind: 'life_event' as const,
-      contactId: row.contact_id,
-      displayName: row.display_name,
-      label: row.title.trim() || 'Life event follow-up',
-      dueDate: row.follow_up_date,
-      ...mapContactNameFields(row),
-    })),
-  ].sort((a, b) => {
-    const aKey = a.dueDate ?? '9999';
-    const bKey = b.dueDate ?? '9999';
-    return aKey.localeCompare(bKey);
-  });
+    }))
+    .sort((a, b) => {
+      const aKey = a.dueDate ?? '9999';
+      const bKey = b.dueDate ?? '9999';
+      return aKey.localeCompare(bKey);
+    });
 
   const birthdayIds = new Set(birthdays.map((b) => b.contactId));
   const followUpIds = new Set(followUps.map((f) => f.contactId));
@@ -188,10 +154,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     (item) => !dismissed.birthday.has(item.contactId),
   );
 
-  const visibleFollowUps = followUps.filter((item) => {
-    const dismissalKind = item.kind === 'followup' ? 'followup' : 'life_event';
-    return !dismissed[dismissalKind].has(item.id);
-  });
+  const visibleFollowUps = followUps.filter((item) => !dismissed.followup.has(item.id));
 
   const visibleBirthdayIds = new Set(visibleBirthdays.map((b) => b.contactId));
   const visibleFollowUpIds = new Set(visibleFollowUps.map((f) => f.contactId));

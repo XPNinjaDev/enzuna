@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const MIGRATIONS = [
   `
@@ -188,5 +188,15 @@ export const MIGRATIONS = [
     ALTER TABLE person_profiles ADD COLUMN last_contacted_date TEXT;
     ALTER TABLE person_profiles ADD COLUMN check_in_snoozed_until TEXT;
     ALTER TABLE person_profiles ADD COLUMN check_in_muted INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+    ALTER TABLE follow_ups ADD COLUMN recurrence_type TEXT;
+    ALTER TABLE follow_ups ADD COLUMN recurrence_interval INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE follow_ups ADD COLUMN recurrence_days_of_week TEXT;
+    ALTER TABLE follow_ups ADD COLUMN recurrence_end_type TEXT;
+    ALTER TABLE follow_ups ADD COLUMN recurrence_end_date TEXT;
+    ALTER TABLE follow_ups ADD COLUMN recurrence_end_occurrences INTEGER;
+
+    DELETE FROM app_settings WHERE key = 'notify_life_events';
   `,
 ];

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useNavigation, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ActivityIndicator,
@@ -45,12 +45,11 @@ import {
 } from '@/lib/database/contacts';
 import {
   addFollowUp,
-  addLifeEvent,
   addPreference,
   addRelatedPerson,
   appendNote,
+  completeFollowUp,
   deleteFollowUp,
-  deleteLifeEvent,
   deletePreference,
   deleteRelatedPerson,
   getFullProfile,
@@ -59,22 +58,22 @@ import {
   logMetToday,
   setCheckInMuted,
   updateFollowUp,
-  updateLifeEvent,
   updatePreference,
   updateProfileFields,
   updateRelatedPerson,
   type FullProfile,
   type FollowUp,
-  type LifeEvent,
   type Preference,
   type RelatedPerson,
 } from '@/lib/database/profiles';
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
-  formatPickerDate,
   isToday,
 } from '@/lib/utils/dates';
+import { describeRecurrence, type RecurrenceRule } from '@/lib/utils/recurrence';
+import { setRecurrenceEditSession } from '@/lib/recurrence-edit-store';
+import { RecurrencePickerSheet } from '@/components/ui/RecurrencePickerSheet';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
 import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
@@ -158,11 +157,6 @@ type RelatedPersonSnapshot = {
   notes: string;
 };
 
-type LifeEventSnapshot = {
-  title: string;
-  note: string;
-};
-
 type PreferenceSnapshot = {
   value: string;
 };
@@ -174,23 +168,15 @@ function relatedPersonSnapshot(person: RelatedPerson): RelatedPersonSnapshot {
   };
 }
 
-function lifeEventSnapshot(event: LifeEvent): LifeEventSnapshot {
-  return {
-    title: event.title,
-    note: event.note ?? '',
-  };
-}
-
 function preferenceSnapshot(pref: Preference): PreferenceSnapshot {
   return { value: pref.value };
 }
 
 function initRelationBaselines(
-  relations: Pick<FullProfile, 'relatedPeople' | 'lifeEvents' | 'preferences' | 'followUps'>,
+  relations: Pick<FullProfile, 'relatedPeople' | 'preferences' | 'followUps'>,
   refs: {
     followUp: MutableRefObject<Map<string, FollowUpSnapshot>>;
     related: MutableRefObject<Map<string, RelatedPersonSnapshot>>;
-    lifeEvent: MutableRefObject<Map<string, LifeEventSnapshot>>;
     preference: MutableRefObject<Map<string, PreferenceSnapshot>>;
   },
 ) {
@@ -199,9 +185,6 @@ function initRelationBaselines(
   );
   refs.related.current = new Map(
     relations.relatedPeople.map((item) => [item.id, relatedPersonSnapshot(item)]),
-  );
-  refs.lifeEvent.current = new Map(
-    relations.lifeEvents.map((item) => [item.id, lifeEventSnapshot(item)]),
   );
   refs.preference.current = new Map(
     relations.preferences.map((item) => [item.id, preferenceSnapshot(item)]),
@@ -368,15 +351,15 @@ export default function PersonProfileScreen() {
   const [noteDraft, setNoteDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [unsavedFollowUpIds, setUnsavedFollowUpIds] = useState<Set<string>>(() => new Set());
-  const [unsavedLifeEventIds, setUnsavedLifeEventIds] = useState<Set<string>>(() => new Set());
   const [unsavedRelatedIds, setUnsavedRelatedIds] = useState<Set<string>>(() => new Set());
   const [unsavedPreferenceIds, setUnsavedPreferenceIds] = useState<Set<string>>(() => new Set());
   const [focusPreferenceId, setFocusPreferenceId] = useState<string | null>(null);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
+  const [recurrenceSheetFollowUpId, setRecurrenceSheetFollowUpId] = useState<string | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const router = useRouter();
   const followUpBaselinesRef = useRef<Map<string, FollowUpSnapshot>>(new Map());
   const relatedBaselinesRef = useRef<Map<string, RelatedPersonSnapshot>>(new Map());
-  const lifeEventBaselinesRef = useRef<Map<string, LifeEventSnapshot>>(new Map());
   const preferenceBaselinesRef = useRef<Map<string, PreferenceSnapshot>>(new Map());
   const personalDetailsBaselineRef = useRef<PersonalDetailsBaseline | null>(null);
   const contactDetailsBaselineRef = useRef<ContactDetailsBaseline | null>(null);
@@ -400,7 +383,6 @@ export default function PersonProfileScreen() {
       initRelationBaselines(full, {
         followUp: followUpBaselinesRef,
         related: relatedBaselinesRef,
-        lifeEvent: lifeEventBaselinesRef,
         preference: preferenceBaselinesRef,
       });
       personalDetailsBaselineRef.current = personalDetailsBaseline(full.profile);
@@ -437,7 +419,6 @@ export default function PersonProfileScreen() {
         setData({
           profile: resolved.profile,
           relatedPeople: [],
-          lifeEvents: [],
           preferences: [],
           followUps: [],
         });
@@ -448,7 +429,6 @@ export default function PersonProfileScreen() {
         initRelationBaselines(relations, {
           followUp: followUpBaselinesRef,
           related: relatedBaselinesRef,
-          lifeEvent: lifeEventBaselinesRef,
           preference: preferenceBaselinesRef,
         });
         personalDetailsBaselineRef.current = personalDetailsBaseline(resolved.profile);
@@ -603,20 +583,6 @@ export default function PersonProfileScreen() {
     });
   };
 
-  const saveLifeEvent = async (event: LifeEvent) => {
-    await updateLifeEvent(event.id, {
-      title: event.title,
-      note: event.note ?? '',
-    });
-    lifeEventBaselinesRef.current.set(event.id, lifeEventSnapshot(event));
-    setUnsavedLifeEventIds((current) => {
-      const next = new Set(current);
-      next.delete(event.id);
-      return next;
-    });
-    rescheduleNotificationsInBackground();
-  };
-
   const persistPreference = async (prefId: string) => {
     const pref = dataRef.current?.preferences.find((p) => p.id === prefId);
     if (!pref) return;
@@ -698,15 +664,6 @@ export default function PersonProfileScreen() {
     );
   };
 
-  const isLifeEventDirty = (event: LifeEvent) => {
-    if (unsavedLifeEventIds.has(event.id)) {
-      return event.title.trim().length > 0 || (event.note ?? '').trim().length > 0;
-    }
-    const baseline = lifeEventBaselinesRef.current.get(event.id);
-    if (!baseline) return false;
-    return event.title !== baseline.title || (event.note ?? '') !== baseline.note;
-  };
-
   const isPreferenceDirty = (pref: Preference) => {
     if (unsavedPreferenceIds.has(pref.id)) {
       return true;
@@ -736,66 +693,100 @@ export default function PersonProfileScreen() {
     await updateRelatedPerson(person.id, { birthdayDay, birthdayMonth, birthdayYear });
   };
 
-  const autoSaveLifeEventDate = async (event: LifeEvent, eventDate: string | null) => {
-    const whenLabel = eventDate ? formatPickerDate(eventDate) : '';
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            lifeEvents: prev.lifeEvents.map((e) =>
-              e.id === event.id ? { ...e, eventDate, whenLabel } : e,
-            ),
-          }
-        : prev,
-    );
-    await updateLifeEvent(event.id, { eventDate, whenLabel });
-    rescheduleNotificationsInBackground();
-  };
-
-  const toggleLifeEventFollowUp = async (event: LifeEvent) => {
-    const followUpEnabled = !event.followUpEnabled;
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            lifeEvents: prev.lifeEvents.map((e) =>
-              e.id === event.id ? { ...e, followUpEnabled } : e,
-            ),
-          }
-        : prev,
-    );
-    await updateLifeEvent(event.id, { followUpEnabled });
-    rescheduleNotificationsInBackground();
-  };
-
   const autoSaveFollowUpDueDate = async (item: FollowUp, dueDate: string | null) => {
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            followUps: prev.followUps.map((f) => (f.id === item.id ? { ...f, dueDate } : f)),
-          }
-        : prev,
-    );
-    await updateFollowUp(item.id, { dueDate });
-    followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, dueDate }));
-    rescheduleNotificationsInBackground();
-  };
-
-  const toggleFollowUpCompleted = async (item: FollowUp) => {
-    const completed = !item.completed;
+    // Recurrence needs an anchor date, so clearing the due date also clears the rule.
+    const recurrence = dueDate ? item.recurrence : null;
     setData((prev) =>
       prev
         ? {
             ...prev,
             followUps: prev.followUps.map((f) =>
-              f.id === item.id ? { ...f, completed } : f,
+              f.id === item.id ? { ...f, dueDate, recurrence } : f,
             ),
           }
         : prev,
     );
-    await updateFollowUp(item.id, { completed });
-    followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed }));
+    await updateFollowUp(item.id, { dueDate, recurrence });
+    followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, dueDate }));
+    rescheduleNotificationsInBackground();
+  };
+
+  const saveFollowUpRecurrence = async (item: FollowUp, recurrence: RecurrenceRule | null) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            followUps: prev.followUps.map((f) =>
+              f.id === item.id ? { ...f, recurrence } : f,
+            ),
+          }
+        : prev,
+    );
+    await updateFollowUp(item.id, { recurrence });
+    rescheduleNotificationsInBackground();
+  };
+
+  const openRecurrencePicker = (item: FollowUp) => {
+    if (!item.dueDate) return;
+    setRecurrenceSheetFollowUpId(item.id);
+  };
+
+  const openCustomRecurrence = (item: FollowUp) => {
+    setRecurrenceSheetFollowUpId(null);
+    setRecurrenceEditSession({
+      anchorDate: item.dueDate,
+      rule: item.recurrence,
+      onDone: (rule) => {
+        void saveFollowUpRecurrence(item, rule);
+      },
+    });
+    router.push('/person/recurrence');
+  };
+
+  const toggleFollowUpCompleted = async (item: FollowUp) => {
+    if (item.completed) {
+      // Reopen a completed follow-up.
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              followUps: prev.followUps.map((f) =>
+                f.id === item.id ? { ...f, completed: false } : f,
+              ),
+            }
+          : prev,
+      );
+      await updateFollowUp(item.id, { completed: false });
+      followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: false }));
+      rescheduleNotificationsInBackground();
+      return;
+    }
+
+    const result = await completeFollowUp(item.id);
+    if (result.rescheduled) {
+      const next = { ...item, dueDate: result.dueDate, recurrence: result.recurrence, completed: false };
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              followUps: prev.followUps.map((f) => (f.id === item.id ? next : f)),
+            }
+          : prev,
+      );
+      followUpBaselinesRef.current.set(item.id, followUpSnapshot(next));
+    } else {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              followUps: prev.followUps.map((f) =>
+                f.id === item.id ? { ...f, completed: true } : f,
+              ),
+            }
+          : prev,
+      );
+      followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: true }));
+    }
     rescheduleNotificationsInBackground();
   };
 
@@ -880,9 +871,13 @@ export default function PersonProfileScreen() {
   }
 
 
-  const { profile, relatedPeople, lifeEvents, preferences, followUps } = data;
+  const { profile, relatedPeople, preferences, followUps } = data;
   const activeFollowUps = followUps.filter((f) => !f.completed);
   const pastFollowUps = followUps.filter((f) => f.completed);
+  const recurrenceFollowUp =
+    recurrenceSheetFollowUpId != null
+      ? followUps.find((f) => f.id === recurrenceSheetFollowUpId) ?? null
+      : null;
   const personalDetailsIsDirty =
     personalDetailsBaselineRef.current != null &&
     contactDetailsBaselineRef.current != null &&
@@ -969,6 +964,32 @@ export default function PersonProfileScreen() {
             placeholder="Due date"
           />
         </View>
+        <Pressable
+          style={[styles.repeatRow, !item.dueDate && styles.repeatRowDisabled]}
+          onPress={() => openRecurrencePicker(item)}
+          disabled={!item.dueDate}
+          accessibilityRole="button"
+          accessibilityLabel="Set repeat">
+          <Ionicons
+            name="repeat"
+            size={18}
+            color={item.recurrence ? theme.colors.accent : theme.colors.text.tertiary}
+          />
+          <Text
+            style={[
+              styles.repeatLabel,
+              item.recurrence && styles.repeatLabelActive,
+              !item.dueDate && styles.repeatLabelDisabled,
+            ]}
+            numberOfLines={1}>
+            {item.dueDate
+              ? describeRecurrence(item.recurrence)
+              : 'Set a due date to repeat'}
+          </Text>
+          {item.dueDate ? (
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.text.tertiary} />
+          ) : null}
+        </Pressable>
         {isDirty ? <SaveButton onPress={() => saveFollowUp(item)} /> : null}
       </SubCard>
     );
@@ -1257,120 +1278,6 @@ export default function PersonProfileScreen() {
           </View>
         </SectionCard>
 
-        <SectionCard title="Life events" subtitle="Moves, milestones, moments">
-          {lifeEvents.map((event) => {
-            const isNew = unsavedLifeEventIds.has(event.id);
-            const isDirty = isLifeEventDirty(event);
-            return (
-            <SubCard key={event.id} saved={!isDirty && !isNew}>
-              <View style={styles.subCardHeader}>
-                <Text style={styles.subCardTitle}>{event.title || 'New event'}</Text>
-                <RemoveButton
-                  onPress={async () => {
-                    await deleteLifeEvent(event.id);
-                    setData((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            lifeEvents: prev.lifeEvents.filter((e) => e.id !== event.id),
-                          }
-                        : prev,
-                    );
-                    lifeEventBaselinesRef.current.delete(event.id);
-                    setUnsavedLifeEventIds((current) => {
-                      const next = new Set(current);
-                      next.delete(event.id);
-                      return next;
-                    });
-                    rescheduleNotificationsInBackground();
-                  }}
-                />
-              </View>
-              <FieldLabel label="When">
-                <DatePickerField
-                  value={event.eventDate}
-                  onChange={(iso) => autoSaveLifeEventDate(event, iso)}
-                  onClear={() => autoSaveLifeEventDate(event, null)}
-                  placeholder="Pick date"
-                />
-              </FieldLabel>
-              <InlineInput
-                value={event.title}
-                onChangeText={(text) =>
-                  setData((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          lifeEvents: prev.lifeEvents.map((e) =>
-                            e.id === event.id ? { ...e, title: text } : e,
-                          ),
-                        }
-                      : prev,
-                  )
-                }
-                placeholder="What happened"
-              />
-              <InlineInput
-                value={event.note ?? ''}
-                onChangeText={(text) =>
-                  setData((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          lifeEvents: prev.lifeEvents.map((e) =>
-                            e.id === event.id ? { ...e, note: text } : e,
-                          ),
-                        }
-                      : prev,
-                  )
-                }
-                placeholder="Optional note"
-                multiline
-              />
-              <Pressable
-                style={styles.toggleRow}
-                onPress={() => toggleLifeEventFollowUp(event)}>
-                <Ionicons
-                  name={event.followUpEnabled ? 'checkbox' : 'square-outline'}
-                  size={20}
-                  color={theme.colors.accent}
-                />
-                <Text style={styles.toggleLabel}>Follow up on this</Text>
-              </Pressable>
-              {isDirty ? <SaveButton onPress={() => saveLifeEvent(event)} /> : null}
-            </SubCard>
-            );
-          })}
-          <DashedAddButton
-            label="+ Add life event"
-            onPress={async () => {
-              if (!profileId) return;
-              const newId = await addLifeEvent(profileId);
-              setData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      lifeEvents: [
-                        ...prev.lifeEvents,
-                        {
-                          id: newId,
-                          profileId,
-                          whenLabel: '',
-                          title: '',
-                          note: null,
-                          eventDate: null,
-                          followUpEnabled: false,
-                          sortOrder: prev.lifeEvents.length,
-                        },
-                      ],
-                    }
-                  : prev,
-              );
-              setUnsavedLifeEventIds((current) => new Set(current).add(newId));
-            }}
-          />
-        </SectionCard>
-
         <SectionCard title="Preferences" subtitle="Gift ideas, topics, places, avoid">
           {PREFERENCE_GROUPS.map((group) => {
             const items = preferences.filter((p) => p.category === group.category);
@@ -1480,6 +1387,7 @@ export default function PersonProfileScreen() {
                             dueDate: null,
                             reminderScheduled: true,
                             completed: false,
+                            recurrence: null,
                             sortOrder: prev.followUps.length,
                           },
                         ],
@@ -1523,6 +1431,21 @@ export default function PersonProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      {recurrenceFollowUp ? (
+        <RecurrencePickerSheet
+          visible
+          anchorDate={recurrenceFollowUp.dueDate}
+          rule={recurrenceFollowUp.recurrence}
+          onSelect={(rule) => {
+            const item = recurrenceFollowUp;
+            setRecurrenceSheetFollowUpId(null);
+            void saveFollowUpRecurrence(item, rule);
+          }}
+          onCustom={() => openCustomRecurrence(recurrenceFollowUp)}
+          onCancel={() => setRecurrenceSheetFollowUpId(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -1673,14 +1596,27 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: theme.spacing[2],
   },
-  toggleRow: {
+  repeatRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
+    marginTop: theme.spacing[1],
+    paddingVertical: 6,
   },
-  toggleLabel: {
+  repeatRowDisabled: {
+    opacity: 0.6,
+  },
+  repeatLabel: {
+    flex: 1,
     fontSize: theme.font.sizes.meta,
     color: theme.colors.text.secondary,
+  },
+  repeatLabelActive: {
+    color: theme.colors.accent,
+    fontWeight: theme.font.weights.medium,
+  },
+  repeatLabelDisabled: {
+    color: theme.colors.text.tertiary,
   },
   prefGroup: {
     gap: theme.spacing[2],

@@ -93,6 +93,17 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen
+          name="person/recurrence"
+          options={{
+            headerShown: true,
+            headerTitle: 'Custom recurrence',
+            headerBackTitle: 'Back',
+            headerTintColor: theme.colors.accent,
+            headerStyle: { backgroundColor: theme.colors.background },
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="feedback"
           options={{
             headerShown: true,
