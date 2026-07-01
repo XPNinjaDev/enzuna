@@ -9,7 +9,7 @@ import {
 import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
 
 export type NotificationPayload = {
-  type: 'birthday' | 'checkin' | 'followup';
+  type: 'birthday' | 'anniversary' | 'checkin' | 'followup';
   contactId: string;
 };
 
@@ -18,12 +18,13 @@ const REMINDER_CHANNEL = 'reminders';
 
 type NotificationPrefs = {
   birthdays: boolean;
+  anniversaries: boolean;
   checkIns: boolean;
 };
 
 async function getNotificationPrefs(): Promise<NotificationPrefs> {
   const db = await getDatabase();
-  const keys = ['notify_birthdays', 'notify_check_ins'] as const;
+  const keys = ['notify_birthdays', 'notify_anniversaries', 'notify_check_ins'] as const;
   const rows = await Promise.all(
     keys.map((key) =>
       db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key),
@@ -31,7 +32,8 @@ async function getNotificationPrefs(): Promise<NotificationPrefs> {
   );
   return {
     birthdays: rows[0]?.value !== '0',
-    checkIns: rows[1]?.value !== '0',
+    anniversaries: rows[1]?.value !== '0',
+    checkIns: rows[2]?.value !== '0',
   };
 }
 
@@ -106,6 +108,48 @@ export async function rescheduleAllNotifications(): Promise<void> {
           type: Notifications.SchedulableTriggerInputTypes.YEARLY,
           month: row.birthday_month - 1,
           day: row.birthday_day,
+          hour,
+          minute,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  }
+
+  if (prefs.anniversaries) {
+    const currentYear = new Date().getFullYear();
+    const anniversaries = await db.getAllAsync<{
+      contact_id: string;
+      display_name: string;
+      first_met_date: string;
+    }>(
+      `SELECT p.contact_id, c.display_name, p.first_met_date
+       FROM person_profiles p
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE p.first_met_date IS NOT NULL
+         AND CAST(strftime('%Y', p.first_met_date) AS INTEGER) < ?`,
+      currentYear,
+    );
+
+    for (const row of anniversaries) {
+      const metDate = parseStoredDate(row.first_met_date);
+      if (!metDate) continue;
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}anniversary:${row.contact_id}`,
+        content: {
+          title: `${row.display_name} — anniversary today`,
+          body: 'You first met on this day. A nice moment to reconnect.',
+          data: {
+            type: 'anniversary',
+            contactId: row.contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.YEARLY,
+          month: metDate.getMonth(),
+          day: metDate.getDate(),
           hour,
           minute,
           channelId: REMINDER_CHANNEL,

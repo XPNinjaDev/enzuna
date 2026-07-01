@@ -17,6 +17,7 @@ import { theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
 import { getCheckInIntervalMonths } from '@/lib/database';
 import {
+  dismissTodayAnniversary,
   dismissTodayBirthday,
   dismissTodayFollowUp,
 } from '@/lib/database/today-dismissals';
@@ -27,6 +28,7 @@ import {
 } from '@/lib/database/profiles';
 import {
   getTodayFeed,
+  type TodayAnniversary,
   type TodayBirthday,
   type TodayCheckIn,
   type TodayFeed,
@@ -37,6 +39,8 @@ import {
   ageFromBirthYear,
   formatBirthdayHeader,
   formatFollowUpDue,
+  isoToDate,
+  yearsSinceIsoDate,
 } from '@/lib/utils/dates';
 
 function formatTodayDate() {
@@ -133,6 +137,44 @@ function BirthdayRows({
         );
         const age = ageFromBirthYear(item.birthdayYear);
         const meta = age != null ? `${birthday} · ${age}y` : (birthday ?? 'Birthday today');
+        return (
+          <View key={item.contactId}>
+            {index > 0 ? <View style={styles.rowDivider} /> : null}
+            <TodayRow
+              name={item.displayName}
+              firstName={item.firstName}
+              middleName={item.middleName}
+              lastName={item.lastName}
+              meta={meta}
+              onPress={() => onOpen(item.contactId)}
+              onDismiss={() => onDismiss(item.contactId)}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function AnniversaryRows({
+  items,
+  onOpen,
+  onDismiss,
+}: {
+  items: TodayAnniversary[];
+  onOpen: (contactId: string) => void;
+  onDismiss: (contactId: string) => void;
+}) {
+  return (
+    <View style={styles.rowList}>
+      {items.map((item, index) => {
+        const date = isoToDate(item.firstMetDate);
+        const header = date
+          ? formatBirthdayHeader(date.getDate(), date.getMonth() + 1, null)
+          : null;
+        const years = yearsSinceIsoDate(item.firstMetDate);
+        const meta =
+          years != null && header ? `${header} · ${years}y` : (header ?? 'Anniversary today');
         return (
           <View key={item.contactId}>
             {index > 0 ? <View style={styles.rowDivider} /> : null}
@@ -327,6 +369,18 @@ export default function TodayScreen() {
     });
   }
 
+  function handleDismissAnniversary(contactId: string) {
+    setFeed((prev) =>
+      prev
+        ? { ...prev, anniversaries: prev.anniversaries.filter((item) => item.contactId !== contactId) }
+        : prev,
+    );
+    dismissTodayAnniversary(contactId).catch((err) => {
+      console.error(err);
+      loadFeed({ silent: true });
+    });
+  }
+
   function handleDismissFollowUp(item: TodayFollowUp) {
     setFeed((prev) =>
       prev ? { ...prev, followUps: prev.followUps.filter((row) => row.id !== item.id) } : prev,
@@ -385,6 +439,7 @@ export default function TodayScreen() {
   const isEmpty =
     feed != null &&
     feed.birthdays.length === 0 &&
+    feed.anniversaries.length === 0 &&
     feed.followUps.length === 0 &&
     feed.checkIns.length === 0;
 
@@ -431,6 +486,14 @@ export default function TodayScreen() {
                   items={feed!.birthdays}
                   onOpen={openPerson}
                   onDismiss={handleDismissBirthday}
+                />
+              </FeedSection>
+
+              <FeedSection title="Anniversary today" empty={feed!.anniversaries.length === 0}>
+                <AnniversaryRows
+                  items={feed!.anniversaries}
+                  onOpen={openPerson}
+                  onDismiss={handleDismissAnniversary}
                 />
               </FeedSection>
 

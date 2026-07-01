@@ -4,12 +4,13 @@ import { completeFollowUp } from '@/lib/database/profiles';
 import { createId } from '@/lib/utils/id';
 import { todayIsoDate } from '@/lib/utils/dates';
 
-export type TodayDismissalKind = 'birthday' | 'checkin' | 'followup';
+export type TodayDismissalKind = 'birthday' | 'anniversary' | 'checkin' | 'followup';
 
 export type TodayDismissedKeys = Record<TodayDismissalKind, Set<string>>;
 
 const EMPTY_DISMISSED: TodayDismissedKeys = {
   birthday: new Set(),
+  anniversary: new Set(),
   checkin: new Set(),
   followup: new Set(),
 };
@@ -39,6 +40,7 @@ export async function getDismissedKeysForToday(): Promise<TodayDismissedKeys> {
 
   const dismissed: TodayDismissedKeys = {
     birthday: new Set(),
+    anniversary: new Set(),
     checkin: new Set(),
     followup: new Set(),
   };
@@ -54,6 +56,11 @@ export async function getDismissedKeysForToday(): Promise<TodayDismissedKeys> {
 
 export async function dismissTodayBirthday(contactId: string): Promise<void> {
   await recordTodayDismissal('birthday', contactId);
+  invalidateTodayFeed();
+}
+
+export async function dismissTodayAnniversary(contactId: string): Promise<void> {
+  await recordTodayDismissal('anniversary', contactId);
   invalidateTodayFeed();
 }
 

@@ -83,6 +83,18 @@ export function ageFromBirthYear(year: number | null | undefined): number | null
   return new Date().getFullYear() - year;
 }
 
+export function yearsSinceIsoDate(isoDate: string | null | undefined): number | null {
+  const date = isoDate ? isoToDate(isoDate) : null;
+  if (!date) return null;
+  return new Date().getFullYear() - date.getFullYear();
+}
+
+export function formatAnniversaryHeader(isoDate: string | null | undefined): string | null {
+  const date = isoDate ? isoToDate(isoDate) : null;
+  if (!date) return null;
+  return formatBirthdayHeader(date.getDate(), date.getMonth() + 1, date.getFullYear());
+}
+
 export function formatLastMet(isoDate: string | null | undefined): string | null {
   if (!isoDate) return null;
   const date = new Date(isoDate);

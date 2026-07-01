@@ -34,6 +34,11 @@ const NOTIFICATION_SETTINGS: Omit<SettingRow, 'enabled'>[] = [
     subtitle: 'A small note, day-of.',
   },
   {
+    key: 'notify_anniversaries',
+    title: 'Anniversaries',
+    subtitle: 'The day you first met, each year.',
+  },
+  {
     key: 'notify_check_ins',
     title: 'Check-ins',
     subtitle: "When it's been a while since you met.",

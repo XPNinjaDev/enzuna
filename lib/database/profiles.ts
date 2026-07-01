@@ -10,6 +10,7 @@ export type PersonProfile = {
   id: string;
   contactId: string;
   howWeMet: string | null;
+  firstMetDate: string | null;
   lastMetDate: string | null;
   lastMetNote: string | null;
   freeformNotes: string | null;
@@ -120,6 +121,7 @@ type DbProfile = {
   id: string;
   contact_id: string;
   how_we_met: string | null;
+  first_met_date: string | null;
   last_met_date: string | null;
   last_met_note: string | null;
   freeform_notes: string | null;
@@ -141,6 +143,7 @@ export function mapProfileRow(row: DbProfile): PersonProfile {
     id: row.id,
     contactId: row.contact_id,
     howWeMet: row.how_we_met,
+    firstMetDate: row.first_met_date ?? null,
     lastMetDate: row.last_met_date,
     lastMetNote: row.last_met_note,
     freeformNotes: row.freeform_notes,
@@ -257,6 +260,7 @@ export async function updateProfileFields(
   profileId: string,
   fields: Partial<{
     howWeMet: string;
+    firstMetDate: string | null;
     lastMetDate: string | null;
     lastMetNote: string;
     freeformNotes: string;
@@ -278,6 +282,7 @@ export async function updateProfileFields(
 
   const mapping: Record<string, string> = {
     howWeMet: 'how_we_met',
+    firstMetDate: 'first_met_date',
     lastMetDate: 'last_met_date',
     lastMetNote: 'last_met_note',
     freeformNotes: 'freeform_notes',
@@ -319,6 +324,7 @@ export async function updateProfileFields(
     fields.birthdayDay !== undefined ||
     fields.birthdayMonth !== undefined ||
     fields.birthdayYear !== undefined ||
+    fields.firstMetDate !== undefined ||
     fields.lastMetDate !== undefined ||
     fields.lastContactedDate !== undefined ||
     fields.checkInSnoozedUntil !== undefined ||

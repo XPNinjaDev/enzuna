@@ -583,6 +583,7 @@ export async function resolveContactAndProfile(
     DbContact & {
       profile_id: string | null;
       how_we_met: string | null;
+      first_met_date: string | null;
       last_met_date: string | null;
       last_met_note: string | null;
       freeform_notes: string | null;
@@ -599,6 +600,7 @@ export async function resolveContactAndProfile(
     `SELECT c.*,
             p.id as profile_id,
             p.how_we_met,
+            p.first_met_date,
             p.last_met_date,
             p.last_met_note,
             p.freeform_notes,
@@ -637,6 +639,7 @@ export async function resolveContactAndProfile(
         id: profileId,
         contactId: contact.id,
         howWeMet: null,
+        firstMetDate: null,
         lastMetDate: null,
         lastMetNote: null,
         freeformNotes: null,
@@ -662,6 +665,7 @@ export async function resolveContactAndProfile(
       id: profileId,
       contact_id: contact.id,
       how_we_met: row.how_we_met,
+      first_met_date: row.first_met_date,
       last_met_date: row.last_met_date,
       last_met_note: row.last_met_note,
       freeform_notes: row.freeform_notes,

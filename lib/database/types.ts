@@ -16,6 +16,7 @@ export type PersonProfile = {
   id: string;
   contactId: string;
   howWeMet: string | null;
+  firstMetDate: string | null;
   lastMetDate: string | null;
   lastMetNote: string | null;
   freeformNotes: string | null;

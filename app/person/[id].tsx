@@ -819,6 +819,13 @@ export default function PersonProfileScreen() {
     rescheduleNotificationsInBackground();
   };
 
+  const saveFirstMetDate = async (isoDate: string | null) => {
+    if (!profileId) return;
+    await updateProfileFields(profileId, { firstMetDate: isoDate });
+    await reloadProfileData();
+    rescheduleNotificationsInBackground();
+  };
+
   const handleCheckInRemindersToggle = async (enabled: boolean) => {
     if (!contact) return;
     setData((prev) =>
@@ -1141,7 +1148,15 @@ export default function PersonProfileScreen() {
               placeholder="Pick last contacted date"
             />
           </FieldLabel>
-          <FieldLabel label="How we met">
+          <FieldLabel label="First met">
+            <DatePickerField
+              value={profile.firstMetDate}
+              onChange={saveFirstMetDate}
+              onClear={() => saveFirstMetDate(null)}
+              placeholder="Pick first met date"
+            />
+          </FieldLabel>
+          <FieldLabel label="How we first met">
             <InlineInput
               value={profile.howWeMet ?? ''}
               onChangeText={(text) =>

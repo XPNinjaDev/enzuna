@@ -16,6 +16,12 @@ export type TodayBirthday = ContactNameFields & {
   birthdayYear: number | null;
 };
 
+export type TodayAnniversary = ContactNameFields & {
+  contactId: string;
+  displayName: string;
+  firstMetDate: string;
+};
+
 export type TodayFollowUp = ContactNameFields & {
   id: string;
   contactId: string;
@@ -33,6 +39,7 @@ export type TodayCheckIn = ContactNameFields & {
 
 export type TodayFeed = {
   birthdays: TodayBirthday[];
+  anniversaries: TodayAnniversary[];
   followUps: TodayFollowUp[];
   checkIns: TodayCheckIn[];
 };
@@ -56,13 +63,14 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   const now = new Date();
   const todayDay = now.getDate();
   const todayMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
   const checkInMonths = await getCheckInIntervalMonths();
 
   const weekAhead = new Date(now);
   weekAhead.setDate(weekAhead.getDate() + 7);
   const weekAheadIso = `${weekAhead.getFullYear()}-${String(weekAhead.getMonth() + 1).padStart(2, '0')}-${String(weekAhead.getDate()).padStart(2, '0')}`;
 
-  const [birthdayRows, followUpRows, profileRows] = await Promise.all([
+  const [birthdayRows, anniversaryRows, followUpRows, profileRows] = await Promise.all([
     db.getAllAsync<
       ContactNameRow & {
         contact_id: string;
@@ -80,6 +88,26 @@ export async function getTodayFeed(): Promise<TodayFeed> {
        ORDER BY c.display_name COLLATE NOCASE ASC`,
       todayDay,
       todayMonth,
+    ),
+    db.getAllAsync<
+      ContactNameRow & {
+        contact_id: string;
+        display_name: string;
+        first_met_date: string;
+      }
+    >(
+      `SELECT p.contact_id, c.display_name, c.first_name, c.middle_name, c.last_name,
+              p.first_met_date
+       FROM person_profiles p
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE p.first_met_date IS NOT NULL
+         AND CAST(strftime('%d', p.first_met_date) AS INTEGER) = ?
+         AND CAST(strftime('%m', p.first_met_date) AS INTEGER) = ?
+         AND CAST(strftime('%Y', p.first_met_date) AS INTEGER) < ?
+       ORDER BY c.display_name COLLATE NOCASE ASC`,
+      todayDay,
+      todayMonth,
+      currentYear,
     ),
     db.getAllAsync<
       ContactNameRow & {
@@ -130,6 +158,13 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ...mapContactNameFields(row),
   }));
 
+  const anniversaries: TodayAnniversary[] = anniversaryRows.map((row) => ({
+    contactId: row.contact_id,
+    displayName: row.display_name,
+    firstMetDate: row.first_met_date,
+    ...mapContactNameFields(row),
+  }));
+
   const followUps: TodayFollowUp[] = followUpRows
     .map((row) => ({
       id: row.id,
@@ -145,23 +180,26 @@ export async function getTodayFeed(): Promise<TodayFeed> {
       return aKey.localeCompare(bKey);
     });
 
-  const birthdayIds = new Set(birthdays.map((b) => b.contactId));
-  const followUpIds = new Set(followUps.map((f) => f.contactId));
-
   const dismissed = await getDismissedKeysForToday();
 
   const visibleBirthdays = birthdays.filter(
     (item) => !dismissed.birthday.has(item.contactId),
   );
 
+  const visibleAnniversaries = anniversaries.filter(
+    (item) => !dismissed.anniversary.has(item.contactId),
+  );
+
   const visibleFollowUps = followUps.filter((item) => !dismissed.followup.has(item.id));
 
   const visibleBirthdayIds = new Set(visibleBirthdays.map((b) => b.contactId));
+  const visibleAnniversaryIds = new Set(visibleAnniversaries.map((a) => a.contactId));
   const visibleFollowUpIds = new Set(visibleFollowUps.map((f) => f.contactId));
 
   const checkIns: TodayCheckIn[] = profileRows
     .filter((row) => {
       if (visibleBirthdayIds.has(row.contact_id)) return false;
+      if (visibleAnniversaryIds.has(row.contact_id)) return false;
       if ((row.check_in_muted ?? 0) === 1) return false;
       if (isCheckInSnoozed(row.check_in_snoozed_until)) return false;
       return isCheckInDue(
@@ -189,7 +227,12 @@ export async function getTodayFeed(): Promise<TodayFeed> {
       };
     });
 
-  return { birthdays: visibleBirthdays, followUps: visibleFollowUps, checkIns };
+  return {
+    birthdays: visibleBirthdays,
+    anniversaries: visibleAnniversaries,
+    followUps: visibleFollowUps,
+    checkIns,
+  };
 }
 
 export async function getTodayCheckInContactIds(): Promise<Set<string>> {
