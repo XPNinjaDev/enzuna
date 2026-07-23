@@ -1,0 +1,14 @@
+{
+  "name": "enzuna-marketing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "hero": "node create-hero.mjs",
+    "all": "node capture.mjs && node create-hero.mjs"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.10.0",
+    "sharp": "^0.34.2"
+  }
+}

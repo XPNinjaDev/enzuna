@@ -1,0 +1,70 @@
+# Enzuna Marketing Screenshots
+
+High-resolution screenshots and marketing images for the Enzuna website. All screens use **fictional dummy data** (Alex Morgan, Maya Rosen, Daniel Kim, etc.) — safe for public marketing.
+
+Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (`mobile/app/`), not the original Lovable prototype. Dummy data only — no real names, phone numbers, or notes. When the app UI changes, update `screens.html` and `styles.css`, then regenerate.
+
+## Quick use
+
+| Use case | File |
+|----------|------|
+| Landing page hero | `hero/hero-3-screens.png` |
+| Feature: reminders | `hero/feature-reminders.png` |
+| Feature: profiles | `hero/feature-profiles.png` |
+| Feature: privacy | `hero/feature-private.png` |
+| Screenshot gallery | `screenshots/01-today.png` … `08-settings.png` |
+
+## Phone screenshots (1170×2532 @3x)
+
+| File | Screen | Best for |
+|------|--------|----------|
+| `01-today.png` | Today feed | Hero, “gentle nudges” section |
+| `02-people.png` | People list | Contacts sync, browse/search |
+| `03-profile.png` | Alex Morgan profile | Rich contact detail |
+| `04-profile-family.png` | Family & people | Kids, partner, pets |
+| `05-profile-preferences.png` | Preferences & follow-ups | Gift ideas, topics, tasks |
+| `06-onboarding-welcome.png` | Welcome onboarding | App positioning, first impression |
+| `07-onboarding-notifications.png` | Notifications onboarding | Reminders feature |
+| `08-settings.png` | Settings | Privacy, device-only messaging |
+
+## Marketing composites (1200×630 or 2400×1400)
+
+| File | Description |
+|------|-------------|
+| `hero-3-screens.png` | Three phones fanned: Today · People · Profile |
+| `feature-reminders.png` | Today + notifications onboarding with copy |
+| `feature-profiles.png` | Profile + family section with copy |
+| `feature-private.png` | Settings + welcome with privacy copy |
+
+## Regenerating
+
+Mockups match Expo design tokens (`#FAFAF8` background, `#4A6FA5` accent, etc.) and component patterns from `mobile/constants/theme.ts`.
+
+```bash
+cd marketing
+npm install
+npm run all          # screenshots + hero images
+npm run capture      # phone screenshots only
+npm run hero         # marketing composites only
+```
+
+Edit dummy data in `screens.html` (see UI sync checklist comment at top of file), then re-run `npm run all`.
+
+### UI sync sources
+
+| Mockup screen | Expo source |
+|---------------|-------------|
+| Today | `mobile/app/(tabs)/index.tsx` |
+| People | `mobile/app/(tabs)/people.tsx` |
+| Profile | `mobile/app/person/[id].tsx` |
+| Settings | `mobile/app/(tabs)/settings.tsx` |
+| Onboarding | `mobile/app/onboarding/welcome.tsx`, `notifications.tsx` |
+
+## Website suggestions
+
+- **Hero:** `hero-3-screens.png` with headline “Remember what matters about people you care about.”
+- **Gallery:** Use `01`, `02`, `03`, `05` in a horizontal scroll or grid.
+- **Privacy section:** Pair `08-settings.png` with copy about device-only storage.
+- **Social / OG:** `feature-reminders.png` or `feature-private.png` (1200×630, ready for Open Graph).
+
+All names and details are fictional — safe for public marketing.
