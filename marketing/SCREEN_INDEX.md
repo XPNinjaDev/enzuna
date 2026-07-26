@@ -27,6 +27,18 @@ Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (
 | `07-onboarding-notifications.png` | Notifications onboarding | Reminders feature |
 | `08-settings.png` | Settings | Privacy, device-only messaging |
 
+## Release newsletter screens (v1.0.15+)
+
+Each file maps 1:1 to a shipped app screen. Update `screens.html` when the app UI changes, then re-run capture.
+
+| File | App source |
+|------|------------|
+| `change-snooze-reminders.png` | `app/(tabs)/settings.tsx` — Check-in interval |
+| `change-keyboard-forms.png` | `components/ui/NationalityPickerField.tsx` |
+| `change-recurring-followups.png` | `app/person/recurrence.tsx` |
+| `change-current-location.png` | `components/ui/LocationPickerField.tsx` |
+| `change-first-met-anniversary.png` | `app/person/[id].tsx` — Overview, First met date |
+
 ## Marketing composites (1200×630 or 2400×1400)
 
 | File | Description |

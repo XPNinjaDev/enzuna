@@ -9,12 +9,15 @@
 <body>
 <!--
   UI sync checklist — keep mockups aligned with shipped Expo app:
-  - Today:     mobile/app/(tabs)/index.tsx
-  - People:    mobile/app/(tabs)/people.tsx
-  - Profile:   mobile/app/person/[id].tsx
-  - Settings:  mobile/app/(tabs)/settings.tsx
-  - Onboarding: mobile/app/onboarding/welcome.tsx, notifications.tsx
-  - Theme:     mobile/constants/theme.ts
+  - Today:     app/(tabs)/index.tsx
+  - People:    app/(tabs)/people.tsx
+  - Profile:   app/person/[id].tsx
+  - Settings:  app/(tabs)/settings.tsx
+  - Feedback:  app/feedback.tsx
+  - Recurrence: app/person/recurrence.tsx
+  - Pickers:   components/ui/NationalityPickerField.tsx, LocationPickerField.tsx
+  - Theme:     constants/theme.ts
+  Release screens must mirror shipped UI copy and layout exactly — no marketing-only annotations.
   All names and details are fictional dummy data for public marketing.
 -->
 <div id="capture-root">
@@ -253,7 +256,7 @@
 
         <div class="section-card collapsed">
           <div class="section-head">
-            <div><div class="section-title">Personal details</div><div class="section-sub">Birthday, nationality, profession</div></div>
+            <div><div class="section-title">Personal details</div><div class="section-sub">Contact info, birthday, nationality, location</div></div>
             <div class="section-chevron">⌄</div>
           </div>
         </div>
@@ -519,7 +522,7 @@
             <div class="toggle"></div>
           </div>
           <div class="setting-row setting-row-border">
-            <div><div class="setting-title">Life events</div><div class="setting-sub inline">Nudges to follow up on what's changed.</div></div>
+            <div><div class="setting-title">Anniversaries</div><div class="setting-sub inline">The day you first met, each year.</div></div>
             <div class="toggle"></div>
           </div>
           <div class="setting-row">
@@ -555,6 +558,253 @@
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
       <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
     </nav>
+  </div>
+</div>
+
+<!-- RELEASE: Check-in interval (settings.tsx) -->
+<div class="screen-wrap" id="screen-release-snooze">
+  <div class="phone">
+    <div class="status-bar"><span class="time">9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="screen-scroll">
+      <div class="screen-scroll-inner">
+        <div class="header">
+          <div class="title">Settings</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Notifications</div>
+          <div class="time-setting">
+            <div class="setting-title">Reminder time</div>
+            <div class="time-subtitle">Delivered at this time on your phone.</div>
+            <div class="time-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+              <span class="time-field-value">09:00</span>
+              <svg class="time-field-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </div>
+          <div class="setting-row setting-row-border">
+            <div><div class="setting-title">Birthdays</div><div class="setting-sub inline">A small note, day-of.</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div class="setting-row setting-row-border">
+            <div><div class="setting-title">Anniversaries</div><div class="setting-sub inline">The day you first met, each year.</div></div>
+            <div class="toggle"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-title">Check-ins</div><div class="setting-sub inline">When it's been a while since you met.</div></div>
+            <div class="toggle"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Check-in interval</div>
+          <div class="setting-sub interval-copy">Every 6 months without a meetup before a nudge appears.</div>
+          <div class="interval-pills">
+            <span class="pill">1 mo</span>
+            <span class="pill">2 mo</span>
+            <span class="pill">3 mo</span>
+            <span class="pill active">6 mo</span>
+            <span class="pill">12 mo</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tab-bar">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>People</div>
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<!-- RELEASE: Nationality picker modal (NationalityPickerField.tsx) -->
+<div class="screen-wrap" id="screen-release-keyboard">
+  <div class="phone modal-open">
+    <div class="modal-underlay">
+      <div class="stack-nav-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <div class="stack-nav-title">Alex Morgan</div>
+      </div>
+    </div>
+    <div class="modal-backdrop">
+      <div class="bottom-sheet">
+        <div class="sheet-title">Nationality</div>
+        <div class="sheet-search focused field-caret">Bri</div>
+        <div class="sheet-list">
+          <div class="sheet-option selected">British</div>
+          <div class="sheet-option">Brazilian</div>
+          <div class="sheet-option">Bruneian</div>
+        </div>
+        <div class="sheet-clear">Clear nationality</div>
+      </div>
+    </div>
+    <div class="keyboard-bar">
+      <div class="keyboard-row"><span class="key">Q</span><span class="key">W</span><span class="key">E</span><span class="key">R</span><span class="key">T</span><span class="key">Y</span><span class="key">U</span><span class="key">I</span><span class="key">O</span><span class="key">P</span></div>
+      <div class="keyboard-row"><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="key">F</span><span class="key">G</span><span class="key">H</span><span class="key">J</span><span class="key">K</span><span class="key">L</span></div>
+      <div class="keyboard-row"><span class="key space">space</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE: Custom recurrence (person/recurrence.tsx) -->
+<div class="screen-wrap" id="screen-release-recurrence">
+  <div class="phone">
+    <div class="stack-nav-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      <div class="stack-nav-title">Custom recurrence</div>
+      <span class="nav-done">Done</span>
+    </div>
+    <div class="screen-scroll">
+      <div class="screen-scroll-inner recurrence-content">
+        <div class="recurrence-section">
+          <div class="recurrence-label">Repeats every</div>
+          <div class="recurrence-row">
+            <div class="recurrence-interval">1</div>
+            <div class="unit-pills">
+              <span class="unit-pill">day</span>
+              <span class="unit-pill active">week</span>
+              <span class="unit-pill">month</span>
+              <span class="unit-pill">year</span>
+            </div>
+          </div>
+        </div>
+        <div class="recurrence-section">
+          <div class="recurrence-label">Repeats on</div>
+          <div class="day-row">
+            <span class="day-chip">S</span>
+            <span class="day-chip active">M</span>
+            <span class="day-chip">T</span>
+            <span class="day-chip">W</span>
+            <span class="day-chip">T</span>
+            <span class="day-chip">F</span>
+            <span class="day-chip">S</span>
+          </div>
+        </div>
+        <div class="recurrence-section">
+          <div class="recurrence-label">Ends</div>
+          <div class="end-row">
+            <span class="radio-dot selected"></span>
+            <span class="end-label">Never</span>
+          </div>
+          <div class="end-row">
+            <span class="radio-dot"></span>
+            <span class="end-label">On</span>
+            <div class="field field-picker end-date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Pick a date</div>
+          </div>
+          <div class="end-row">
+            <span class="radio-dot"></span>
+            <span class="end-label">After</span>
+            <div class="recurrence-interval">13</div>
+            <span class="end-label">occurrences</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE: Location picker modal (LocationPickerField.tsx) -->
+<div class="screen-wrap" id="screen-release-location">
+  <div class="phone modal-open">
+    <div class="modal-underlay">
+      <div class="stack-nav-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        <div class="stack-nav-title">Alex Morgan</div>
+      </div>
+    </div>
+    <div class="modal-backdrop">
+      <div class="bottom-sheet">
+        <div class="sheet-title">Current location</div>
+        <div class="sheet-search focused field-caret">Lon</div>
+        <div class="sheet-list">
+          <div class="sheet-option accent-text">Use "Lon"</div>
+          <div class="sheet-option selected">London, United Kingdom</div>
+          <div class="sheet-option">Long Beach, California, United States</div>
+        </div>
+        <div class="sheet-clear">Clear location</div>
+      </div>
+    </div>
+    <div class="keyboard-bar">
+      <div class="keyboard-row"><span class="key">Q</span><span class="key">W</span><span class="key">E</span><span class="key">R</span><span class="key">T</span><span class="key">Y</span><span class="key">U</span><span class="key">I</span><span class="key">O</span><span class="key">P</span></div>
+      <div class="keyboard-row"><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="key">F</span><span class="key">G</span><span class="key">H</span><span class="key">J</span><span class="key">K</span><span class="key">L</span></div>
+      <div class="keyboard-row"><span class="key space">space</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE: First met date (app/person/[id].tsx — Overview) -->
+<div class="screen-wrap" id="screen-release-first-met">
+  <div class="phone">
+    <div class="stack-nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="sticky-profile-header">
+      <div class="profile-header-top">
+        <div class="avatar profile blue">AM</div>
+        <div class="profile-name">Alex Morgan</div>
+      </div>
+      <div class="meta-chip-row">
+        <span class="meta-chip accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Apr 18 · 39 years
+        </span>
+        <span class="meta-chip neutral">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+          +1 555-010-8899
+        </span>
+      </div>
+    </div>
+    <div class="screen-scroll profile-screen-scroll">
+      <div class="screen-scroll-inner profile-scroll release-overview-scroll">
+        <div class="profile-actions">
+          <div class="profile-actions-row">
+            <div class="btn-primary">Met today</div>
+            <div class="btn-primary">Contacted today</div>
+          </div>
+          <div class="btn-secondary">Add note</div>
+        </div>
+
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Personal details</div><div class="section-sub">Contact info, birthday, nationality, location</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+
+        <div class="section-card expanded">
+          <div class="section-head">
+            <div><div class="section-title">Overview</div><div class="section-sub">How you met, notes, last catch-up</div></div>
+            <div class="section-chevron open">⌃</div>
+          </div>
+          <div class="section-body">
+            <div class="reminder-toggle-row">
+              <div class="reminder-toggle-copy">
+                <div class="reminder-toggle-title">Reach-out reminders</div>
+                <div class="reminder-toggle-sub">Gentle nudges when it has been a while since you were in touch.</div>
+              </div>
+              <div class="toggle"></div>
+            </div>
+            <div class="field-label">First met</div>
+            <div class="field field-picker filled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> 12 March 2019</div>
+            <div class="field-label">How we first met</div>
+            <div class="field">Design conference in Berlin</div>
+            <div class="field-label">Last contacted</div>
+            <div class="field field-picker filled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> 28 February 2026</div>
+            <div class="field-label">Last met</div>
+            <div class="field field-picker filled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> 3 February 2026</div>
+            <div class="field-label">Last met note</div>
+            <div class="field">Talked about her new role and Berlin trip plans</div>
+            <div class="field-label">Notes</div>
+            <div class="field">Prefers morning coffee meetups</div>
+          </div>
+        </div>
+
+        <div class="section-card collapsed">
+          <div class="section-head">
+            <div><div class="section-title">Family & People</div><div class="section-sub">Partner, kids, pets</div></div>
+            <div class="section-chevron">⌄</div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 

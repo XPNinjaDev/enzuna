@@ -16,6 +16,15 @@ const SCREENS = [
   ['screen-settings', '08-settings.png'],
 ];
 
+/** Feature-specific screens for release newsletters (one per change). */
+const RELEASE_SCREENS = [
+  ['screen-release-snooze', 'change-snooze-reminders.png'],
+  ['screen-release-keyboard', 'change-keyboard-forms.png'],
+  ['screen-release-recurrence', 'change-recurring-followups.png'],
+  ['screen-release-location', 'change-current-location.png'],
+  ['screen-release-first-met', 'change-first-met-anniversary.png'],
+];
+
 async function main() {
   const outDir = path.join(__dirname, 'screenshots');
   fs.mkdirSync(outDir, { recursive: true });
@@ -27,9 +36,15 @@ async function main() {
   const htmlFile = path.join(__dirname, 'screens.html');
   await page.goto(`file://${htmlFile}`, { waitUntil: 'networkidle0' });
 
-  for (const [id, filename] of SCREENS) {
+  for (const [id, filename] of [...SCREENS, ...RELEASE_SCREENS]) {
     const handle = await page.$(`#${id} .phone`);
     if (!handle) throw new Error(`Missing #${id} .phone`);
+    if (id === 'screen-release-first-met') {
+      await page.evaluate((screenId) => {
+        const scroll = document.querySelector(`#${screenId} .screen-scroll-inner`);
+        if (scroll) scroll.scrollTop = 168;
+      }, id);
+    }
     await handle.screenshot({ path: path.join(outDir, filename) });
     console.log(`Wrote screenshots/${filename}`);
   }

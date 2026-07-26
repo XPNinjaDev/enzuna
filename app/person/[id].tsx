@@ -1132,22 +1132,6 @@ export default function PersonProfileScreen() {
               thumbColor={theme.colors.surface}
             />
           </View>
-          <FieldLabel label="Last met">
-            <DatePickerField
-              value={profile.lastMetDate}
-              onChange={saveLastMetDate}
-              onClear={() => saveLastMetDate(null)}
-              placeholder="Pick last met date"
-            />
-          </FieldLabel>
-          <FieldLabel label="Last contacted">
-            <DatePickerField
-              value={profile.lastContactedDate}
-              onChange={saveLastContactedDate}
-              onClear={() => saveLastContactedDate(null)}
-              placeholder="Pick last contacted date"
-            />
-          </FieldLabel>
           <FieldLabel label="First met">
             <DatePickerField
               value={profile.firstMetDate}
@@ -1166,6 +1150,22 @@ export default function PersonProfileScreen() {
               }
               placeholder="Where and how you first connected"
               multiline
+            />
+          </FieldLabel>
+          <FieldLabel label="Last contacted">
+            <DatePickerField
+              value={profile.lastContactedDate}
+              onChange={saveLastContactedDate}
+              onClear={() => saveLastContactedDate(null)}
+              placeholder="Pick last contacted date"
+            />
+          </FieldLabel>
+          <FieldLabel label="Last met">
+            <DatePickerField
+              value={profile.lastMetDate}
+              onChange={saveLastMetDate}
+              onClear={() => saveLastMetDate(null)}
+              placeholder="Pick last met date"
             />
           </FieldLabel>
           <FieldLabel label="Last met note">

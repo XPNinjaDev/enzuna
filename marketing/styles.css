@@ -314,6 +314,27 @@ body {
   height: 28px;
 }
 
+.stack-nav-row {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px 8px;
+  color: var(--accent);
+}
+
+.stack-nav-row svg {
+  width: 28px;
+  height: 28px;
+}
+
+.stack-nav-title {
+  flex: 1;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  margin-right: 28px;
+  color: var(--text-primary);
+}
+
 .sticky-profile-header {
   display: flex;
   flex-direction: column;
@@ -480,6 +501,40 @@ body {
   height: 16px;
   color: var(--accent);
   flex-shrink: 0;
+}
+
+.field-picker.filled {
+  color: var(--text-primary);
+}
+
+.reminder-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.reminder-toggle-copy {
+  flex: 1;
+}
+
+.reminder-toggle-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.reminder-toggle-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 18px;
+  margin-top: 2px;
+}
+
+.release-overview-scroll {
+  scroll-padding-top: 8px;
 }
 
 .sub-card {
@@ -828,4 +883,301 @@ body {
 
 #screen-settings .privacy-copy {
   margin-bottom: 10px;
+}
+
+/* Release feature screens — mirror app/ and components/ui/ exactly */
+.nav-done {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-left: auto;
+  padding-right: 8px;
+}
+
+.picker-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--text-tertiary);
+}
+
+.picker-control svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.dismiss-button {
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dismiss);
+  flex-shrink: 0;
+}
+
+.phone.modal-open {
+  position: relative;
+  overflow: hidden;
+}
+
+.modal-underlay {
+  position: absolute;
+  inset: 0;
+  background: var(--background);
+  opacity: 0.35;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 220px;
+}
+
+.bottom-sheet {
+  background: var(--surface);
+  border-top-left-radius: var(--radius-2xl);
+  border-top-right-radius: var(--radius-2xl);
+  padding: 16px 0 24px;
+  max-height: 55%;
+}
+
+.sheet-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  padding: 0 16px 8px;
+}
+
+.sheet-search {
+  margin: 0 16px 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 16px;
+  color: var(--text-primary);
+  min-height: 44px;
+}
+
+.sheet-search.focused {
+  border-color: var(--accent);
+}
+
+.field-caret::after {
+  content: "|";
+  color: var(--accent);
+  margin-left: 1px;
+}
+
+.sheet-list {
+  border-top: 1px solid var(--border);
+}
+
+.sheet-option {
+  padding: 12px 16px;
+  font-size: 16px;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.sheet-option.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.sheet-option.accent-text {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.sheet-clear {
+  padding: 12px 16px 0;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+
+.recurrence-content {
+  padding: 16px 16px 24px;
+}
+
+.recurrence-section {
+  margin-bottom: 20px;
+}
+
+.recurrence-section:last-child {
+  margin-bottom: 0;
+}
+
+.recurrence-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 12px;
+}
+
+.recurrence-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.recurrence-interval {
+  width: 56px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.unit-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+}
+
+.unit-pill {
+  padding: 8px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.unit-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.day-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.day-chip {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface);
+}
+
+.day-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+.end-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 4px;
+}
+
+.end-label {
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.end-date {
+  flex: 1;
+}
+
+.radio-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--text-tertiary);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.radio-dot.selected {
+  border-color: var(--accent);
+}
+
+.radio-dot.selected::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.keyboard-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #d1d5db;
+  padding: 8px 6px 30px;
+  border-top: 1px solid #b8bcc2;
+  z-index: 2;
+}
+
+.keyboard-row {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.key {
+  min-width: 32px;
+  height: 42px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 1px 0 #898a8d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #1a1a1a;
+}
+
+.key.space {
+  flex: 1;
+  max-width: 180px;
 }

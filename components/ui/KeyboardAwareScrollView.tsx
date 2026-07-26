@@ -88,6 +88,8 @@ export const KeyboardAwareScrollView = forwardRef<
   const contentRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const focusedInputRef = useRef<TextInput | null>(null);
+  const lastScrollTargetRef = useRef<View | null>(null);
+  const lastScrollOptionsRef = useRef<ScrollToElementOptions>({});
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -157,6 +159,8 @@ export const KeyboardAwareScrollView = forwardRef<
   const scrollToElement = useCallback(
     (target: View | null, options?: ScrollToElementOptions) => {
       if (!target) return;
+      lastScrollTargetRef.current = target;
+      lastScrollOptionsRef.current = options ?? {};
       performScrollToElement(
         target,
         options?.animated ?? true,
@@ -166,6 +170,18 @@ export const KeyboardAwareScrollView = forwardRef<
     },
     [performScrollToElement],
   );
+
+  const rerunLastScrollToElement = useCallback(() => {
+    const target = lastScrollTargetRef.current;
+    if (!target) return;
+    const options = lastScrollOptionsRef.current;
+    performScrollToElement(
+      target,
+      options.animated ?? true,
+      options.expandedBodyHeight,
+      options.scrollAlign ?? 'auto',
+    );
+  }, [performScrollToElement]);
 
   const performScroll = useCallback(
     (input: TextInput | null) => {
@@ -228,7 +244,11 @@ export const KeyboardAwareScrollView = forwardRef<
       performScroll(focusedInputRef.current);
       setTimeout(() => performScroll(focusedInputRef.current), 80);
     }
-  }, [keyboardHeight, performScroll]);
+    if (keyboardHeight > 0 && lastScrollTargetRef.current) {
+      rerunLastScrollToElement();
+      setTimeout(rerunLastScrollToElement, 80);
+    }
+  }, [keyboardHeight, performScroll, rerunLastScrollToElement]);
 
   useImperativeHandle(ref, () => ({
     scrollToEnd: (options) => scrollRef.current?.scrollToEnd(options),
