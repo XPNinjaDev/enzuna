@@ -61,7 +61,8 @@
           "color": "#4A6FA5"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "./plugins/withMaterial3Theme.js"
     ],
     "experiments": {
       "typedRoutes": true

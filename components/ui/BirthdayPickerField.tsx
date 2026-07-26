@@ -1,9 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import {
-  DateTimePickerAndroid,
-  type DateTimePickerEvent,
-} from '@react-native-community/datetimepicker';
-import { useMemo, useState } from 'react';
+import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -72,7 +69,7 @@ type NativeBirthdayPickerProps = BirthdayPickerFieldProps & {
   DateTimePicker: NonNullable<ReturnType<typeof loadDateTimePicker>>;
 };
 
-function IosBirthdayPicker({
+function NativeBirthdayPicker({
   day,
   month,
   year,
@@ -80,7 +77,9 @@ function IosBirthdayPicker({
   placeholder = 'Pick birthday',
   DateTimePicker: Picker,
 }: NativeBirthdayPickerProps) {
+  const isAndroid = Platform.OS === 'android';
   const [open, setOpen] = useState(false);
+  const [materialOpen, setMaterialOpen] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(defaultDraftDate());
   const [includeYear, setIncludeYear] = useState(false);
 
@@ -91,11 +90,15 @@ function IosBirthdayPicker({
     : undefined;
 
   const draftParts = partsFromDate(draftDate);
-  const maxDay = daysInMonth(
-    draftParts.month,
-    includeYear ? draftParts.year : 2000,
-  );
+  const leapYear = includeYear ? draftParts.year : 2000;
+  const maxDay = daysInMonth(draftParts.month, leapYear);
   const clampedDay = Math.min(draftParts.day, maxDay);
+
+  useEffect(() => {
+    if (open && isAndroid) {
+      setMaterialOpen(true);
+    }
+  }, [open, isAndroid]);
 
   function openPicker() {
     setDraftDate(draftDateFromValue(day, month, year, yearMax));
@@ -104,6 +107,7 @@ function IosBirthdayPicker({
   }
 
   function handleCancel() {
+    setMaterialOpen(false);
     setOpen(false);
   }
 
@@ -115,17 +119,30 @@ function IosBirthdayPicker({
       month: parts.month,
       year: includeYear ? parts.year : null,
     });
+    setMaterialOpen(false);
     setOpen(false);
   }
 
   function handleClear() {
     onChange(null);
+    setMaterialOpen(false);
     setOpen(false);
   }
 
-  function handlePickerChange(_event: DateTimePickerEvent, selectedDate?: Date) {
+  function handleIosPickerChange(_event: DateTimePickerEvent, selectedDate?: Date) {
     if (selectedDate) {
       setDraftDate(selectedDate);
+    }
+  }
+
+  function handleAndroidPickerChange(event: DateTimePickerEvent, selectedDate?: Date) {
+    setMaterialOpen(false);
+    if (event.type === 'set' && selectedDate) {
+      setDraftDate(selectedDate);
+      return;
+    }
+    if (event.type === 'dismissed' && !hasValue) {
+      setOpen(false);
     }
   }
 
@@ -144,99 +161,61 @@ function IosBirthdayPicker({
         onClose={handleCancel}
         animationType="slide"
         sheetStyle={styles.sheet}>
-            <Text style={styles.sheetHeader}>
-              {formatBirthdayWheelHeader(
-                clampedDay,
-                draftParts.month,
-                draftParts.year,
-                includeYear,
-              )}
-            </Text>
+        <Text style={styles.sheetHeader}>
+          {formatBirthdayWheelHeader(
+            clampedDay,
+            draftParts.month,
+            draftParts.year,
+            includeYear,
+          )}
+        </Text>
 
-            <View style={styles.nativePickerWrap}>
-              <Picker
-                value={draftDate}
-                mode="date"
-                display="spinner"
-                onChange={handlePickerChange}
-                minimumDate={minimumBirthdayDate()}
-                maximumDate={maximumBirthdayDate(yearMax)}
-                themeVariant="light"
-                style={styles.nativePicker}
-              />
-            </View>
+        {isAndroid ? (
+          <Pressable
+            style={styles.chooseDateButton}
+            onPress={() => setMaterialOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Choose birthday date">
+            <Ionicons name="calendar-outline" size={18} color={theme.colors.accent} />
+            <Text style={styles.chooseDateLabel}>Choose date</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.nativePickerWrap}>
+            <Picker
+              value={draftDate}
+              mode="date"
+              display="spinner"
+              onChange={handleIosPickerChange}
+              minimumDate={minimumBirthdayDate()}
+              maximumDate={maximumBirthdayDate(yearMax)}
+              themeVariant="light"
+              style={styles.nativePicker}
+            />
+          </View>
+        )}
 
-            <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
-            <SheetActions hasValue={hasValue} onClear={handleClear} onCancel={handleCancel} onConfirm={handleConfirm} />
+        <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
+        <SheetActions
+          hasValue={hasValue}
+          onClear={handleClear}
+          onCancel={handleCancel}
+          onConfirm={handleConfirm}
+        />
       </BottomSheet>
+
+      {materialOpen && isAndroid ? (
+        <Picker
+          value={draftDate}
+          mode="date"
+          design="material"
+          title="Birthday"
+          initialInputMode="default"
+          onChange={handleAndroidPickerChange}
+          minimumDate={minimumBirthdayDate()}
+          maximumDate={maximumBirthdayDate(yearMax)}
+        />
+      ) : null}
     </>
-  );
-}
-
-function applyBirthdayValue(
-  date: Date,
-  includeYear: boolean,
-  onChange: (value: BirthdayPickerValue) => void,
-) {
-  const parts = partsFromDate(date);
-  const leapYear = includeYear ? parts.year : 2000;
-  const safeDay = Math.min(parts.day, daysInMonth(parts.month, leapYear));
-  onChange({
-    day: safeDay,
-    month: parts.month,
-    year: includeYear ? parts.year : null,
-  });
-}
-
-function AndroidBirthdayPicker({
-  day,
-  month,
-  year,
-  onChange,
-  placeholder = 'Pick birthday',
-}: BirthdayPickerFieldProps) {
-  const yearMax = new Date().getFullYear();
-  const hasValue = day != null && month != null;
-  const displayLabel = hasValue
-    ? (formatBirthdayHeader(day, month, year) ?? undefined)
-    : undefined;
-
-  function openPicker() {
-    const initial = draftDateFromValue(day, month, year, yearMax);
-    DateTimePickerAndroid.open({
-      value: initial,
-      mode: 'date',
-      display: 'spinner',
-      design: 'default',
-      minimumDate: minimumBirthdayDate(),
-      maximumDate: maximumBirthdayDate(yearMax),
-      positiveButton: { label: 'OK' },
-      negativeButton: { label: 'Cancel' },
-      neutralButton: { label: 'Day & month only' },
-      onChange: (event, selectedDate) => {
-        if (!selectedDate) return;
-        if (event.type === 'set') {
-          applyBirthdayValue(selectedDate, true, onChange);
-        }
-        if (event.type === 'neutralButtonPressed') {
-          applyBirthdayValue(selectedDate, false, onChange);
-        }
-      },
-    });
-  }
-
-  function handleClear() {
-    onChange(null);
-  }
-
-  return (
-    <TriggerRow
-      displayLabel={displayLabel}
-      placeholder={placeholder}
-      hasValue={hasValue}
-      onOpen={openPicker}
-      onClear={handleClear}
-    />
   );
 }
 
@@ -490,12 +469,8 @@ function SheetActions({
 export function BirthdayPickerField(props: BirthdayPickerFieldProps) {
   const DateTimePickerComponent = useMemo(() => loadDateTimePicker(), []);
 
-  if (Platform.OS === 'android' && DateTimePickerComponent) {
-    return <AndroidBirthdayPicker {...props} />;
-  }
-
-  if (Platform.OS === 'ios' && DateTimePickerComponent) {
-    return <IosBirthdayPicker {...props} DateTimePicker={DateTimePickerComponent} />;
+  if (DateTimePickerComponent && (Platform.OS === 'ios' || Platform.OS === 'android')) {
+    return <NativeBirthdayPicker {...props} DateTimePicker={DateTimePickerComponent} />;
   }
 
   return <FallbackBirthdayPicker {...props} />;
@@ -549,6 +524,24 @@ const styles = StyleSheet.create({
   nativePicker: {
     width: '100%',
     height: 216,
+  },
+  chooseDateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing[2],
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: 12,
+    minHeight: 44,
+  },
+  chooseDateLabel: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.accent,
   },
   toggleRow: {
     flexDirection: 'row',
