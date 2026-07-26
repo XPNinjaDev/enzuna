@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import {
   dateToIso,
@@ -65,9 +65,7 @@ export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps
         <Ionicons name="chevron-down" size={16} color={theme.colors.text.tertiary} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>Month</Text>
             <FlatList
               data={MONTH_OPTIONS}
@@ -89,9 +87,7 @@ export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps
             <Pressable style={styles.clearOption} onPress={() => selectMonth(null)}>
               <Text style={styles.clearOptionText}>Clear month</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -237,9 +233,7 @@ function NativeDatePickerField({
       ) : null}
 
       {open && Platform.OS === 'ios' ? (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-            <Pressable style={styles.dateSheet} onPress={(event) => event.stopPropagation()}>
+        <BottomSheet visible onClose={() => setOpen(false)} sheetStyle={styles.dateSheet}>
               <View style={styles.dateSheetHeader}>
                 <Text style={styles.dateSheetTitle}>Pick a date</Text>
                 <Pressable onPress={() => applyDate(draft)}>
@@ -253,9 +247,7 @@ function NativeDatePickerField({
                 onChange={handleChange}
                 themeVariant="light"
               />
-            </Pressable>
-          </Pressable>
-        </Modal>
+        </BottomSheet>
       ) : null}
     </View>
   );
@@ -313,25 +305,12 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.body,
     color: theme.colors.text.primary,
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     maxHeight: '70%',
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[6],
   },
   dateSheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[6],
     paddingHorizontal: theme.spacing[4],
   },
   dateSheetHeader: {

@@ -6,7 +6,6 @@ import {
 import { useMemo, useState } from 'react';
 import {
   FlatList,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   View,
 } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { MonthPicker } from '@/components/ui/DateFields';
 import { theme } from '@/constants/theme';
 import { loadDateTimePicker } from '@/lib/native/datetimepicker';
@@ -139,10 +139,11 @@ function IosBirthdayPicker({
         onClear={handleClear}
       />
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={handleCancel}>
-        <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={handleCancel} />
-          <View style={styles.sheet}>
+      <BottomSheet
+        visible={open}
+        onClose={handleCancel}
+        animationType="slide"
+        sheetStyle={styles.sheet}>
             <Text style={styles.sheetHeader}>
               {formatBirthdayWheelHeader(
                 clampedDay,
@@ -167,9 +168,7 @@ function IosBirthdayPicker({
 
             <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
             <SheetActions hasValue={hasValue} onClear={handleClear} onCancel={handleCancel} onConfirm={handleConfirm} />
-          </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -336,10 +335,11 @@ function FallbackBirthdayPicker({
         onClear={handleClear}
       />
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={handleCancel}>
-        <View style={styles.modalRoot}>
-          <Pressable style={styles.backdrop} onPress={handleCancel} />
-          <View style={styles.sheet}>
+      <BottomSheet
+        visible={open}
+        onClose={handleCancel}
+        animationType="slide"
+        sheetStyle={styles.sheet}>
             <Text style={styles.sheetHeader}>
               {draftMonth
                 ? formatBirthdayWheelHeader(
@@ -390,9 +390,7 @@ function FallbackBirthdayPicker({
 
             <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
             <SheetActions hasValue={hasValue} onClear={handleClear} onCancel={handleCancel} onConfirm={handleConfirm} />
-          </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -533,20 +531,8 @@ const styles = StyleSheet.create({
   clearIconButton: {
     padding: theme.spacing[1],
   },
-  modalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
   sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
     paddingHorizontal: theme.spacing[4],
     gap: theme.spacing[4],
   },

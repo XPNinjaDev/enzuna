@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { isoToDate } from '@/lib/utils/dates';
 import {
@@ -70,56 +71,43 @@ export function RecurrencePickerSheet({
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
-        <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
-          <Text style={styles.title}>Repeat</Text>
-          {options.map((option) => {
-            const isSelected = option.id === selected;
-            return (
-              <Pressable
-                key={option.id}
-                onPress={option.onPress}
-                style={styles.optionRow}
-                accessibilityRole="button"
-                accessibilityLabel={option.label}>
-                <Ionicons
-                  name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                  size={22}
-                  color={isSelected ? theme.colors.accent : theme.colors.text.tertiary}
-                />
-                <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
-                  {option.label}
-                </Text>
-                {option.id === 'custom' ? (
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={theme.colors.text.tertiary}
-                    style={styles.optionChevron}
-                  />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <BottomSheet visible={visible} onClose={onCancel} sheetStyle={styles.sheet}>
+      <Text style={styles.title}>Repeat</Text>
+      {options.map((option) => {
+        const isSelected = option.id === selected;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={option.onPress}
+            style={styles.optionRow}
+            accessibilityRole="button"
+            accessibilityLabel={option.label}>
+            <Ionicons
+              name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+              size={22}
+              color={isSelected ? theme.colors.accent : theme.colors.text.tertiary}
+            />
+            <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
+              {option.label}
+            </Text>
+            {option.id === 'custom' ? (
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={theme.colors.text.tertiary}
+                style={styles.optionChevron}
+              />
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
     paddingHorizontal: theme.spacing[4],
     gap: theme.spacing[1],
   },

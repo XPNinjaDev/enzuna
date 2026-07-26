@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { formatNotificationTime } from '@/lib/database';
 import { loadDateTimePicker } from '@/lib/native/datetimepicker';
@@ -85,9 +86,7 @@ export function NotificationTimeField({
       ) : null}
 
       {open && Platform.OS === 'ios' ? (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-          <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-            <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
+        <BottomSheet visible onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
               <View style={styles.sheetHeader}>
                 <Text style={styles.sheetTitle}>Reminder time</Text>
                 <Pressable onPress={() => applyTime(draft)}>
@@ -102,9 +101,7 @@ export function NotificationTimeField({
                 onChange={handleChange}
                 themeVariant="light"
               />
-            </Pressable>
-          </Pressable>
-        </Modal>
+        </BottomSheet>
       ) : null}
     </View>
   );
@@ -133,17 +130,8 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.body,
     color: theme.colors.text.primary,
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[6],
     paddingHorizontal: theme.spacing[4],
   },
   sheetHeader: {

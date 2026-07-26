@@ -1,5 +1,6 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 
 type CheckInLaterSheetProps = {
@@ -30,55 +31,42 @@ export function CheckInLaterSheet({
   const shortName = firstName?.trim() || displayName.split(/\s+/)[0] || displayName;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
-        <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
-          <Text style={styles.title}>{displayName}</Text>
-          <Text style={styles.subtitle}>What would you like to do?</Text>
+    <BottomSheet visible={visible} onClose={onCancel} sheetStyle={styles.sheet}>
+      <Text style={styles.title}>{displayName}</Text>
+      <Text style={styles.subtitle}>What would you like to do?</Text>
 
-          <Pressable
-            onPress={onSnooze}
-            style={styles.optionButton}
-            accessibilityRole="button"
-            accessibilityLabel={snoozeLabel(intervalMonths)}>
-            <Text style={styles.optionLabel}>{snoozeLabel(intervalMonths)}</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onMute}
-            style={[styles.optionButton, styles.optionButtonMuted]}
-            accessibilityRole="button"
-            accessibilityLabel={`Don't remind me about ${shortName}`}>
-            <Text style={[styles.optionLabel, styles.optionLabelMuted]}>
-              {`Don't remind me about ${shortName}`}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onCancel}
-            style={styles.cancelButton}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel">
-            <Text style={styles.cancelLabel}>Cancel</Text>
-          </Pressable>
-        </Pressable>
+      <Pressable
+        onPress={onSnooze}
+        style={styles.optionButton}
+        accessibilityRole="button"
+        accessibilityLabel={snoozeLabel(intervalMonths)}>
+        <Text style={styles.optionLabel}>{snoozeLabel(intervalMonths)}</Text>
       </Pressable>
-    </Modal>
+
+      <Pressable
+        onPress={onMute}
+        style={[styles.optionButton, styles.optionButtonMuted]}
+        accessibilityRole="button"
+        accessibilityLabel={`Don't remind me about ${shortName}`}>
+        <Text style={[styles.optionLabel, styles.optionLabelMuted]}>
+          {`Don't remind me about ${shortName}`}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        onPress={onCancel}
+        style={styles.cancelButton}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel">
+        <Text style={styles.cancelLabel}>Cancel</Text>
+      </Pressable>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
     paddingHorizontal: theme.spacing[4],
     gap: theme.spacing[3],
   },

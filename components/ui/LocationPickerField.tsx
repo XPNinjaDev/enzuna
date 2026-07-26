@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,8 +11,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { searchPlaces, type PlaceSuggestion } from '@/lib/places/search';
 
@@ -40,7 +39,6 @@ export function LocationPickerField({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const searchRequestId = useRef(0);
-  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!open) return;
@@ -171,14 +169,11 @@ export function LocationPickerField({
         <Ionicons name="chevron-down" size={16} color={theme.colors.text.tertiary} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={closePicker}>
-        <Pressable style={[styles.backdrop, { paddingBottom: keyboardHeight }]} onPress={closePicker}>
-          <Pressable
-            style={[
-              styles.sheet,
-              { paddingBottom: theme.spacing[6] + (keyboardHeight > 0 ? 0 : insets.bottom) },
-            ]}
-            onPress={(event) => event.stopPropagation()}>
+      <BottomSheet
+        visible={open}
+        onClose={closePicker}
+        keyboardHeight={keyboardHeight}
+        sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>Current location</Text>
             <TextInput
               value={query}
@@ -228,9 +223,7 @@ export function LocationPickerField({
             <Pressable style={styles.clearOption} onPress={() => selectLocation(null)}>
               <Text style={styles.clearOptionText}>Clear location</Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -257,19 +250,10 @@ const styles = StyleSheet.create({
   placeholder: {
     color: theme.colors.text.tertiary,
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     flexShrink: 1,
     maxHeight: '75%',
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
-    paddingBottom: theme.spacing[6],
   },
   list: {
     flexShrink: 1,

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import {
   isOtherRelationshipStatus,
@@ -90,9 +91,7 @@ export function RelationshipStatusPickerField({
         />
       ) : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={closePicker}>
-        <Pressable style={styles.backdrop} onPress={closePicker}>
-          <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
+      <BottomSheet visible={open} onClose={closePicker} sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>Relationship status</Text>
             <ScrollView
               style={styles.optionList}
@@ -123,9 +122,7 @@ export function RelationshipStatusPickerField({
                 <Text style={styles.clearOptionText}>Clear relationship status</Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
@@ -165,16 +162,8 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.body,
     color: theme.colors.text.primary,
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
   sheet: {
     maxHeight: '75%',
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
     paddingTop: theme.spacing[4],
   },
   sheetTitle: {
@@ -192,7 +181,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingTop: theme.spacing[3],
-    paddingBottom: theme.spacing[6],
   },
   option: {
     paddingHorizontal: theme.spacing[4],
