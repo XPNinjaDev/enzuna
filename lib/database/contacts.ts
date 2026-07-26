@@ -186,8 +186,12 @@ function trimNullable(value: string | undefined | null): string | null {
 }
 
 export function mapContact(row: DbContact): ContactRow {
-  const phones = dedupePhones(parseJsonArray<StoredPhone>(row.phones_json));
-  const emails = parseJsonArray<StoredEmail>(row.emails_json);
+  const phones = dedupePhones(parseJsonArray<StoredPhone>(row.phones_json)).filter(
+    (phone) => phone.number.trim().length > 0,
+  );
+  const emails = parseJsonArray<StoredEmail>(row.emails_json).filter(
+    (entry) => entry.email.trim().length > 0,
+  );
   const primaryPhone = pickPrimaryPhone(phones);
 
   return {

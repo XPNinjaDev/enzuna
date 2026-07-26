@@ -155,7 +155,13 @@ export function ContactFieldsEditor({
       <FieldLabel label="Phone numbers">
         <MultiValueEditor
           kind="phone"
-          items={contact.phones.length > 0 ? contact.phones : [{ label: 'mobile', number: contact.phone ?? '' }]}
+          items={
+            contact.phones.length > 0
+              ? contact.phones
+              : contact.phone?.trim()
+                ? [{ label: 'mobile', number: contact.phone }]
+                : []
+          }
           onChange={(phones) =>
             onChange({
               ...contact,
@@ -169,7 +175,13 @@ export function ContactFieldsEditor({
       <FieldLabel label="Email addresses">
         <MultiValueEditor
           kind="email"
-          items={contact.emails.length > 0 ? contact.emails : [{ label: 'home', email: contact.email ?? '' }]}
+          items={
+            contact.emails.length > 0
+              ? contact.emails
+              : contact.email?.trim()
+                ? [{ label: 'home', email: contact.email }]
+                : []
+          }
           onChange={(emails) =>
             onChange({
               ...contact,
