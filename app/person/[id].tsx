@@ -1053,9 +1053,6 @@ export default function PersonProfileScreen() {
               disabled={isToday(profile.lastContactedDate)}
             />
           </View>
-          {isToday(profile.lastMetDate) || isToday(profile.lastContactedDate) ? (
-            <Text style={styles.loggedTodayHint}>Logged today</Text>
-          ) : null}
           <QuickActionButton
             label="Add note"
             variant="ghost"
@@ -1559,11 +1556,6 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: theme.spacing[3],
-  },
-  loggedTodayHint: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    textAlign: 'center',
   },
   reminderToggleRow: {
     flexDirection: 'row',
