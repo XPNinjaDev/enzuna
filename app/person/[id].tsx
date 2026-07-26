@@ -68,6 +68,10 @@ import {
   type RelatedPerson,
 } from '@/lib/database/profiles';
 import {
+  clearTodayFollowUpDismissal,
+  recordTodayDismissal,
+} from '@/lib/database/today-dismissals';
+import {
   ageFromBirthYear,
   formatBirthdayHeader,
   isToday,
@@ -758,12 +762,14 @@ export default function PersonProfileScreen() {
           : prev,
       );
       await updateFollowUp(item.id, { completed: false });
+      await clearTodayFollowUpDismissal(item.id);
       followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: false }));
       rescheduleNotificationsInBackground();
       return;
     }
 
     const result = await completeFollowUp(item.id);
+    await recordTodayDismissal('followup', item.id);
     if (result.rescheduled) {
       const next = { ...item, dueDate: result.dueDate, recurrence: result.recurrence, completed: false };
       setData((prev) =>

@@ -72,4 +72,14 @@ export async function dismissTodayFollowUp(followUpId: string): Promise<void> {
   invalidateTodayFeed();
 }
 
+export async function clearTodayFollowUpDismissal(followUpId: string): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    `DELETE FROM today_dismissals WHERE kind = 'followup' AND item_key = ? AND dismissed_on = ?`,
+    followUpId,
+    todayIsoDate(),
+  );
+  invalidateTodayFeed();
+}
+
 export { EMPTY_DISMISSED };

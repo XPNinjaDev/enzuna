@@ -1,6 +1,13 @@
 import { getDatabase, getCheckInIntervalMonths } from '@/lib/database';
 import { getDismissedKeysForToday } from '@/lib/database/today-dismissals';
-import { checkInReferenceDate, dateToIso, isCheckInDue, isCheckInSnoozed, monthsSince } from '@/lib/utils/dates';
+import {
+  checkInReferenceDate,
+  dateToIso,
+  isCheckInDue,
+  isCheckInSnoozed,
+  monthsSince,
+  todayIsoDate,
+} from '@/lib/utils/dates';
 
 type ContactNameFields = {
   firstName: string | null;
@@ -41,6 +48,7 @@ export type TodayFeed = {
   birthdays: TodayBirthday[];
   anniversaries: TodayAnniversary[];
   followUps: TodayFollowUp[];
+  completedFollowUps: TodayFollowUp[];
   checkIns: TodayCheckIn[];
 };
 
@@ -58,6 +66,25 @@ function mapContactNameFields(row: ContactNameRow): ContactNameFields {
   };
 }
 
+function mapFollowUpRow(
+  row: ContactNameRow & {
+    id: string;
+    description: string;
+    due_date: string | null;
+    contact_id: string;
+    display_name: string;
+  },
+): TodayFollowUp {
+  return {
+    id: row.id,
+    contactId: row.contact_id,
+    displayName: row.display_name,
+    label: row.description.trim() || 'Follow-up',
+    dueDate: row.due_date,
+    ...mapContactNameFields(row),
+  };
+}
+
 export async function getTodayFeed(): Promise<TodayFeed> {
   const db = await getDatabase();
   const now = new Date();
@@ -70,7 +97,10 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   weekAhead.setDate(weekAhead.getDate() + 7);
   const weekAheadIso = `${weekAhead.getFullYear()}-${String(weekAhead.getMonth() + 1).padStart(2, '0')}-${String(weekAhead.getDate()).padStart(2, '0')}`;
 
-  const [birthdayRows, anniversaryRows, followUpRows, profileRows] = await Promise.all([
+  const todayIso = todayIsoDate();
+
+  const [birthdayRows, anniversaryRows, followUpRows, completedFollowUpRows, profileRows] =
+    await Promise.all([
     db.getAllAsync<
       ContactNameRow & {
         contact_id: string;
@@ -131,6 +161,26 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ),
     db.getAllAsync<
       ContactNameRow & {
+        id: string;
+        description: string;
+        due_date: string | null;
+        contact_id: string;
+        display_name: string;
+      }
+    >(
+      `SELECT f.id, f.description, f.due_date, p.contact_id, c.display_name,
+              c.first_name, c.middle_name, c.last_name
+       FROM today_dismissals d
+       JOIN follow_ups f ON f.id = d.item_key
+       JOIN person_profiles p ON p.id = f.profile_id
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE d.kind = 'followup'
+         AND d.dismissed_on = ?
+       ORDER BY d.created_at DESC`,
+      todayIso,
+    ),
+    db.getAllAsync<
+      ContactNameRow & {
         contact_id: string;
         display_name: string;
         last_met_date: string | null;
@@ -165,20 +215,13 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ...mapContactNameFields(row),
   }));
 
-  const followUps: TodayFollowUp[] = followUpRows
-    .map((row) => ({
-      id: row.id,
-      contactId: row.contact_id,
-      displayName: row.display_name,
-      label: row.description.trim() || 'Follow-up',
-      dueDate: row.due_date,
-      ...mapContactNameFields(row),
-    }))
-    .sort((a, b) => {
-      const aKey = a.dueDate ?? '9999';
-      const bKey = b.dueDate ?? '9999';
-      return aKey.localeCompare(bKey);
-    });
+  const followUps: TodayFollowUp[] = followUpRows.map(mapFollowUpRow).sort((a, b) => {
+    const aKey = a.dueDate ?? '9999';
+    const bKey = b.dueDate ?? '9999';
+    return aKey.localeCompare(bKey);
+  });
+
+  const completedFollowUps: TodayFollowUp[] = completedFollowUpRows.map(mapFollowUpRow);
 
   const dismissed = await getDismissedKeysForToday();
 
@@ -231,6 +274,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     birthdays: visibleBirthdays,
     anniversaries: visibleAnniversaries,
     followUps: visibleFollowUps,
+    completedFollowUps,
     checkIns,
   };
 }

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -12,6 +13,7 @@ import {
 
 import { Avatar } from '@/components/ui/Avatar';
 import { CheckInLaterSheet } from '@/components/ui/CheckInLaterSheet';
+import { CollapsibleSubSection } from '@/components/ui/SectionCard';
 import { Card, PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
@@ -190,6 +192,38 @@ function AnniversaryRows({
           </View>
         );
       })}
+    </View>
+  );
+}
+
+function CompletedFollowUpRows({
+  items,
+  onOpen,
+}: {
+  items: TodayFollowUp[];
+  onOpen: (contactId: string) => void;
+}) {
+  return (
+    <View style={styles.rowList}>
+      {items.map((item, index) => (
+        <View key={item.id}>
+          {index > 0 ? <View style={styles.rowDivider} /> : null}
+          <Pressable style={styles.completedRow} onPress={() => onOpen(item.contactId)}>
+            <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />
+            <Avatar
+              name={item.displayName}
+              firstName={item.firstName}
+              middleName={item.middleName}
+              lastName={item.lastName}
+              size="md"
+            />
+            <View style={styles.rowText}>
+              <Text style={styles.completedRowName}>{item.displayName}</Text>
+              <Text style={styles.completedRowMeta}>{`${item.label} · Done today`}</Text>
+            </View>
+          </Pressable>
+        </View>
+      ))}
     </View>
   );
 }
@@ -383,7 +417,13 @@ export default function TodayScreen() {
 
   function handleDismissFollowUp(item: TodayFollowUp) {
     setFeed((prev) =>
-      prev ? { ...prev, followUps: prev.followUps.filter((row) => row.id !== item.id) } : prev,
+      prev
+        ? {
+            ...prev,
+            followUps: prev.followUps.filter((row) => row.id !== item.id),
+            completedFollowUps: [item, ...prev.completedFollowUps],
+          }
+        : prev,
     );
     dismissTodayFollowUp(item.id).catch((err) => {
       console.error(err);
@@ -441,7 +481,8 @@ export default function TodayScreen() {
     feed.birthdays.length === 0 &&
     feed.anniversaries.length === 0 &&
     feed.followUps.length === 0 &&
-    feed.checkIns.length === 0;
+    feed.checkIns.length === 0 &&
+    feed.completedFollowUps.length === 0;
 
   return (
     <Screen edges={['top']}>
@@ -497,12 +538,23 @@ export default function TodayScreen() {
                 />
               </FeedSection>
 
-              <FeedSection title="Follow-ups" empty={feed!.followUps.length === 0}>
-                <FollowUpRows
-                  items={feed!.followUps}
-                  onOpen={openPerson}
-                  onDismiss={handleDismissFollowUp}
-                />
+              <FeedSection
+                title="Follow-ups"
+                empty={feed!.followUps.length === 0 && feed!.completedFollowUps.length === 0}>
+                {feed!.followUps.length > 0 ? (
+                  <FollowUpRows
+                    items={feed!.followUps}
+                    onOpen={openPerson}
+                    onDismiss={handleDismissFollowUp}
+                  />
+                ) : null}
+                {feed!.completedFollowUps.length > 0 ? (
+                  <CollapsibleSubSection
+                    title="Past follow ups"
+                    count={feed!.completedFollowUps.length}>
+                    <CompletedFollowUpRows items={feed!.completedFollowUps} onOpen={openPerson} />
+                  </CollapsibleSubSection>
+                ) : null}
               </FeedSection>
 
               <FeedSection title="Maybe reach out" empty={feed!.checkIns.length === 0}>
@@ -621,6 +673,23 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: theme.colors.border,
     marginLeft: 56,
+  },
+  completedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[2],
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: theme.spacing[1],
+    opacity: 0.75,
+  },
+  completedRowName: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.text.secondary,
+  },
+  completedRowMeta: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.tertiary,
   },
   rowText: {
     flex: 1,
