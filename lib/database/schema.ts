@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export const MIGRATIONS = [
   `
@@ -217,6 +217,26 @@ export const MIGRATIONS = [
     );
 
     INSERT INTO today_dismissals_new SELECT * FROM today_dismissals;
+
+    DROP TABLE today_dismissals;
+
+    ALTER TABLE today_dismissals_new RENAME TO today_dismissals;
+
+    CREATE INDEX IF NOT EXISTS idx_today_dismissals_date ON today_dismissals(dismissed_on);
+  `,
+  `
+    CREATE TABLE today_dismissals_new (
+      id TEXT PRIMARY KEY NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('birthday', 'checkin', 'followup', 'followup_done', 'life_event', 'anniversary')),
+      item_key TEXT NOT NULL,
+      dismissed_on TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(kind, item_key, dismissed_on)
+    );
+
+    INSERT INTO today_dismissals_new SELECT * FROM today_dismissals;
+
+    UPDATE today_dismissals_new SET kind = 'followup_done' WHERE kind = 'followup';
 
     DROP TABLE today_dismissals;
 

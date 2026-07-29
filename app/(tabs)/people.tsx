@@ -28,7 +28,7 @@ import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
   formatBirthdayMeta,
-  formatLastMet,
+  formatLastInTouch,
   isBirthdayThisWeek,
 } from '@/lib/utils/dates';
 
@@ -36,7 +36,7 @@ const SYNC_THROTTLE_MS = 30_000;
 
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: 'az', label: 'A–Z' },
-  { value: 'last_met', label: 'Last met' },
+  { value: 'last_met', label: 'Last in touch' },
   { value: 'recent', label: 'Recently updated' },
 ];
 
@@ -47,7 +47,7 @@ function PeopleRowMeta({
   person: PeopleListItem;
   showCheckIn: boolean;
 }) {
-  const lastMet = formatLastMet(person.lastMetDate);
+  const lastInTouch = formatLastInTouch(person.lastMetDate, person.lastContactedDate);
   const birthdayMeta = formatBirthdayMeta(
     person.birthdayDay,
     person.birthdayMonth,
@@ -56,7 +56,7 @@ function PeopleRowMeta({
   const showBirthday = isBirthdayThisWeek(person.birthdayDay, person.birthdayMonth);
 
   const metaParts: string[] = [];
-  if (lastMet) metaParts.push(`Last met ${lastMet}`);
+  if (lastInTouch) metaParts.push(`Last in touch ${lastInTouch}`);
   else if (person.phone) metaParts.push(person.phone);
   else if (birthdayMeta) metaParts.push(birthdayMeta);
 

@@ -17,6 +17,7 @@ import {
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 
+import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
@@ -769,7 +770,7 @@ export default function PersonProfileScreen() {
     }
 
     const result = await completeFollowUp(item.id);
-    await recordTodayDismissal('followup', item.id);
+    await recordTodayDismissal('followup_done', item.id);
     if (result.rescheduled) {
       const next = { ...item, dueDate: result.dueDate, recurrence: result.recurrence, completed: false };
       setData((prev) =>
@@ -921,15 +922,15 @@ export default function PersonProfileScreen() {
         saved={!isDirty && !isNew && !item.completed}>
         <View style={styles.followUpHeader}>
           {!isNew ? (
-            <Pressable
-              style={styles.followUpCheckbox}
-              onPress={() => toggleFollowUpCompleted(item)}>
-              <Ionicons
-                name={item.completed ? 'checkmark-circle' : 'ellipse-outline'}
-                size={20}
-                color={item.completed ? theme.colors.success : theme.colors.text.tertiary}
-              />
-            </Pressable>
+            <FollowUpDoneToggle
+              completed={item.completed}
+              onToggle={() => toggleFollowUpCompleted(item)}
+              accessibilityLabel={
+                item.completed
+                  ? `Mark follow-up for ${contact.displayName} as not done`
+                  : `Mark follow-up for ${contact.displayName} as done`
+              }
+            />
           ) : null}
           <View style={styles.followUpHeaderSpacer} />
           <RemoveButton
@@ -1597,9 +1598,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing[2],
     marginBottom: theme.spacing[1],
-  },
-  followUpCheckbox: {
-    flexShrink: 0,
   },
   followUpHeaderSpacer: {
     flex: 1,

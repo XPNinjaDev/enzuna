@@ -1,5 +1,5 @@
 import { getDatabase, getCheckInIntervalMonths } from '@/lib/database';
-import { getDismissedKeysForToday } from '@/lib/database/today-dismissals';
+import { getDismissedKeysForToday, isFollowUpHiddenFromToday } from '@/lib/database/today-dismissals';
 import {
   checkInReferenceDate,
   dateToIso,
@@ -174,7 +174,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
        JOIN follow_ups f ON f.id = d.item_key
        JOIN person_profiles p ON p.id = f.profile_id
        JOIN contacts c ON c.id = p.contact_id
-       WHERE d.kind = 'followup'
+       WHERE d.kind = 'followup_done'
          AND d.dismissed_on = ?
        ORDER BY d.created_at DESC`,
       todayIso,
@@ -233,7 +233,9 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     (item) => !dismissed.anniversary.has(item.contactId),
   );
 
-  const visibleFollowUps = followUps.filter((item) => !dismissed.followup.has(item.id));
+  const visibleFollowUps = followUps.filter(
+    (item) => !isFollowUpHiddenFromToday(item.id, dismissed),
+  );
 
   const visibleBirthdayIds = new Set(visibleBirthdays.map((b) => b.contactId));
   const visibleAnniversaryIds = new Set(visibleAnniversaries.map((a) => a.contactId));

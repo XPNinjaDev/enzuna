@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BirthdayWheelPicker } from '@/components/ui/BirthdayWheelPicker';
 import { MonthPicker } from '@/components/ui/DateFields';
 import { theme } from '@/constants/theme';
 import { loadDateTimePicker } from '@/lib/native/datetimepicker';
@@ -79,7 +80,6 @@ function NativeBirthdayPicker({
 }: NativeBirthdayPickerProps) {
   const isAndroid = Platform.OS === 'android';
   const [open, setOpen] = useState(false);
-  const [materialOpen, setMaterialOpen] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(defaultDraftDate());
   const [includeYear, setIncludeYear] = useState(false);
 
@@ -94,12 +94,6 @@ function NativeBirthdayPicker({
   const maxDay = daysInMonth(draftParts.month, leapYear);
   const clampedDay = Math.min(draftParts.day, maxDay);
 
-  useEffect(() => {
-    if (open && isAndroid) {
-      setMaterialOpen(true);
-    }
-  }, [open, isAndroid]);
-
   function openPicker() {
     setDraftDate(draftDateFromValue(day, month, year, yearMax));
     setIncludeYear(year != null);
@@ -107,7 +101,6 @@ function NativeBirthdayPicker({
   }
 
   function handleCancel() {
-    setMaterialOpen(false);
     setOpen(false);
   }
 
@@ -119,13 +112,11 @@ function NativeBirthdayPicker({
       month: parts.month,
       year: includeYear ? parts.year : null,
     });
-    setMaterialOpen(false);
     setOpen(false);
   }
 
   function handleClear() {
     onChange(null);
-    setMaterialOpen(false);
     setOpen(false);
   }
 
@@ -135,15 +126,8 @@ function NativeBirthdayPicker({
     }
   }
 
-  function handleAndroidPickerChange(event: DateTimePickerEvent, selectedDate?: Date) {
-    setMaterialOpen(false);
-    if (event.type === 'set' && selectedDate) {
-      setDraftDate(selectedDate);
-      return;
-    }
-    if (event.type === 'dismissed' && !hasValue) {
-      setOpen(false);
-    }
+  function handleWheelChange(value: { day: number; month: number; year: number }) {
+    setDraftDate(birthdayToDate(value.day, value.month, value.year));
   }
 
   return (
@@ -171,14 +155,15 @@ function NativeBirthdayPicker({
         </Text>
 
         {isAndroid ? (
-          <Pressable
-            style={styles.chooseDateButton}
-            onPress={() => setMaterialOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Choose birthday date">
-            <Ionicons name="calendar-outline" size={18} color={theme.colors.accent} />
-            <Text style={styles.chooseDateLabel}>Choose date</Text>
-          </Pressable>
+          <BirthdayWheelPicker
+            day={clampedDay}
+            month={draftParts.month}
+            year={draftParts.year}
+            includeYear={includeYear}
+            yearMin={YEAR_MIN}
+            yearMax={yearMax}
+            onChange={handleWheelChange}
+          />
         ) : (
           <View style={styles.nativePickerWrap}>
             <Picker
@@ -202,19 +187,6 @@ function NativeBirthdayPicker({
           onConfirm={handleConfirm}
         />
       </BottomSheet>
-
-      {materialOpen && isAndroid ? (
-        <Picker
-          value={draftDate}
-          mode="date"
-          design="material"
-          title="Birthday"
-          initialInputMode="default"
-          onChange={handleAndroidPickerChange}
-          minimumDate={minimumBirthdayDate()}
-          maximumDate={maximumBirthdayDate(yearMax)}
-        />
-      ) : null}
     </>
   );
 }
@@ -319,56 +291,61 @@ function FallbackBirthdayPicker({
         onClose={handleCancel}
         animationType="slide"
         sheetStyle={styles.sheet}>
-            <Text style={styles.sheetHeader}>
-              {draftMonth
-                ? formatBirthdayWheelHeader(
-                    Number.isFinite(draftDayNumber) ? draftDayNumber : 1,
-                    draftMonthLabel,
-                    Number.isFinite(draftYearNumber) ? draftYearNumber : yearMax,
-                    includeYear,
-                  )
-                : 'Pick birthday'}
-            </Text>
+        <Text style={styles.sheetHeader}>
+          {draftMonth
+            ? formatBirthdayWheelHeader(
+                Number.isFinite(draftDayNumber) ? draftDayNumber : 1,
+                draftMonthLabel,
+                Number.isFinite(draftYearNumber) ? draftYearNumber : yearMax,
+                includeYear,
+              )
+            : 'Pick birthday'}
+        </Text>
 
-            <View style={styles.fallbackFields}>
-              <Text style={styles.fallbackLabel}>Month</Text>
-              <MonthPicker value={draftMonth} onChange={setDraftMonth} />
-              <Text style={styles.fallbackLabel}>Day</Text>
-              <FlatList
-                data={dayOptions}
-                keyExtractor={(item) => String(item.value)}
-                numColumns={7}
-                style={styles.dayGrid}
-                renderItem={({ item }) => {
-                  const selected = draftDay === String(item.value);
-                  return (
-                    <Pressable
-                      style={[styles.dayCell, selected && styles.dayCellSelected]}
-                      onPress={() => setDraftDay(String(item.value))}>
-                      <Text style={[styles.dayCellText, selected && styles.dayCellTextSelected]}>
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                }}
+        <View style={styles.fallbackFields}>
+          <Text style={styles.fallbackLabel}>Month</Text>
+          <MonthPicker value={draftMonth} onChange={setDraftMonth} />
+          <Text style={styles.fallbackLabel}>Day</Text>
+          <FlatList
+            data={dayOptions}
+            keyExtractor={(item) => String(item.value)}
+            numColumns={7}
+            style={styles.dayGrid}
+            renderItem={({ item }) => {
+              const selected = draftDay === String(item.value);
+              return (
+                <Pressable
+                  style={[styles.dayCell, selected && styles.dayCellSelected]}
+                  onPress={() => setDraftDay(String(item.value))}>
+                  <Text style={[styles.dayCellText, selected && styles.dayCellTextSelected]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+          {includeYear ? (
+            <>
+              <Text style={styles.fallbackLabel}>Year</Text>
+              <TextInput
+                value={draftYear}
+                onChangeText={setDraftYear}
+                keyboardType="number-pad"
+                placeholder={`${YEAR_MIN}–${yearMax}`}
+                placeholderTextColor={theme.colors.text.tertiary}
+                style={styles.yearInput}
               />
-              {includeYear ? (
-                <>
-                  <Text style={styles.fallbackLabel}>Year</Text>
-                  <TextInput
-                    value={draftYear}
-                    onChangeText={setDraftYear}
-                    keyboardType="number-pad"
-                    placeholder={`${YEAR_MIN}–${yearMax}`}
-                    placeholderTextColor={theme.colors.text.tertiary}
-                    style={styles.yearInput}
-                  />
-                </>
-              ) : null}
-            </View>
+            </>
+          ) : null}
+        </View>
 
-            <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
-            <SheetActions hasValue={hasValue} onClear={handleClear} onCancel={handleCancel} onConfirm={handleConfirm} />
+        <IncludeYearToggle value={includeYear} onChange={setIncludeYear} />
+        <SheetActions
+          hasValue={hasValue}
+          onClear={handleClear}
+          onCancel={handleCancel}
+          onConfirm={handleConfirm}
+        />
       </BottomSheet>
     </>
   );
@@ -524,24 +501,6 @@ const styles = StyleSheet.create({
   nativePicker: {
     width: '100%',
     height: 216,
-  },
-  chooseDateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing[2],
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 12,
-    minHeight: 44,
-  },
-  chooseDateLabel: {
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
   },
   toggleRow: {
     flexDirection: 'row',

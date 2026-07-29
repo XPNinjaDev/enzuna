@@ -112,6 +112,32 @@ export function formatLastMet(isoDate: string | null | undefined): string | null
   return `${Math.floor(diffDays / 365)} years ago`;
 }
 
+/** Latest touch date from last met / last contacted; null when neither is set. */
+export function lastTouchIsoDate(
+  lastMetDate: string | null,
+  lastContactedDate: string | null,
+): string | null {
+  const met = lastMetDate ? (isoToDate(lastMetDate) ?? parseStoredDate(lastMetDate)) : null;
+  const contacted = lastContactedDate
+    ? (isoToDate(lastContactedDate) ?? parseStoredDate(lastContactedDate))
+    : null;
+
+  if (!met && !contacted) return null;
+
+  const latest = [met, contacted]
+    .filter((date): date is Date => date != null)
+    .reduce((a, b) => (a > b ? a : b));
+  return dateToIso(latest);
+}
+
+export function formatLastInTouch(
+  lastMetDate: string | null,
+  lastContactedDate: string | null,
+): string | null {
+  const iso = lastTouchIsoDate(lastMetDate, lastContactedDate);
+  return iso ? formatLastMet(iso) : null;
+}
+
 export function monthsSince(isoDate: string | null | undefined): number | null {
   const date = isoDate ? isoToDate(isoDate) : null;
   if (!date) return null;
@@ -243,6 +269,13 @@ export function dateToIso(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function addDaysToIso(iso: string, days: number): string {
+  const date = isoToDate(iso);
+  if (!date) return iso;
+  date.setDate(date.getDate() + days);
+  return dateToIso(date);
 }
 
 export function formatPickerDate(iso: string | null | undefined): string {

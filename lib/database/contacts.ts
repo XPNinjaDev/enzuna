@@ -2,6 +2,7 @@ import { getDatabase } from '@/lib/database';
 import { mapProfileRow, type PersonProfile } from '@/lib/database/profiles';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { createId } from '@/lib/utils/id';
+import { lastTouchIsoDate } from '@/lib/utils/dates';
 import {
   addressesFromDevice,
   attachDevicePhoneIds,
@@ -53,6 +54,7 @@ export type ContactRow = {
 export type PeopleListItem = ContactRow & {
   profileId: string | null;
   lastMetDate: string | null;
+  lastContactedDate: string | null;
   profileUpdatedAt: string | null;
   /** Number of duplicate device contacts collapsed into this entry for display. */
   mergedCount?: number;
@@ -517,7 +519,7 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
 
   let orderBy = 'c.display_name COLLATE NOCASE ASC';
   if (sort === 'last_met') {
-    orderBy = `CASE WHEN p.last_met_date IS NULL THEN 1 ELSE 0 END, p.last_met_date DESC`;
+    orderBy = `CASE WHEN MAX(p.last_met_date, p.last_contacted_date) IS NULL THEN 1 ELSE 0 END, MAX(p.last_met_date, p.last_contacted_date) DESC`;
   } else if (sort === 'recent') {
     orderBy = `COALESCE(p.updated_at, c.updated_at) DESC`;
   }
@@ -526,10 +528,11 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
     DbContact & {
       profile_id: string | null;
       last_met_date: string | null;
+      last_contacted_date: string | null;
       profile_updated_at: string | null;
     }
   >(
-    `SELECT c.*, p.id as profile_id, p.last_met_date, p.updated_at as profile_updated_at
+    `SELECT c.*, p.id as profile_id, p.last_met_date, p.last_contacted_date, p.updated_at as profile_updated_at
      FROM contacts c
      LEFT JOIN person_profiles p ON p.contact_id = c.id
      ORDER BY ${orderBy}`,
@@ -539,6 +542,7 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
     ...mapContact(row),
     profileId: row.profile_id,
     lastMetDate: row.last_met_date,
+    lastContactedDate: row.last_contacted_date,
     profileUpdatedAt: row.profile_updated_at,
   }));
 
@@ -552,9 +556,11 @@ function sortPeople(people: PeopleListItem[], sort: SortMode): PeopleListItem[] 
   const sorted = [...people];
   if (sort === 'last_met') {
     sorted.sort((a, b) => {
-      if (a.lastMetDate && b.lastMetDate) return b.lastMetDate.localeCompare(a.lastMetDate);
-      if (a.lastMetDate) return -1;
-      if (b.lastMetDate) return 1;
+      const aTouch = lastTouchIsoDate(a.lastMetDate, a.lastContactedDate);
+      const bTouch = lastTouchIsoDate(b.lastMetDate, b.lastContactedDate);
+      if (aTouch && bTouch) return bTouch.localeCompare(aTouch);
+      if (aTouch) return -1;
+      if (bTouch) return 1;
       return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
     });
   } else if (sort === 'recent') {

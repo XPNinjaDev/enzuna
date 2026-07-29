@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -13,16 +12,22 @@ import {
 
 import { Avatar } from '@/components/ui/Avatar';
 import { CheckInLaterSheet } from '@/components/ui/CheckInLaterSheet';
+import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowUpDoneToggle';
+import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
 import { CollapsibleSubSection } from '@/components/ui/SectionCard';
 import { Card, PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
 import { getCheckInIntervalMonths } from '@/lib/database';
 import {
+  completeTodayFollowUp,
   dismissTodayAnniversary,
   dismissTodayBirthday,
-  dismissTodayFollowUp,
+  hideTodayFollowUp,
+  reopenTodayFollowUp,
+  snoozeFollowUp,
 } from '@/lib/database/today-dismissals';
+import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
   logReachedOut,
   setCheckInMuted,
@@ -196,34 +201,91 @@ function AnniversaryRows({
   );
 }
 
+function sortFollowUps(items: TodayFollowUp[]): TodayFollowUp[] {
+  return [...items].sort((a, b) => {
+    const aKey = a.dueDate ?? '9999';
+    const bKey = b.dueDate ?? '9999';
+    return aKey.localeCompare(bKey);
+  });
+}
+
 function CompletedFollowUpRows({
   items,
   onOpen,
+  onReopen,
 }: {
   items: TodayFollowUp[];
   onOpen: (contactId: string) => void;
+  onReopen: (item: TodayFollowUp) => void;
 }) {
   return (
     <View style={styles.rowList}>
       {items.map((item, index) => (
         <View key={item.id}>
           {index > 0 ? <View style={styles.rowDivider} /> : null}
-          <Pressable style={styles.completedRow} onPress={() => onOpen(item.contactId)}>
-            <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />
-            <Avatar
-              name={item.displayName}
-              firstName={item.firstName}
-              middleName={item.middleName}
-              lastName={item.lastName}
-              size="md"
+          <View style={styles.completedRow}>
+            <Pressable style={styles.completedRowMain} onPress={() => onOpen(item.contactId)}>
+              <Avatar
+                name={item.displayName}
+                firstName={item.firstName}
+                middleName={item.middleName}
+                lastName={item.lastName}
+                size="md"
+              />
+              <View style={styles.rowText}>
+                <Text style={styles.completedRowName}>{item.displayName}</Text>
+                <Text style={styles.completedRowMeta}>{`${item.label} · Done today`}</Text>
+              </View>
+            </Pressable>
+            <FollowUpDoneToggle
+              completed
+              onToggle={() => onReopen(item)}
+              accessibilityLabel={`Mark follow-up for ${item.displayName} as not done`}
             />
-            <View style={styles.rowText}>
-              <Text style={styles.completedRowName}>{item.displayName}</Text>
-              <Text style={styles.completedRowMeta}>{`${item.label} · Done today`}</Text>
-            </View>
-          </Pressable>
+          </View>
         </View>
       ))}
+    </View>
+  );
+}
+
+function FollowUpRow({
+  item,
+  onOpen,
+  onComplete,
+  onLater,
+}: {
+  item: TodayFollowUp;
+  onOpen: (contactId: string) => void;
+  onComplete: (item: TodayFollowUp) => void;
+  onLater: (item: TodayFollowUp) => void;
+}) {
+  return (
+    <View style={styles.row}>
+      <Pressable style={styles.rowMain} onPress={() => onOpen(item.contactId)}>
+        <Avatar
+          name={item.displayName}
+          firstName={item.firstName}
+          middleName={item.middleName}
+          lastName={item.lastName}
+          size="md"
+        />
+        <View style={styles.rowText}>
+          <Text style={styles.rowName}>{item.displayName}</Text>
+          <Text style={styles.rowMeta}>{`${item.label} · ${formatFollowUpDue(item.dueDate)}`}</Text>
+        </View>
+      </Pressable>
+      <View style={styles.followUpActions}>
+        <FollowUpDoneToggle
+          completed={false}
+          onToggle={() => onComplete(item)}
+          accessibilityLabel={`Mark follow-up for ${item.displayName} as done`}
+        />
+        <FollowUpLaterButton
+          onPress={() => onLater(item)}
+          accessibilityLabel={`Later for ${item.displayName}`}
+        />
+      </View>
     </View>
   );
 }
@@ -231,26 +293,20 @@ function CompletedFollowUpRows({
 function FollowUpRows({
   items,
   onOpen,
-  onDismiss,
+  onComplete,
+  onLater,
 }: {
   items: TodayFollowUp[];
   onOpen: (contactId: string) => void;
-  onDismiss: (item: TodayFollowUp) => void;
+  onComplete: (item: TodayFollowUp) => void;
+  onLater: (item: TodayFollowUp) => void;
 }) {
   return (
     <View style={styles.rowList}>
       {items.map((item, index) => (
         <View key={item.id}>
           {index > 0 ? <View style={styles.rowDivider} /> : null}
-          <TodayRow
-            name={item.displayName}
-            firstName={item.firstName}
-            middleName={item.middleName}
-            lastName={item.lastName}
-            meta={`${item.label} · ${formatFollowUpDue(item.dueDate)}`}
-            onPress={() => onOpen(item.contactId)}
-            onDismiss={() => onDismiss(item)}
-          />
+          <FollowUpRow item={item} onOpen={onOpen} onComplete={onComplete} onLater={onLater} />
         </View>
       ))}
     </View>
@@ -349,6 +405,7 @@ export default function TodayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [checkInMonths, setCheckInMonths] = useState(3);
   const [laterSheetItem, setLaterSheetItem] = useState<TodayCheckIn | null>(null);
+  const [followUpLaterSheetItem, setFollowUpLaterSheetItem] = useState<TodayFollowUp | null>(null);
   const hasLoadedOnceRef = useRef(false);
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -415,7 +472,7 @@ export default function TodayScreen() {
     });
   }
 
-  function handleDismissFollowUp(item: TodayFollowUp) {
+  function handleCompleteFollowUp(item: TodayFollowUp) {
     setFeed((prev) =>
       prev
         ? {
@@ -425,10 +482,67 @@ export default function TodayScreen() {
           }
         : prev,
     );
-    dismissTodayFollowUp(item.id).catch((err) => {
+    completeTodayFollowUp(item.id)
+      .then(() => rescheduleNotificationsInBackground())
+      .catch((err) => {
+        console.error(err);
+        loadFeed({ silent: true });
+      });
+  }
+
+  function handleOpenFollowUpLaterSheet(item: TodayFollowUp) {
+    setFollowUpLaterSheetItem(item);
+  }
+
+  function removeFollowUpFromActive(item: TodayFollowUp) {
+    setFeed((prev) =>
+      prev ? { ...prev, followUps: prev.followUps.filter((row) => row.id !== item.id) } : prev,
+    );
+  }
+
+  function handleHideFollowUpForToday() {
+    if (!followUpLaterSheetItem) return;
+    const item = followUpLaterSheetItem;
+    setFollowUpLaterSheetItem(null);
+    removeFollowUpFromActive(item);
+    hideTodayFollowUp(item.id).catch((err) => {
       console.error(err);
       loadFeed({ silent: true });
     });
+  }
+
+  function handleSnoozeFollowUpTomorrow() {
+    if (!followUpLaterSheetItem) return;
+    const item = followUpLaterSheetItem;
+    setFollowUpLaterSheetItem(null);
+    removeFollowUpFromActive(item);
+    snoozeFollowUp(item.id, 1)
+      .then(() => rescheduleNotificationsInBackground())
+      .catch((err) => {
+        console.error(err);
+        loadFeed({ silent: true });
+      });
+  }
+
+  function handleReopenFollowUp(item: TodayFollowUp) {
+    setFeed((prev) =>
+      prev
+        ? {
+            ...prev,
+            followUps: sortFollowUps([...prev.followUps, item]),
+            completedFollowUps: prev.completedFollowUps.filter((row) => row.id !== item.id),
+          }
+        : prev,
+    );
+    reopenTodayFollowUp(item.id)
+      .then(() => {
+        rescheduleNotificationsInBackground();
+        loadFeed({ silent: true });
+      })
+      .catch((err) => {
+        console.error(err);
+        loadFeed({ silent: true });
+      });
   }
 
   function removeCheckInFromFeed(contactId: string) {
@@ -545,14 +659,19 @@ export default function TodayScreen() {
                   <FollowUpRows
                     items={feed!.followUps}
                     onOpen={openPerson}
-                    onDismiss={handleDismissFollowUp}
+                    onComplete={handleCompleteFollowUp}
+                    onLater={handleOpenFollowUpLaterSheet}
                   />
                 ) : null}
                 {feed!.completedFollowUps.length > 0 ? (
                   <CollapsibleSubSection
                     title="Past follow ups"
                     count={feed!.completedFollowUps.length}>
-                    <CompletedFollowUpRows items={feed!.completedFollowUps} onOpen={openPerson} />
+                    <CompletedFollowUpRows
+                      items={feed!.completedFollowUps}
+                      onOpen={openPerson}
+                      onReopen={handleReopenFollowUp}
+                    />
                   </CollapsibleSubSection>
                 ) : null}
               </FeedSection>
@@ -578,6 +697,15 @@ export default function TodayScreen() {
         onSnooze={handleSnoozeCheckIn}
         onMute={handleMuteCheckIn}
         onCancel={() => setLaterSheetItem(null)}
+      />
+
+      <FollowUpLaterSheet
+        visible={followUpLaterSheetItem != null}
+        displayName={followUpLaterSheetItem?.displayName ?? ''}
+        followUpLabel={followUpLaterSheetItem?.label ?? ''}
+        onSnoozeTomorrow={handleSnoozeFollowUpTomorrow}
+        onHideForToday={handleHideFollowUpForToday}
+        onCancel={() => setFollowUpLaterSheetItem(null)}
       />
     </Screen>
   );
@@ -612,6 +740,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[1],
   },
   checkInActions: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: theme.spacing[1],
+  },
+  followUpActions: {
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: theme.spacing[1],
@@ -681,6 +814,12 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[1],
     opacity: 0.75,
+  },
+  completedRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[3],
   },
   completedRowName: {
     fontSize: theme.font.sizes.body,

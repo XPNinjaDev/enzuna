@@ -1,10 +1,15 @@
 import { getDatabase } from '@/lib/database';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
-import { completeFollowUp } from '@/lib/database/profiles';
+import { completeFollowUp, reopenFollowUp, updateFollowUp } from '@/lib/database/profiles';
 import { createId } from '@/lib/utils/id';
-import { todayIsoDate } from '@/lib/utils/dates';
+import { addDaysToIso, todayIsoDate } from '@/lib/utils/dates';
 
-export type TodayDismissalKind = 'birthday' | 'anniversary' | 'checkin' | 'followup';
+export type TodayDismissalKind =
+  | 'birthday'
+  | 'anniversary'
+  | 'checkin'
+  | 'followup'
+  | 'followup_done';
 
 export type TodayDismissedKeys = Record<TodayDismissalKind, Set<string>>;
 
@@ -13,7 +18,15 @@ const EMPTY_DISMISSED: TodayDismissedKeys = {
   anniversary: new Set(),
   checkin: new Set(),
   followup: new Set(),
+  followup_done: new Set(),
 };
+
+export function isFollowUpHiddenFromToday(
+  followUpId: string,
+  dismissed: TodayDismissedKeys,
+): boolean {
+  return dismissed.followup.has(followUpId) || dismissed.followup_done.has(followUpId);
+}
 
 export async function recordTodayDismissal(
   kind: TodayDismissalKind,
@@ -43,6 +56,7 @@ export async function getDismissedKeysForToday(): Promise<TodayDismissedKeys> {
     anniversary: new Set(),
     checkin: new Set(),
     followup: new Set(),
+    followup_done: new Set(),
   };
 
   for (const row of rows) {
@@ -64,22 +78,43 @@ export async function dismissTodayAnniversary(contactId: string): Promise<void> 
   invalidateTodayFeed();
 }
 
-export async function dismissTodayFollowUp(followUpId: string): Promise<void> {
+export async function completeTodayFollowUp(followUpId: string): Promise<void> {
   await completeFollowUp(followUpId);
-  // Recurring follow-ups stay active (advanced to their next occurrence), so we
-  // also record a dismissal to keep them out of Today for the rest of the day.
+  await recordTodayDismissal('followup_done', followUpId);
+  invalidateTodayFeed();
+}
+
+/** @deprecated Use completeTodayFollowUp */
+export async function dismissTodayFollowUp(followUpId: string): Promise<void> {
+  await completeTodayFollowUp(followUpId);
+}
+
+export async function hideTodayFollowUp(followUpId: string): Promise<void> {
   await recordTodayDismissal('followup', followUpId);
+  invalidateTodayFeed();
+}
+
+export async function snoozeFollowUp(followUpId: string, days: number): Promise<void> {
+  const newDueDate = addDaysToIso(todayIsoDate(), days);
+  await updateFollowUp(followUpId, { dueDate: newDueDate });
   invalidateTodayFeed();
 }
 
 export async function clearTodayFollowUpDismissal(followUpId: string): Promise<void> {
   const db = await getDatabase();
+  const dismissedOn = todayIsoDate();
   await db.runAsync(
-    `DELETE FROM today_dismissals WHERE kind = 'followup' AND item_key = ? AND dismissed_on = ?`,
+    `DELETE FROM today_dismissals
+     WHERE kind IN ('followup', 'followup_done') AND item_key = ? AND dismissed_on = ?`,
     followUpId,
-    todayIsoDate(),
+    dismissedOn,
   );
   invalidateTodayFeed();
+}
+
+export async function reopenTodayFollowUp(followUpId: string): Promise<void> {
+  await reopenFollowUp(followUpId);
+  await clearTodayFollowUpDismissal(followUpId);
 }
 
 export { EMPTY_DISMISSED };

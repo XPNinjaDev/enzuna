@@ -4,8 +4,10 @@ import {
   addMonthsToIso,
   checkInReferenceDate,
   dateToIso,
+  formatLastInTouch,
   isCheckInDue,
   isCheckInSnoozed,
+  lastTouchIsoDate,
   nextCheckInDate,
   snoozeUntilFromToday,
 } from './dates';
@@ -26,6 +28,13 @@ assert.equal(
   dateToIso(checkInReferenceDate('2024-01-01', null, '2026-06-22')!),
   '2024-01-01',
 );
+
+assert.equal(lastTouchIsoDate('2024-06-01', null), '2024-06-01');
+assert.equal(lastTouchIsoDate(null, '2024-08-15'), '2024-08-15');
+assert.equal(lastTouchIsoDate('2024-06-01', '2024-08-15'), '2024-08-15');
+assert.equal(lastTouchIsoDate(null, null), null);
+assert.ok(formatLastInTouch('2024-06-01', null)?.includes('ago'));
+
 assert.equal(
   isCheckInDue('2024-01-01', '2026-06-22', 3, new Date('2026-06-22T12:00:00')),
   true,

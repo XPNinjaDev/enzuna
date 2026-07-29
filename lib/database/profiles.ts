@@ -3,7 +3,7 @@ import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { createId } from '@/lib/utils/id';
 import { snoozeUntilFromToday, todayIsoDate } from '@/lib/utils/dates';
-import { advanceRecurrence, type RecurrenceRule } from '@/lib/utils/recurrence';
+import { advanceRecurrence, revertRecurrence, type RecurrenceRule } from '@/lib/utils/recurrence';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
 
 export type PersonProfile = {
@@ -602,6 +602,26 @@ export async function completeFollowUp(id: string): Promise<CompleteFollowUpResu
 
   await updateFollowUp(id, { completed: true });
   return { rescheduled: false };
+}
+
+/** Reopens a follow-up that was completed or advanced today. */
+export async function reopenFollowUp(id: string): Promise<void> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<DbFollowUpRow>('SELECT * FROM follow_ups WHERE id = ?', id);
+  if (!row) return;
+
+  if (row.completed) {
+    await updateFollowUp(id, { completed: false });
+    return;
+  }
+
+  const recurrence = parseRecurrence(row);
+  if (recurrence && row.due_date) {
+    const reverted = revertRecurrence(row.due_date, recurrence);
+    if (reverted) {
+      await updateFollowUp(id, { dueDate: reverted.dueDate, recurrence: reverted.rule });
+    }
+  }
 }
 
 export async function deleteFollowUp(id: string) {

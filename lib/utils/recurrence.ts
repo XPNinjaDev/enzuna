@@ -152,6 +152,63 @@ export function advanceRecurrence(
   return { dueDate: nextDate, rule: nextRule };
 }
 
+function computePreviousDate(currentIso: string, rule: RecurrenceRule): string | null {
+  const current = isoToDate(currentIso);
+  if (!current) return null;
+  const interval = Math.max(1, Math.floor(rule.interval || 1));
+
+  if (rule.frequency === 'daily') {
+    const prev = new Date(current);
+    prev.setDate(prev.getDate() - interval);
+    return dateToIso(prev);
+  }
+
+  if (rule.frequency === 'monthly') {
+    return dateToIso(addMonthsClamped(current, -interval));
+  }
+
+  if (rule.frequency === 'yearly') {
+    return dateToIso(addYearsClamped(current, -interval));
+  }
+
+  const days = (rule.daysOfWeek ?? []).filter((d) => d >= 0 && d <= 6);
+  if (days.length === 0) {
+    const prev = new Date(current);
+    prev.setDate(prev.getDate() - interval * 7);
+    return dateToIso(prev);
+  }
+
+  const selected = new Set(days);
+  const anchorWeekStart = startOfWeekMonday(current).getTime();
+  const cursor = new Date(current);
+  for (let i = 0; i < 366; i += 1) {
+    cursor.setDate(cursor.getDate() - 1);
+    const weeksDiff = Math.round(
+      (startOfWeekMonday(cursor).getTime() - anchorWeekStart) / (DAY_MS * 7),
+    );
+    if (weeksDiff % interval === 0 && selected.has(cursor.getDay())) {
+      return dateToIso(cursor);
+    }
+  }
+  return null;
+}
+
+/** Reverts a recurring follow-up to its previous occurrence after undoing completion. */
+export function revertRecurrence(
+  advancedIso: string,
+  rule: RecurrenceRule,
+): AdvanceResult | null {
+  const restoredRule: RecurrenceRule =
+    rule.endType === 'after' && rule.endOccurrences != null
+      ? { ...rule, endOccurrences: rule.endOccurrences + 1 }
+      : rule;
+
+  const previousDate = computePreviousDate(advancedIso, restoredRule);
+  if (!previousDate) return null;
+
+  return { dueDate: previousDate, rule: restoredRule };
+}
+
 /** Short human label used on the follow-up card, e.g. "Weekly on Mon". */
 export function describeRecurrence(rule: RecurrenceRule | null): string {
   if (!rule) return 'Does not repeat';
