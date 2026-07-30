@@ -207,7 +207,7 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
-        <Text style={styles.footer}>Enzuna · v1.1.2</Text>
+        <Text style={styles.footer}>Enzuna · v1.2.0</Text>
         {scheduledCount != null ? (
           <Text style={styles.scheduledCount}>
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled
