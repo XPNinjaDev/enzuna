@@ -17,6 +17,7 @@ import {
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 
+import { CompletedFollowUpList } from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Avatar } from '@/components/ui/Avatar';
@@ -1399,7 +1400,21 @@ export default function PersonProfileScreen() {
           {activeFollowUps.map(renderFollowUpCard)}
           {pastFollowUps.length > 0 ? (
             <CollapsibleSubSection title="Past follow ups" count={pastFollowUps.length}>
-              {pastFollowUps.map(renderFollowUpCard)}
+              <CompletedFollowUpList
+                items={pastFollowUps.map((item) => ({
+                  id: item.id,
+                  displayName: contact.displayName,
+                  firstName: contact.firstName,
+                  middleName: contact.middleName,
+                  lastName: contact.lastName,
+                  label: item.description,
+                  completedLabel: 'Done',
+                }))}
+                onReopen={(item) => {
+                  const followUp = pastFollowUps.find((row) => row.id === item.id);
+                  if (followUp) void toggleFollowUpCompleted(followUp);
+                }}
+              />
             </CollapsibleSubSection>
           ) : null}
           {unsavedFollowUpIds.size === 0 ? (

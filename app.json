@@ -3,7 +3,7 @@
     "name": "Enzuna",
     "slug": "enzuna",
     "owner": "nijatm",
-    "version": "1.1.0",
+    "version": "1.1.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "enzuna",
@@ -36,7 +36,7 @@
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.enzuna.app",
-      "versionCode": 18
+      "versionCode": 20
     },
     "web": {
       "bundler": "metro",
@@ -59,6 +59,12 @@
         "expo-notifications",
         {
           "color": "#4A6FA5"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Enzuna lets you attach screenshots or photos when sending feedback."
         }
       ],
       "@react-native-community/datetimepicker"

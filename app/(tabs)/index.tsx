@@ -12,6 +12,10 @@ import {
 
 import { Avatar } from '@/components/ui/Avatar';
 import { CheckInLaterSheet } from '@/components/ui/CheckInLaterSheet';
+import {
+  CompletedFollowUpList,
+  type CompletedFollowUpListItem,
+} from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowUpDoneToggle';
 import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
 import { CollapsibleSubSection } from '@/components/ui/SectionCard';
@@ -23,12 +27,12 @@ import {
   completeTodayFollowUp,
   dismissTodayAnniversary,
   dismissTodayBirthday,
-  hideTodayFollowUp,
   reopenTodayFollowUp,
   snoozeFollowUp,
 } from '@/lib/database/today-dismissals';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
+  deleteFollowUp,
   logReachedOut,
   setCheckInMuted,
   snoozeCheckIn,
@@ -209,44 +213,15 @@ function sortFollowUps(items: TodayFollowUp[]): TodayFollowUp[] {
   });
 }
 
-function CompletedFollowUpRows({
-  items,
-  onOpen,
-  onReopen,
-}: {
-  items: TodayFollowUp[];
-  onOpen: (contactId: string) => void;
-  onReopen: (item: TodayFollowUp) => void;
-}) {
-  return (
-    <View style={styles.rowList}>
-      {items.map((item, index) => (
-        <View key={item.id}>
-          {index > 0 ? <View style={styles.rowDivider} /> : null}
-          <View style={styles.completedRow}>
-            <Pressable style={styles.completedRowMain} onPress={() => onOpen(item.contactId)}>
-              <Avatar
-                name={item.displayName}
-                firstName={item.firstName}
-                middleName={item.middleName}
-                lastName={item.lastName}
-                size="md"
-              />
-              <View style={styles.rowText}>
-                <Text style={styles.completedRowName}>{item.displayName}</Text>
-                <Text style={styles.completedRowMeta}>{`${item.label} · Done today`}</Text>
-              </View>
-            </Pressable>
-            <FollowUpDoneToggle
-              completed
-              onToggle={() => onReopen(item)}
-              accessibilityLabel={`Mark follow-up for ${item.displayName} as not done`}
-            />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+function toCompletedFollowUpListItem(item: TodayFollowUp): CompletedFollowUpListItem {
+  return {
+    id: item.id,
+    displayName: item.displayName,
+    firstName: item.firstName,
+    middleName: item.middleName,
+    lastName: item.lastName,
+    label: item.label,
+  };
 }
 
 function FollowUpRow({
@@ -494,28 +469,36 @@ export default function TodayScreen() {
     setFollowUpLaterSheetItem(item);
   }
 
-  function removeFollowUpFromActive(item: TodayFollowUp) {
+  function removeFollowUpFromFeed(followUpId: string) {
     setFeed((prev) =>
-      prev ? { ...prev, followUps: prev.followUps.filter((row) => row.id !== item.id) } : prev,
+      prev
+        ? {
+            ...prev,
+            followUps: prev.followUps.filter((row) => row.id !== followUpId),
+            completedFollowUps: prev.completedFollowUps.filter((row) => row.id !== followUpId),
+          }
+        : prev,
     );
   }
 
-  function handleHideFollowUpForToday() {
+  function handleDeleteFollowUp() {
     if (!followUpLaterSheetItem) return;
     const item = followUpLaterSheetItem;
     setFollowUpLaterSheetItem(null);
-    removeFollowUpFromActive(item);
-    hideTodayFollowUp(item.id).catch((err) => {
-      console.error(err);
-      loadFeed({ silent: true });
-    });
+    removeFollowUpFromFeed(item.id);
+    deleteFollowUp(item.id)
+      .then(() => rescheduleNotificationsInBackground())
+      .catch((err) => {
+        console.error(err);
+        loadFeed({ silent: true });
+      });
   }
 
   function handleSnoozeFollowUpTomorrow() {
     if (!followUpLaterSheetItem) return;
     const item = followUpLaterSheetItem;
     setFollowUpLaterSheetItem(null);
-    removeFollowUpFromActive(item);
+    removeFollowUpFromFeed(item.id);
     snoozeFollowUp(item.id, 1)
       .then(() => rescheduleNotificationsInBackground())
       .catch((err) => {
@@ -667,10 +650,16 @@ export default function TodayScreen() {
                   <CollapsibleSubSection
                     title="Past follow ups"
                     count={feed!.completedFollowUps.length}>
-                    <CompletedFollowUpRows
-                      items={feed!.completedFollowUps}
-                      onOpen={openPerson}
-                      onReopen={handleReopenFollowUp}
+                    <CompletedFollowUpList
+                      items={feed!.completedFollowUps.map(toCompletedFollowUpListItem)}
+                      onOpen={(item) => {
+                        const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
+                        if (followUp) openPerson(followUp.contactId);
+                      }}
+                      onReopen={(item) => {
+                        const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
+                        if (followUp) handleReopenFollowUp(followUp);
+                      }}
                     />
                   </CollapsibleSubSection>
                 ) : null}
@@ -704,7 +693,7 @@ export default function TodayScreen() {
         displayName={followUpLaterSheetItem?.displayName ?? ''}
         followUpLabel={followUpLaterSheetItem?.label ?? ''}
         onSnoozeTomorrow={handleSnoozeFollowUpTomorrow}
-        onHideForToday={handleHideFollowUpForToday}
+        onDeleteFollowUp={handleDeleteFollowUp}
         onCancel={() => setFollowUpLaterSheetItem(null)}
       />
     </Screen>
@@ -806,29 +795,6 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: theme.colors.border,
     marginLeft: 56,
-  },
-  completedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[1],
-    opacity: 0.75,
-  },
-  completedRowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-  },
-  completedRowName: {
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
-  },
-  completedRowMeta: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
   },
   rowText: {
     flex: 1,

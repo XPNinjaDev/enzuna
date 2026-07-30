@@ -9,10 +9,29 @@ const MIN_MESSAGE_LENGTH = 10;
 const MAX_MESSAGE_LENGTH = 2000;
 const RATE_LIMIT_MAX = 3;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const MAX_FEEDBACK_ATTACHMENTS = 3;
+const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const MAX_TOTAL_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/heic',
+  'image/heif',
+  'image/webp',
+]);
+
+type FeedbackAttachment = {
+  fileName?: string;
+  mimeType?: string;
+  content?: string;
+};
 
 type FeedbackRequest = {
   message?: string;
   replyEmail?: string;
+  attachments?: FeedbackAttachment[];
   deviceId?: string;
   appVersion?: string;
   platform?: string;
@@ -27,6 +46,70 @@ function jsonResponse(body: Record<string, unknown>, status: number): Response {
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function base64SizeBytes(base64: string): number {
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.floor((base64.length * 3) / 4) - padding;
+}
+
+function sanitizeAttachmentFileName(fileName: string, mimeType: string): string {
+  const fallbackExt = mimeType.includes('png')
+    ? 'png'
+    : mimeType.includes('webp')
+      ? 'webp'
+      : 'jpg';
+  const trimmed = fileName.trim().replace(/[^\w.\- ]+/g, '_');
+  if (trimmed) return trimmed;
+  return `feedback-${Date.now()}.${fallbackExt}`;
+}
+
+function validateAttachments(
+  attachments: FeedbackAttachment[] | undefined,
+):
+  | { ok: true; data: Array<{ fileName: string; mimeType: string; content: string }> }
+  | { ok: false; error: string } {
+  if (!attachments?.length) {
+    return { ok: true, data: [] };
+  }
+
+  if (attachments.length > MAX_FEEDBACK_ATTACHMENTS) {
+    return { ok: false, error: `attachments must be at most ${MAX_FEEDBACK_ATTACHMENTS}` };
+  }
+
+  let totalBytes = 0;
+  const data: Array<{ fileName: string; mimeType: string; content: string }> = [];
+
+  for (const attachment of attachments) {
+    const mimeType = attachment.mimeType?.trim().toLowerCase() ?? '';
+    const content = attachment.content?.trim() ?? '';
+
+    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
+      return { ok: false, error: 'attachment mimeType is invalid' };
+    }
+
+    if (!content) {
+      return { ok: false, error: 'attachment content is required' };
+    }
+
+    const sizeBytes = base64SizeBytes(content);
+    if (sizeBytes <= 0 || sizeBytes > MAX_ATTACHMENT_BYTES) {
+      return { ok: false, error: 'attachment exceeds size limit' };
+    }
+
+    totalBytes += sizeBytes;
+    data.push({
+      fileName: sanitizeAttachmentFileName(attachment.fileName ?? 'attachment.jpg', mimeType),
+      mimeType,
+      content,
+    });
+  }
+
+  if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+    return { ok: false, error: 'attachments exceed total size limit' };
+  }
+
+  return { ok: true, data };
 }
 
 async function hashBucket(deviceId: string, ip: string): Promise<string> {
@@ -93,7 +176,15 @@ async function checkRateLimit(
   return true;
 }
 
-function validateBody(body: FeedbackRequest): { ok: true; data: Required<Pick<FeedbackRequest, 'message' | 'deviceId'>> & FeedbackRequest } | { ok: false; error: string } {
+function validateBody(body: FeedbackRequest):
+  | {
+      ok: true;
+      data: Required<Pick<FeedbackRequest, 'message' | 'deviceId'>> &
+        FeedbackRequest & {
+          attachments: Array<{ fileName: string; mimeType: string; content: string }>;
+        };
+    }
+  | { ok: false; error: string } {
   const message = body.message?.trim() ?? '';
   const deviceId = body.deviceId?.trim() ?? '';
   const replyEmail = body.replyEmail?.trim() ?? '';
@@ -114,6 +205,11 @@ function validateBody(body: FeedbackRequest): { ok: true; data: Required<Pick<Fe
     return { ok: false, error: 'replyEmail is invalid' };
   }
 
+  const attachments = validateAttachments(body.attachments);
+  if (!attachments.ok) {
+    return attachments;
+  }
+
   return {
     ok: true,
     data: {
@@ -122,6 +218,7 @@ function validateBody(body: FeedbackRequest): { ok: true; data: Required<Pick<Fe
       replyEmail: replyEmail || undefined,
       appVersion: body.appVersion?.trim() || undefined,
       platform: body.platform?.trim() || undefined,
+      attachments: attachments.data,
     },
   };
 }
@@ -132,6 +229,7 @@ async function sendEmail(payload: {
   appVersion?: string;
   platform?: string;
   deviceId: string;
+  attachments: Array<{ fileName: string; mimeType: string; content: string }>;
 }): Promise<void> {
   const resendApiKey = Deno.env.get('RESEND_API_KEY');
   const toEmail = Deno.env.get('FEEDBACK_TO_EMAIL') ?? 'enzunateam@gmail.com';
@@ -152,6 +250,9 @@ async function sendEmail(payload: {
     `App version: ${payload.appVersion ?? 'unknown'}`,
     `Platform: ${payload.platform ?? 'unknown'}`,
     `Device ID: ${payload.deviceId}`,
+    payload.attachments.length > 0
+      ? `Attachments: ${payload.attachments.length}`
+      : 'Attachments: 0',
   ].join('\n');
 
   const response = await fetch('https://api.resend.com/emails', {
@@ -166,6 +267,13 @@ async function sendEmail(payload: {
       subject,
       text: `${payload.message}${footer}`,
       reply_to: payload.replyEmail,
+      attachments:
+        payload.attachments.length > 0
+          ? payload.attachments.map((attachment) => ({
+              filename: attachment.fileName,
+              content: attachment.content,
+            }))
+          : undefined,
     }),
   });
 

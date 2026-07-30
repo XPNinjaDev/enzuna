@@ -3,6 +3,8 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import {
+  type FeedbackAttachmentPayload,
+  validateFeedbackAttachments,
   validateFeedbackMessage,
   validateReplyEmail,
 } from '@/lib/feedback-validation';
@@ -27,7 +29,16 @@ export class FeedbackError extends Error {
   }
 }
 
-export { validateFeedbackMessage, validateReplyEmail } from '@/lib/feedback-validation';
+export {
+  ALLOWED_ATTACHMENT_MIME_TYPES,
+  MAX_ATTACHMENT_BYTES,
+  MAX_FEEDBACK_ATTACHMENTS,
+  MAX_TOTAL_ATTACHMENT_BYTES,
+  type FeedbackAttachmentPayload,
+  validateFeedbackAttachments,
+  validateFeedbackMessage,
+  validateReplyEmail,
+} from '@/lib/feedback-validation';
 
 function createDeviceId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
@@ -69,6 +80,7 @@ function mapApiError(status: number, body: { error?: string }): FeedbackError {
 export async function submitFeedback(input: {
   message: string;
   replyEmail?: string;
+  attachments?: FeedbackAttachmentPayload[];
 }): Promise<void> {
   if (!FEEDBACK_API_URL) {
     throw new FeedbackError('not_configured', 'Feedback is not configured for this build.');
@@ -85,6 +97,12 @@ export async function submitFeedback(input: {
     throw new FeedbackError('validation', replyEmailError);
   }
 
+  const attachments = input.attachments ?? [];
+  const attachmentsError = validateFeedbackAttachments(attachments);
+  if (attachmentsError) {
+    throw new FeedbackError('validation', attachmentsError);
+  }
+
   const deviceId = await getOrCreateFeedbackDeviceId();
 
   let response: Response;
@@ -95,6 +113,7 @@ export async function submitFeedback(input: {
       body: JSON.stringify({
         message: input.message.trim(),
         replyEmail: replyEmail || undefined,
+        attachments: attachments.length > 0 ? attachments : undefined,
         deviceId,
         appVersion: getAppVersion(),
         platform: Platform.OS,

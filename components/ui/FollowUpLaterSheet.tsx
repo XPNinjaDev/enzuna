@@ -8,7 +8,7 @@ type FollowUpLaterSheetProps = {
   displayName: string;
   followUpLabel: string;
   onSnoozeTomorrow: () => void;
-  onHideForToday: () => void;
+  onDeleteFollowUp: () => void;
   onCancel: () => void;
 };
 
@@ -17,7 +17,7 @@ export function FollowUpLaterSheet({
   displayName,
   followUpLabel,
   onSnoozeTomorrow,
-  onHideForToday,
+  onDeleteFollowUp,
   onCancel,
 }: FollowUpLaterSheetProps) {
   return (
@@ -35,11 +35,11 @@ export function FollowUpLaterSheet({
       </Pressable>
 
       <Pressable
-        onPress={onHideForToday}
-        style={({ pressed }) => [styles.sheetButton, styles.hideButton, pressed && styles.pressed]}
+        onPress={onDeleteFollowUp}
+        style={({ pressed }) => [styles.sheetButton, styles.deleteButton, pressed && styles.pressed]}
         accessibilityRole="button"
-        accessibilityLabel="Hide for today">
-        <Text style={styles.hideLabel}>Hide for today</Text>
+        accessibilityLabel="Delete follow-up">
+        <Text style={styles.deleteLabel}>Delete follow-up</Text>
       </Pressable>
 
       <Pressable
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   snoozeButton: {
     backgroundColor: theme.colors.accentSoft,
   },
-  hideButton: {
+  deleteButton: {
     backgroundColor: theme.colors.dismissSoft,
   },
   cancelButton: {
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.semibold,
     color: theme.colors.accent,
   },
-  hideLabel: {
+  deleteLabel: {
     fontSize: theme.font.sizes.meta,
     fontWeight: theme.font.weights.semibold,
     color: theme.colors.dismiss,

@@ -1,0 +1,100 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/ui/Avatar';
+import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
+import { theme } from '@/constants/theme';
+
+export type CompletedFollowUpListItem = {
+  id: string;
+  displayName: string;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  label: string;
+  completedLabel?: string;
+};
+
+type CompletedFollowUpListProps = {
+  items: CompletedFollowUpListItem[];
+  onOpen?: (item: CompletedFollowUpListItem) => void;
+  onReopen: (item: CompletedFollowUpListItem) => void;
+};
+
+export function CompletedFollowUpList({
+  items,
+  onOpen,
+  onReopen,
+}: CompletedFollowUpListProps) {
+  return (
+    <View style={styles.rowList}>
+      {items.map((item, index) => (
+        <View key={item.id}>
+          {index > 0 ? <View style={styles.rowDivider} /> : null}
+          <View style={styles.completedRow}>
+            <Pressable
+              style={styles.completedRowMain}
+              onPress={onOpen ? () => onOpen(item) : undefined}
+              disabled={!onOpen}>
+              <Avatar
+                name={item.displayName}
+                firstName={item.firstName}
+                middleName={item.middleName}
+                lastName={item.lastName}
+                size="md"
+              />
+              <View style={styles.rowText}>
+                <Text style={styles.completedRowName}>{item.displayName}</Text>
+                <Text style={styles.completedRowMeta}>
+                  {`${item.label} · ${item.completedLabel ?? 'Done today'}`}
+                </Text>
+              </View>
+            </Pressable>
+            <FollowUpDoneToggle
+              completed
+              onToggle={() => onReopen(item)}
+              accessibilityLabel={`Mark follow-up for ${item.displayName} as not done`}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  rowList: {
+    marginHorizontal: -theme.spacing[1],
+  },
+  rowDivider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginLeft: 56,
+  },
+  completedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[2],
+    paddingVertical: theme.spacing[2],
+    paddingHorizontal: theme.spacing[1],
+    opacity: 0.75,
+  },
+  completedRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing[3],
+  },
+  completedRowName: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.text.secondary,
+  },
+  completedRowMeta: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.tertiary,
+  },
+  rowText: {
+    flex: 1,
+    gap: 4,
+  },
+});

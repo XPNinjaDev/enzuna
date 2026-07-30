@@ -1,4 +1,6 @@
 import {
+  base64SizeBytes,
+  validateFeedbackAttachments,
   validateFeedbackMessage,
   validateReplyEmail,
 } from './feedback-validation';
@@ -18,5 +20,31 @@ assert(
 assert(validateReplyEmail('') === null, 'empty reply email');
 assert(validateReplyEmail('bad@') !== null, 'invalid reply email');
 assert(validateReplyEmail('good@example.com') === null, 'valid reply email');
+
+const tinyPngBase64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+assert(validateFeedbackAttachments([]) === null, 'empty attachments');
+assert(
+  validateFeedbackAttachments([
+    {
+      fileName: 'shot.png',
+      mimeType: 'image/png',
+      content: tinyPngBase64,
+    },
+  ]) === null,
+  'valid attachment',
+);
+assert(
+  validateFeedbackAttachments([
+    {
+      fileName: 'bad.txt',
+      mimeType: 'text/plain',
+      content: tinyPngBase64,
+    },
+  ]) !== null,
+  'invalid attachment mime type',
+);
+assert(base64SizeBytes(tinyPngBase64) > 0, 'base64 size');
 
 console.log('feedback tests passed');

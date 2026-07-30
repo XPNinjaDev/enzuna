@@ -1,5 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { theme } from '@/constants/theme';
 
@@ -42,16 +41,9 @@ export function FollowUpDoneToggle({
         completed ? styles.donePill : styles.markDonePill,
         pressed && styles.pressed,
       ]}>
-      <View style={styles.labelRow}>
-        <Ionicons
-          name={completed ? 'checkmark-circle' : 'ellipse-outline'}
-          size={14}
-          color={completed ? theme.colors.badge.done.fg : theme.colors.onAccent}
-        />
-        <Text style={[styles.label, completed ? styles.doneLabel : styles.markDoneLabel]}>
-          {completed ? 'Done' : 'Mark done'}
-        </Text>
-      </View>
+      <Text style={[styles.label, completed ? styles.doneLabel : styles.markDoneLabel]}>
+        {completed ? 'Done' : 'Mark done'}
+      </Text>
     </Pressable>
   );
 }
@@ -75,11 +67,6 @@ export function FollowUpLaterButton({ onPress, accessibilityLabel }: FollowUpLat
 }
 
 const styles = StyleSheet.create({
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   markDonePill: {
     backgroundColor: theme.colors.accent,
   },

@@ -1,6 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
 import {
@@ -9,7 +16,8 @@ import {
 } from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
-import { FeedbackError, submitFeedback } from '@/lib/feedback';
+import { FeedbackError, MAX_FEEDBACK_ATTACHMENTS, submitFeedback } from '@/lib/feedback';
+import { type FeedbackImageDraft, pickFeedbackImages } from '@/lib/feedback-images';
 
 export default function FeedbackScreen() {
   const router = useRouter();
@@ -25,9 +33,39 @@ export default function FeedbackScreen() {
   }
   const [message, setMessage] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
+  const [images, setImages] = useState<FeedbackImageDraft[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [pickingImages, setPickingImages] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const canAddImages = images.length < MAX_FEEDBACK_ATTACHMENTS;
+  const busy = submitting || pickingImages;
+
+  async function handleAddImages() {
+    if (!canAddImages || busy) return;
+
+    setErrorMessage(null);
+    setPickingImages(true);
+
+    try {
+      const result = await pickFeedbackImages(images.length);
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+
+      if (result.images.length > 0) {
+        setImages((current) => [...current, ...result.images].slice(0, MAX_FEEDBACK_ATTACHMENTS));
+      }
+    } finally {
+      setPickingImages(false);
+    }
+  }
+
+  function handleRemoveImage(id: string) {
+    setImages((current) => current.filter((image) => image.id !== id));
+  }
 
   async function handleSubmit() {
     setErrorMessage(null);
@@ -35,7 +73,15 @@ export default function FeedbackScreen() {
     setSubmitting(true);
 
     try {
-      await submitFeedback({ message, replyEmail });
+      await submitFeedback({
+        message,
+        replyEmail,
+        attachments: images.map(({ fileName, mimeType, content }) => ({
+          fileName,
+          mimeType,
+          content,
+        })),
+      });
       setSuccessMessage('Thanks — your feedback was sent.');
       setTimeout(() => router.back(), 1200);
     } catch (error) {
@@ -57,7 +103,8 @@ export default function FeedbackScreen() {
         <View ref={formRef}>
           <Card>
             <Text style={styles.privacyCopy}>
-              Only what you write here is sent. Nothing from your notebook is included.
+              Your message and any images you attach are sent. Nothing from your notebook is
+              included.
             </Text>
 
             <Text style={styles.fieldLabel}>Your message</Text>
@@ -71,8 +118,48 @@ export default function FeedbackScreen() {
               multiline
               scrollEnabled
               textAlignVertical="top"
-              editable={!submitting}
+              editable={!busy}
             />
+
+            <Text style={styles.fieldLabel}>Screenshots or photos (optional)</Text>
+            <Text style={styles.fieldHint}>
+              Up to {MAX_FEEDBACK_ATTACHMENTS} images, 2 MB each
+            </Text>
+
+            {images.length > 0 ? (
+              <View style={styles.imageRow}>
+                {images.map((image) => (
+                  <View key={image.id} style={styles.imageTile}>
+                    <Image source={{ uri: image.uri }} style={styles.imagePreview} />
+                    <Pressable
+                      onPress={() => handleRemoveImage(image.id)}
+                      disabled={busy}
+                      style={styles.removeImageButton}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${image.fileName}`}>
+                      <Text style={styles.removeImageLabel}>×</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {canAddImages ? (
+              <Pressable
+                onPress={handleAddImages}
+                disabled={busy}
+                style={({ pressed }) => [
+                  styles.addImagesButton,
+                  pressed && styles.addImagesButtonPressed,
+                  busy && styles.addImagesButtonDisabled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Add photos">
+                <Text style={styles.addImagesLabel}>
+                  {pickingImages ? 'Opening photos…' : 'Add photos'}
+                </Text>
+              </Pressable>
+            ) : null}
 
             <Text style={styles.fieldLabel}>Reply email (optional)</Text>
             <Text style={styles.fieldHint}>If you'd like a reply</Text>
@@ -86,7 +173,7 @@ export default function FeedbackScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
-              editable={!submitting}
+              editable={!busy}
             />
 
             {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
@@ -95,14 +182,14 @@ export default function FeedbackScreen() {
             <View style={styles.actions}>
               <Pressable
                 onPress={() => router.back()}
-                disabled={submitting}
+                disabled={busy}
                 style={styles.cancelButton}>
                 <Text style={styles.cancelLabel}>Cancel</Text>
               </Pressable>
               <QuickActionButton
                 label={submitting ? 'Sending…' : 'Send'}
                 onPress={handleSubmit}
-                disabled={submitting}
+                disabled={busy}
                 flex
               />
             </View>
@@ -147,6 +234,59 @@ const styles = StyleSheet.create({
   messageInput: {
     minHeight: 140,
     maxHeight: 180,
+  },
+  imageRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing[2],
+    marginBottom: theme.spacing[3],
+  },
+  imageTile: {
+    position: 'relative',
+  },
+  imagePreview: {
+    width: 88,
+    height: 88,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.border,
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 24,
+    height: 24,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.text.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeImageLabel: {
+    color: theme.colors.surface,
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: theme.font.weights.semibold,
+  },
+  addImagesButton: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+    marginBottom: theme.spacing[4],
+    backgroundColor: theme.colors.surface,
+  },
+  addImagesButtonPressed: {
+    opacity: 0.85,
+  },
+  addImagesButtonDisabled: {
+    opacity: 0.5,
+  },
+  addImagesLabel: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.accent,
   },
   errorText: {
     fontSize: theme.font.sizes.meta,
