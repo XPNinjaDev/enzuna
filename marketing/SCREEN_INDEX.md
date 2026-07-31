@@ -29,7 +29,13 @@ Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (
 
 ## Release newsletter screens (v1.0.15+)
 
-Each file maps 1:1 to a shipped app screen. Update `screens.html` when the app UI changes, then re-run capture.
+Each file maps 1:1 to a shipped app screen. Before each release:
+
+1. Add `MANUAL_RELEASE_NOTES` in `enzuna-web/scripts/lib/sync-app-release.ts`
+2. Add a focused `#screen-release-*` mockup (`.release-shot` crop) in `screens.html`
+3. Register in `capture.mjs` → `RELEASE_SCREENS` and re-run `npm run capture`
+
+See `.cursor/rules/release-mockups.mdc` and `enzuna-web/.cursor/rules/release-newsletter.mdc`.
 
 | File | App source |
 |------|------------|

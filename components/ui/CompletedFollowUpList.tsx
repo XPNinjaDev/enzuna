@@ -45,7 +45,11 @@ export function CompletedFollowUpList({
               <View style={styles.rowText}>
                 <Text style={styles.completedRowName}>{item.displayName}</Text>
                 <Text style={styles.completedRowMeta}>
-                  {`${item.label} · ${item.completedLabel ?? 'Done today'}`}
+                  {(() => {
+                    const suffix =
+                      item.completedLabel === undefined ? 'Done today' : item.completedLabel;
+                    return suffix ? `${item.label} · ${suffix}` : item.label;
+                  })()}
                 </Text>
               </View>
             </Pressable>

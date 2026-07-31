@@ -16,16 +16,19 @@ const SCREENS = [
   ['screen-settings', '08-settings.png'],
 ];
 
-/** Feature-specific screens for release newsletters (one per change). */
+/** Feature-specific screens for release newsletters (one per change). Default crop: .release-shot */
+const RELEASE_SCREENSHOT_SELECTOR = '.release-shot';
+
 const RELEASE_SCREENS = [
+  // Legacy full-phone captures — prefer .release-shot for new releases
   ['screen-release-snooze', 'change-snooze-reminders.png', '.phone'],
   ['screen-release-keyboard', 'change-keyboard-forms.png', '.phone'],
   ['screen-release-recurrence', 'change-recurring-followups.png', '.phone'],
   ['screen-release-location', 'change-current-location.png', '.phone'],
   ['screen-release-first-met', 'change-first-met-anniversary.png', '.phone'],
-  ['screen-release-past-followups', 'change-past-followups.png', '.release-shot'],
-  ['screen-release-birthday-picker', 'change-birthday-picker.png', '.release-shot'],
-  ['screen-release-feedback-photos', 'change-feedback-photos.png', '.release-shot'],
+  ['screen-release-past-followups', 'change-past-followups.png'],
+  ['screen-release-birthday-picker', 'change-birthday-picker.png'],
+  ['screen-release-feedback-photos', 'change-feedback-photos.png'],
 ];
 
 async function main() {
@@ -39,7 +42,15 @@ async function main() {
   const htmlFile = path.join(__dirname, 'screens.html');
   await page.goto(`file://${htmlFile}`, { waitUntil: 'load', timeout: 60_000 });
 
-  for (const [id, filename, selector = '.phone'] of [...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']), ...RELEASE_SCREENS]) {
+  for (const entry of [
+    ...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']),
+    ...RELEASE_SCREENS.map(([screenId, file, selector]) => [
+      screenId,
+      file,
+      selector ?? RELEASE_SCREENSHOT_SELECTOR,
+    ]),
+  ]) {
+    const [id, filename, selector] = entry;
     const handle = await page.$(`#${id} ${selector}`);
     if (!handle) throw new Error(`Missing #${id} ${selector}`);
     if (id === 'screen-release-first-met') {

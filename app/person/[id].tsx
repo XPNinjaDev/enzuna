@@ -76,7 +76,9 @@ import {
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
+  formatProfileFollowUpCompletedDate,
   isToday,
+  todayIsoDate,
 } from '@/lib/utils/dates';
 import { describeRecurrence, type RecurrenceRule } from '@/lib/utils/recurrence';
 import { setRecurrenceEditSession } from '@/lib/recurrence-edit-store';
@@ -758,14 +760,14 @@ export default function PersonProfileScreen() {
           ? {
               ...prev,
               followUps: prev.followUps.map((f) =>
-                f.id === item.id ? { ...f, completed: false } : f,
+                f.id === item.id ? { ...f, completed: false, completedAt: null } : f,
               ),
             }
           : prev,
       );
       await updateFollowUp(item.id, { completed: false });
       await clearTodayFollowUpDismissal(item.id);
-      followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: false }));
+      followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: false, completedAt: null }));
       rescheduleNotificationsInBackground();
       return;
     }
@@ -789,12 +791,17 @@ export default function PersonProfileScreen() {
           ? {
               ...prev,
               followUps: prev.followUps.map((f) =>
-                f.id === item.id ? { ...f, completed: true } : f,
+                f.id === item.id
+                  ? { ...f, completed: true, completedAt: todayIsoDate() }
+                  : f,
               ),
             }
           : prev,
       );
-      followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, completed: true }));
+      followUpBaselinesRef.current.set(
+        item.id,
+        followUpSnapshot({ ...item, completed: true, completedAt: todayIsoDate() }),
+      );
     }
     rescheduleNotificationsInBackground();
   };
@@ -1408,7 +1415,8 @@ export default function PersonProfileScreen() {
                   middleName: contact.middleName,
                   lastName: contact.lastName,
                   label: item.description,
-                  completedLabel: 'Done',
+                  completedLabel:
+                    formatProfileFollowUpCompletedDate(item.completedAt) ?? '',
                 }))}
                 onReopen={(item) => {
                   const followUp = pastFollowUps.find((row) => row.id === item.id);
@@ -1436,6 +1444,7 @@ export default function PersonProfileScreen() {
                             dueDate: null,
                             reminderScheduled: true,
                             completed: false,
+                            completedAt: null,
                             recurrence: null,
                             sortOrder: prev.followUps.length,
                           },

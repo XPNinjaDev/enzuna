@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export const MIGRATIONS = [
   `
@@ -243,5 +243,12 @@ export const MIGRATIONS = [
     ALTER TABLE today_dismissals_new RENAME TO today_dismissals;
 
     CREATE INDEX IF NOT EXISTS idx_today_dismissals_date ON today_dismissals(dismissed_on);
+  `,
+  `
+    ALTER TABLE follow_ups ADD COLUMN completed_at TEXT;
+
+    UPDATE follow_ups
+    SET completed_at = date(updated_at)
+    WHERE completed = 1 AND completed_at IS NULL;
   `,
 ];

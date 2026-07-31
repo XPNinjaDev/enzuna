@@ -54,6 +54,7 @@ export type FollowUp = {
   dueDate: string | null;
   reminderScheduled: boolean;
   completed: boolean;
+  completedAt: string | null;
   recurrence: RecurrenceRule | null;
   sortOrder: number;
 };
@@ -72,6 +73,7 @@ type DbFollowUpRow = {
   due_date: string | null;
   reminder_scheduled: number;
   completed: number;
+  completed_at: string | null;
   recurrence_type: string | null;
   recurrence_interval: number | null;
   recurrence_days_of_week: string | null;
@@ -112,6 +114,7 @@ function mapFollowUpRow(row: DbFollowUpRow): FollowUp {
     dueDate: row.due_date,
     reminderScheduled: row.reminder_scheduled === 1,
     completed: row.completed === 1,
+    completedAt: row.completed_at,
     recurrence: parseRecurrence(row),
     sortOrder: row.sort_order,
   };
@@ -545,6 +548,13 @@ export async function updateFollowUp(
   if (fields.completed !== undefined) {
     sets.push('completed = ?');
     values.push(fields.completed ? 1 : 0);
+    if (fields.completed) {
+      sets.push('completed_at = ?');
+      values.push(todayIsoDate());
+    } else {
+      sets.push('completed_at = ?');
+      values.push(null);
+    }
   }
   if (fields.reminderScheduled !== undefined) {
     sets.push('reminder_scheduled = ?');

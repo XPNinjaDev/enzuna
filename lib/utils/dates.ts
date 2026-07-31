@@ -375,6 +375,51 @@ export function isBirthdayToday(
   return now.getDate() === day && now.getMonth() + 1 === month;
 }
 
+export function formatFollowUpCompleted(completedAt: string | null | undefined): string {
+  if (!completedAt) return 'Done';
+  if (completedAt === todayIsoDate()) return 'Done today';
+
+  const date = isoToDate(completedAt);
+  if (!date) return 'Done';
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  date.setHours(0, 0, 0, 0);
+
+  const diffDays = Math.round((startOfToday.getTime() - date.getTime()) / 86_400_000);
+  if (diffDays === 1) return 'Done yesterday';
+
+  const now = new Date();
+  const day = date.getDate();
+  const month = monthShort(date.getMonth() + 1);
+  if (date.getFullYear() === now.getFullYear()) {
+    return `Done ${day} ${month}`;
+  }
+  return `Done ${day} ${month} ${date.getFullYear()}`;
+}
+
+/** Profile past follow-ups: date-only subtitle, except "Done today" for same-day completions. */
+export function formatProfileFollowUpCompletedDate(
+  completedAt: string | null | undefined,
+  today = todayIsoDate(),
+): string | null {
+  if (!completedAt) return null;
+  if (completedAt === today) return 'Done today';
+
+  const date = isoToDate(completedAt);
+  if (!date) return null;
+
+  const reference = isoToDate(today);
+  if (!reference) return null;
+
+  const day = date.getDate();
+  const month = monthShort(date.getMonth() + 1);
+  if (date.getFullYear() === reference.getFullYear()) {
+    return `${day} ${month}`;
+  }
+  return `${day} ${month} ${date.getFullYear()}`;
+}
+
 export function formatFollowUpDue(isoDate: string | null | undefined): string {
   if (!isoDate) return 'Follow up soon';
   if (isToday(isoDate)) return 'Due today';

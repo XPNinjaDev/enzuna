@@ -5,6 +5,7 @@ import {
   checkInReferenceDate,
   dateToIso,
   formatLastInTouch,
+  formatProfileFollowUpCompletedDate,
   isCheckInDue,
   isCheckInSnoozed,
   lastTouchIsoDate,
@@ -72,5 +73,11 @@ assert.equal(snoozedTrigger.getFullYear(), 2030);
 assert.equal(snoozedTrigger.getMonth(), 5);
 assert.equal(snoozedTrigger.getDate(), 15);
 assert.equal(snoozedTrigger.getHours(), 9);
+
+assert.equal(formatProfileFollowUpCompletedDate(null, '2026-07-30'), null);
+assert.equal(formatProfileFollowUpCompletedDate('invalid', '2026-07-30'), null);
+assert.equal(formatProfileFollowUpCompletedDate('2026-07-30', '2026-07-30'), 'Done today');
+assert.equal(formatProfileFollowUpCompletedDate('2026-07-29', '2026-07-30'), '29 Jul');
+assert.equal(formatProfileFollowUpCompletedDate('2025-07-30', '2026-07-30'), '30 Jul 2025');
 
 console.log('dates tests passed');
