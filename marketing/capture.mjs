@@ -18,27 +18,30 @@ const SCREENS = [
 
 /** Feature-specific screens for release newsletters (one per change). */
 const RELEASE_SCREENS = [
-  ['screen-release-snooze', 'change-snooze-reminders.png'],
-  ['screen-release-keyboard', 'change-keyboard-forms.png'],
-  ['screen-release-recurrence', 'change-recurring-followups.png'],
-  ['screen-release-location', 'change-current-location.png'],
-  ['screen-release-first-met', 'change-first-met-anniversary.png'],
+  ['screen-release-snooze', 'change-snooze-reminders.png', '.phone'],
+  ['screen-release-keyboard', 'change-keyboard-forms.png', '.phone'],
+  ['screen-release-recurrence', 'change-recurring-followups.png', '.phone'],
+  ['screen-release-location', 'change-current-location.png', '.phone'],
+  ['screen-release-first-met', 'change-first-met-anniversary.png', '.phone'],
+  ['screen-release-past-followups', 'change-past-followups.png', '.release-shot'],
+  ['screen-release-birthday-picker', 'change-birthday-picker.png', '.release-shot'],
+  ['screen-release-feedback-photos', 'change-feedback-photos.png', '.release-shot'],
 ];
 
 async function main() {
   const outDir = path.join(__dirname, 'screenshots');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const browser = await puppeteer.launch({ headless: true });
+  const browser = await puppeteer.launch({ headless: true, protocolTimeout: 180_000 });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3 });
 
   const htmlFile = path.join(__dirname, 'screens.html');
-  await page.goto(`file://${htmlFile}`, { waitUntil: 'networkidle0' });
+  await page.goto(`file://${htmlFile}`, { waitUntil: 'load', timeout: 60_000 });
 
-  for (const [id, filename] of [...SCREENS, ...RELEASE_SCREENS]) {
-    const handle = await page.$(`#${id} .phone`);
-    if (!handle) throw new Error(`Missing #${id} .phone`);
+  for (const [id, filename, selector = '.phone'] of [...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']), ...RELEASE_SCREENS]) {
+    const handle = await page.$(`#${id} ${selector}`);
+    if (!handle) throw new Error(`Missing #${id} ${selector}`);
     if (id === 'screen-release-first-met') {
       await page.evaluate((screenId) => {
         const scroll = document.querySelector(`#${screenId} .screen-scroll-inner`);

@@ -48,8 +48,23 @@ Set these in **Supabase Dashboard → Edge Functions → Secrets** (or via CLI):
 
 ### 4. Deploy the function
 
+After changing `supabase/functions/send-feedback/index.ts`, redeploy so production picks up the change.
+
+**Option A — Supabase MCP (Cursor)**
+
+Ask the agent to run `deploy_edge_function` for project `lpzbeccbzcnchaxebfwt` with `verify_jwt: false`. The Supabase MCP server must be in **write** mode (not read-only).
+
+**Option B — Supabase CLI**
+
 ```bash
-supabase functions deploy send-feedback --no-verify-jwt
+supabase login
+supabase functions deploy send-feedback --no-verify-jwt --project-ref lpzbeccbzcnchaxebfwt
+```
+
+Or without a global install:
+
+```bash
+npx supabase functions deploy send-feedback --no-verify-jwt --project-ref lpzbeccbzcnchaxebfwt
 ```
 
 Your endpoint will be:
@@ -57,6 +72,8 @@ Your endpoint will be:
 ```
 https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-feedback
 ```
+
+Verify the live function includes attachment handling (footer line `Attachments: N` and Resend `attachments` in `sendEmail`). The pre-attachment version ignores the `attachments` field entirely.
 
 ### 5. Mobile app env
 
@@ -80,18 +97,46 @@ Restart Expo after changing env vars.
 
 ## Manual test (curl)
 
+Text-only:
+
 ```bash
-curl -X POST "https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-feedback" \
+curl -X POST "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback" \
   -H "Content-Type: application/json" \
   -d '{
     "message": "Test feedback from curl — please ignore.",
     "deviceId": "00000000-0000-4000-8000-000000000001",
-    "appVersion": "1.0.10",
+    "appVersion": "1.2.1",
     "platform": "ios"
   }'
 ```
 
-Expected: `{"ok":true}` and an email at `enzunateam@gmail.com`.
+With a PNG attachment (1×1 pixel test image):
+
+```bash
+curl -X POST "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Test feedback with attachment from curl — please ignore.",
+    "deviceId": "00000000-0000-4000-8000-000000000002",
+    "appVersion": "1.2.1",
+    "platform": "ios",
+    "attachments": [
+      {
+        "fileName": "test-attachment.png",
+        "mimeType": "image/png",
+        "content": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+      }
+    ]
+  }'
+```
+
+Or run both tests:
+
+```bash
+./supabase/test-feedback.sh
+```
+
+Expected: `{"ok":true}` and an email at `enzunateam@gmail.com`. The attachment test email footer should include `Attachments: 1`, and Gmail should show `test-attachment.png` attached.
 
 Send the same request 4 times within an hour to verify rate limiting (`429` on the 4th).
 
@@ -103,5 +148,5 @@ Send the same request 4 times within an hour to verify rate limiting (`429` on t
 ## Security notes
 
 - Never put `RESEND_API_KEY` or `SUPABASE_SERVICE_ROLE_KEY` in the mobile app.
-- The app only sends the user’s message, optional reply email, anonymous device ID, app version, and platform.
+- The app sends the user’s message, optional reply email, optional image attachments (base64), anonymous device ID, app version, and platform.
 - Notebook/contacts data is never included in the payload.

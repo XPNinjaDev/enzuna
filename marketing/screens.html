@@ -53,7 +53,7 @@
         <div class="card">
           <div class="card-title">Follow-ups</div>
           <div class="feed-row-list">
-            <div class="feed-row">
+            <div class="feed-row follow-up-row">
               <div class="feed-row-main">
                 <div class="avatar blue">DK</div>
                 <div class="row-text">
@@ -61,18 +61,30 @@
                   <div class="meta-row"><span class="row-meta">Trip to Lisbon · Due today</span></div>
                 </div>
               </div>
-              <button class="dismiss-btn">Dismiss</button>
+              <div class="follow-up-actions">
+                <div class="follow-up-pill mark-done">Mark done</div>
+                <div class="follow-up-pill later">Later</div>
+              </div>
             </div>
-            <div class="row-divider"></div>
-            <div class="feed-row">
-              <div class="feed-row-main">
-                <div class="avatar tan">JT</div>
-                <div class="row-text">
-                  <div class="row-name">Jordan Taylor</div>
-                  <div class="meta-row"><span class="row-meta">Dinner together · Due today</span></div>
+          </div>
+          <div class="collapsible-subsection">
+            <div class="collapsible-subsection-header">
+              <div class="collapsible-subsection-title">Past follow ups (1)</div>
+              <svg class="collapsible-chevron open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="collapsible-subsection-body">
+              <div class="feed-row-list">
+                <div class="feed-row completed-row">
+                  <div class="feed-row-main">
+                    <div class="avatar tan">JT</div>
+                    <div class="row-text">
+                      <div class="row-name muted">Jordan Taylor</div>
+                      <div class="meta-row"><span class="row-meta">Dinner together · Done today</span></div>
+                    </div>
+                  </div>
+                  <div class="follow-up-pill done">Done</div>
                 </div>
               </div>
-              <button class="dismiss-btn">Dismiss</button>
             </div>
           </div>
         </div>
@@ -804,6 +816,121 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE v1.2.1: Past follow ups on Today (index.tsx — cropped) -->
+<div class="screen-wrap release-crop-wrap" id="screen-release-past-followups">
+  <div class="release-shot">
+    <div class="card release-card">
+      <div class="card-title">Follow-ups</div>
+      <div class="feed-row-list">
+        <div class="feed-row follow-up-row">
+          <div class="feed-row-main">
+            <div class="avatar blue">DK</div>
+            <div class="row-text">
+              <div class="row-name">Daniel Kim</div>
+              <div class="meta-row"><span class="row-meta">Trip to Lisbon · Due today</span></div>
+            </div>
+          </div>
+          <div class="follow-up-actions">
+            <div class="follow-up-pill mark-done">Mark done</div>
+            <div class="follow-up-pill later">Later</div>
+          </div>
+        </div>
+      </div>
+      <div class="collapsible-subsection">
+        <div class="collapsible-subsection-header">
+          <div class="collapsible-subsection-title">Past follow ups (2)</div>
+          <svg class="collapsible-chevron open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <div class="collapsible-subsection-body">
+          <div class="feed-row-list">
+            <div class="feed-row completed-row">
+              <div class="feed-row-main">
+                <div class="avatar tan">JT</div>
+                <div class="row-text">
+                  <div class="row-name muted">Jordan Taylor</div>
+                  <div class="meta-row"><span class="row-meta">Dinner together · Done today</span></div>
+                </div>
+              </div>
+              <div class="follow-up-pill done">Done</div>
+            </div>
+            <div class="row-divider"></div>
+            <div class="feed-row completed-row">
+              <div class="feed-row-main">
+                <div class="avatar sage">MR</div>
+                <div class="row-text">
+                  <div class="row-name muted">Maya Rosen</div>
+                  <div class="meta-row"><span class="row-meta">Send article · Done today</span></div>
+                </div>
+              </div>
+              <div class="follow-up-pill done">Done</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE v1.2.1: Birthday picker (BirthdayPickerField.tsx — cropped) -->
+<div class="screen-wrap release-crop-wrap" id="screen-release-birthday-picker">
+  <div class="release-shot">
+    <div class="bottom-sheet birthday-sheet">
+      <div class="sheet-header-title">12 March 1990</div>
+      <div class="birthday-wheel">
+        <div class="wheel-selection-band"></div>
+        <div class="wheel-columns">
+          <div class="wheel-column">
+            <div class="wheel-item">11</div>
+            <div class="wheel-item selected">12</div>
+            <div class="wheel-item">13</div>
+          </div>
+          <div class="wheel-column">
+            <div class="wheel-item">Feb</div>
+            <div class="wheel-item selected">Mar</div>
+            <div class="wheel-item">Apr</div>
+          </div>
+          <div class="wheel-column">
+            <div class="wheel-item">1989</div>
+            <div class="wheel-item selected">1990</div>
+            <div class="wheel-item">1991</div>
+          </div>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">Include year</div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="sheet-actions">
+        <div class="sheet-action clear">Clear</div>
+        <div class="sheet-actions-right">
+          <div class="sheet-action cancel">Cancel</div>
+          <div class="sheet-action ok">OK</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RELEASE v1.2.1: Feedback photos (feedback.tsx — cropped) -->
+<div class="screen-wrap release-crop-wrap" id="screen-release-feedback-photos">
+  <div class="release-shot">
+    <div class="card release-card feedback-card">
+      <div class="privacy-copy">Your message and any images you attach are sent. Nothing from your notebook is included.</div>
+      <div class="field-label">Your message</div>
+      <div class="feedback-textarea">The birthday picker feels much smoother now — thanks!</div>
+      <div class="field-label">Screenshots or photos (optional)</div>
+      <div class="field-hint">Up to 3 images, 2 MB each</div>
+      <div class="feedback-image-row">
+        <div class="feedback-image-tile">
+          <div class="feedback-image-preview"></div>
+          <div class="feedback-image-remove">×</div>
+        </div>
+      </div>
+      <div class="feedback-add-photos">Add photos</div>
     </div>
   </div>
 </div>

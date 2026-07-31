@@ -38,6 +38,9 @@ Each file maps 1:1 to a shipped app screen. Update `screens.html` when the app U
 | `change-recurring-followups.png` | `app/person/recurrence.tsx` |
 | `change-current-location.png` | `components/ui/LocationPickerField.tsx` |
 | `change-first-met-anniversary.png` | `app/person/[id].tsx` — Overview, First met date |
+| `change-past-followups.png` | `app/(tabs)/index.tsx` — Past follow ups on Today |
+| `change-birthday-picker.png` | `components/ui/BirthdayPickerField.tsx` |
+| `change-feedback-photos.png` | `app/feedback.tsx` — Photo attachments |
 
 ## Marketing composites (1200×630 or 2400×1400)
 

@@ -1,6 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -8,6 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
 import {
@@ -18,6 +25,50 @@ import { Card, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { FeedbackError, MAX_FEEDBACK_ATTACHMENTS, submitFeedback } from '@/lib/feedback';
 import { type FeedbackImageDraft, pickFeedbackImages } from '@/lib/feedback-images';
+
+type SubmitPhase = 'form' | 'submitting' | 'success';
+
+function FeedbackSubmittingView() {
+  return (
+    <View
+      style={styles.centeredState}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Sending your feedback">
+      <Card style={styles.stateCard}>
+        <ActivityIndicator color={theme.colors.accent} size="large" />
+        <Text style={styles.stateMessage}>Sending your feedback…</Text>
+      </Card>
+    </View>
+  );
+}
+
+function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(1, { duration: theme.motion.durationBase });
+  }, [progress]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ scale: 0.85 + progress.value * 0.15 }],
+  }));
+
+  return (
+    <View style={styles.centeredState}>
+      <Card style={styles.stateCard}>
+        <Animated.View style={[styles.successIconWrap, animatedStyle]}>
+          <Ionicons name="checkmark-circle" size={56} color={theme.colors.success} />
+        </Animated.View>
+        <View accessibilityLiveRegion="polite">
+          <Text style={styles.successTitle}>Thanks — your feedback was sent.</Text>
+          <Text style={styles.successSubtitle}>We appreciate you taking the time.</Text>
+        </View>
+        <QuickActionButton label="Back to Settings" onPress={onBack} />
+      </Card>
+    </View>
+  );
+}
 
 export default function FeedbackScreen() {
   const router = useRouter();
@@ -34,13 +85,12 @@ export default function FeedbackScreen() {
   const [message, setMessage] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
   const [images, setImages] = useState<FeedbackImageDraft[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('form');
   const [pickingImages, setPickingImages] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const canAddImages = images.length < MAX_FEEDBACK_ATTACHMENTS;
-  const busy = submitting || pickingImages;
+  const busy = submitPhase === 'submitting' || pickingImages;
 
   async function handleAddImages() {
     if (!canAddImages || busy) return;
@@ -69,8 +119,7 @@ export default function FeedbackScreen() {
 
   async function handleSubmit() {
     setErrorMessage(null);
-    setSuccessMessage(null);
-    setSubmitting(true);
+    setSubmitPhase('submitting');
 
     try {
       await submitFeedback({
@@ -82,120 +131,118 @@ export default function FeedbackScreen() {
           content,
         })),
       });
-      setSuccessMessage('Thanks — your feedback was sent.');
-      setTimeout(() => router.back(), 1200);
+      setSubmitPhase('success');
     } catch (error) {
+      setSubmitPhase('form');
       if (error instanceof FeedbackError) {
         setErrorMessage(error.message);
       } else {
         setErrorMessage('Something went wrong. Please try again.');
       }
-    } finally {
-      setSubmitting(false);
     }
   }
 
   return (
     <Screen edges={['bottom']}>
-      <KeyboardAwareScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}>
-        <View ref={formRef}>
-          <Card>
-            <Text style={styles.privacyCopy}>
-              Your message and any images you attach are sent. Nothing from your notebook is
-              included.
-            </Text>
+      {submitPhase === 'submitting' ? (
+        <FeedbackSubmittingView />
+      ) : submitPhase === 'success' ? (
+        <FeedbackSuccessView onBack={() => router.back()} />
+      ) : (
+        <KeyboardAwareScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.scrollContent}>
+          <View ref={formRef}>
+            <Card>
+              <Text style={styles.privacyCopy}>
+                Your message and any images you attach are sent. Nothing from your notebook is
+                included.
+              </Text>
 
-            <Text style={styles.fieldLabel}>Your message</Text>
-            <TextInput
-              value={message}
-              onChangeText={setMessage}
-              onFocus={() => scrollFormIntoView()}
-              placeholder="What's on your mind?"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={[styles.input, styles.messageInput]}
-              multiline
-              scrollEnabled
-              textAlignVertical="top"
-              editable={!busy}
-            />
-
-            <Text style={styles.fieldLabel}>Screenshots or photos (optional)</Text>
-            <Text style={styles.fieldHint}>
-              Up to {MAX_FEEDBACK_ATTACHMENTS} images, 2 MB each
-            </Text>
-
-            {images.length > 0 ? (
-              <View style={styles.imageRow}>
-                {images.map((image) => (
-                  <View key={image.id} style={styles.imageTile}>
-                    <Image source={{ uri: image.uri }} style={styles.imagePreview} />
-                    <Pressable
-                      onPress={() => handleRemoveImage(image.id)}
-                      disabled={busy}
-                      style={styles.removeImageButton}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${image.fileName}`}>
-                      <Text style={styles.removeImageLabel}>×</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-
-            {canAddImages ? (
-              <Pressable
-                onPress={handleAddImages}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.addImagesButton,
-                  pressed && styles.addImagesButtonPressed,
-                  busy && styles.addImagesButtonDisabled,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Add photos">
-                <Text style={styles.addImagesLabel}>
-                  {pickingImages ? 'Opening photos…' : 'Add photos'}
-                </Text>
-              </Pressable>
-            ) : null}
-
-            <Text style={styles.fieldLabel}>Reply email (optional)</Text>
-            <Text style={styles.fieldHint}>If you'd like a reply</Text>
-            <TextInput
-              value={replyEmail}
-              onChangeText={setReplyEmail}
-              onFocus={() => scrollFormIntoView('bottom')}
-              placeholder="you@example.com"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={styles.input}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!busy}
-            />
-
-            {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-            {successMessage ? <Text style={styles.successText}>{successMessage}</Text> : null}
-
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => router.back()}
-                disabled={busy}
-                style={styles.cancelButton}>
-                <Text style={styles.cancelLabel}>Cancel</Text>
-              </Pressable>
-              <QuickActionButton
-                label={submitting ? 'Sending…' : 'Send'}
-                onPress={handleSubmit}
-                disabled={busy}
-                flex
+              <Text style={styles.fieldLabel}>Your message</Text>
+              <TextInput
+                value={message}
+                onChangeText={setMessage}
+                onFocus={() => scrollFormIntoView()}
+                placeholder="What's on your mind?"
+                placeholderTextColor={theme.colors.text.tertiary}
+                style={[styles.input, styles.messageInput]}
+                multiline
+                scrollEnabled
+                textAlignVertical="top"
+                editable={!busy}
               />
-            </View>
-          </Card>
-        </View>
-      </KeyboardAwareScrollView>
+
+              <Text style={styles.fieldLabel}>Screenshots or photos (optional)</Text>
+              <Text style={styles.fieldHint}>
+                Up to {MAX_FEEDBACK_ATTACHMENTS} images, 2 MB each
+              </Text>
+
+              {images.length > 0 ? (
+                <View style={styles.imageRow}>
+                  {images.map((image) => (
+                    <View key={image.id} style={styles.imageTile}>
+                      <Image source={{ uri: image.uri }} style={styles.imagePreview} />
+                      <Pressable
+                        onPress={() => handleRemoveImage(image.id)}
+                        disabled={busy}
+                        style={styles.removeImageButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${image.fileName}`}>
+                        <Text style={styles.removeImageLabel}>×</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {canAddImages ? (
+                <Pressable
+                  onPress={handleAddImages}
+                  disabled={busy}
+                  style={({ pressed }) => [
+                    styles.addImagesButton,
+                    pressed && styles.addImagesButtonPressed,
+                    busy && styles.addImagesButtonDisabled,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add photos">
+                  <Text style={styles.addImagesLabel}>
+                    {pickingImages ? 'Opening photos…' : 'Add photos'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <Text style={styles.fieldLabel}>Reply email (optional)</Text>
+              <Text style={styles.fieldHint}>If you'd like a reply</Text>
+              <TextInput
+                value={replyEmail}
+                onChangeText={setReplyEmail}
+                onFocus={() => scrollFormIntoView('bottom')}
+                placeholder="you@example.com"
+                placeholderTextColor={theme.colors.text.tertiary}
+                style={styles.input}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!busy}
+              />
+
+              {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+
+              <View style={styles.actions}>
+                <Pressable
+                  onPress={() => router.back()}
+                  disabled={busy}
+                  style={styles.cancelButton}>
+                  <Text style={styles.cancelLabel}>Cancel</Text>
+                </Pressable>
+                <QuickActionButton label="Send" onPress={handleSubmit} disabled={busy} flex />
+              </View>
+            </Card>
+          </View>
+        </KeyboardAwareScrollView>
+      )}
     </Screen>
   );
 }
@@ -203,6 +250,41 @@ export default function FeedbackScreen() {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: theme.spacing[8],
+  },
+  centeredState: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing[4],
+  },
+  stateCard: {
+    alignItems: 'center',
+    gap: theme.spacing[4],
+    marginHorizontal: 0,
+    marginBottom: 0,
+    paddingVertical: theme.spacing[8],
+  },
+  stateMessage: {
+    fontSize: theme.font.sizes.body,
+    color: theme.colors.text.secondary,
+    textAlign: 'center',
+  },
+  successIconWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: {
+    fontSize: theme.font.sizes.section,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.text.primary,
+    textAlign: 'center',
+    marginBottom: theme.spacing[2],
+  },
+  successSubtitle: {
+    fontSize: theme.font.sizes.body,
+    color: theme.colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: theme.spacing[2],
   },
   privacyCopy: {
     fontSize: theme.font.sizes.body,
@@ -291,11 +373,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: theme.font.sizes.meta,
     color: theme.colors.destructive,
-    marginBottom: theme.spacing[3],
-  },
-  successText: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.success,
     marginBottom: theme.spacing[3],
   },
   actions: {
