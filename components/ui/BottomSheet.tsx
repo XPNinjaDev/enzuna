@@ -2,6 +2,7 @@ import {
   Modal,
   Pressable,
   StyleSheet,
+  View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -44,18 +45,16 @@ export function BottomSheet({
 
   return (
     <Modal visible={visible} transparent animationType={animationType} onRequestClose={onClose}>
-      <Pressable
+      <View
         style={[
           styles.backdrop,
           backdropPaddingBottom > 0 ? { paddingBottom: backdropPaddingBottom } : null,
-        ]}
-        onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { paddingBottom: sheetPaddingBottom }, sheetStyle]}
-          onPress={(event) => event.stopPropagation()}>
+        ]}>
+        <Pressable style={styles.backdropPressable} onPress={onClose} accessibilityRole="button" />
+        <View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }, sheetStyle]}>
           {children}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -65,6 +64,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'flex-end',
+  },
+  backdropPressable: {
+    ...StyleSheet.absoluteFillObject,
   },
   sheet: {
     backgroundColor: theme.colors.surface,

@@ -77,6 +77,7 @@ function WheelColumn<T>({ data, selectedIndex, onSelect, label, flex = 1 }: Whee
     <View style={[styles.wheelColumn, { flex }]}>
       <FlatList
         ref={listRef}
+        style={styles.wheelList}
         data={data}
         keyExtractor={(_, index) => String(index)}
         renderItem={renderItem}
@@ -179,6 +180,9 @@ const styles = StyleSheet.create({
   },
   wheelColumn: {
     height: PICKER_HEIGHT,
+  },
+  wheelList: {
+    flex: 1,
   },
   wheelContent: {
     paddingVertical: WHEEL_PAD,
