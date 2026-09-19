@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
+import { runImportFlow } from '@/lib/backup/flow';
 import { completeOnboarding } from '@/lib/onboarding';
 
 function ProgressDots({ step }: { step: number }) {
@@ -22,6 +25,21 @@ function ProgressDots({ step }: { step: number }) {
 
 export default function WelcomeOnboardingScreen() {
   const router = useRouter();
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  useTrackOnboardingStep('welcome');
+
+  async function handleRestoreFromBackup() {
+    if (restoreBusy) return;
+    setRestoreBusy(true);
+    try {
+      const restored = await runImportFlow();
+      if (restored) {
+        router.push('/onboarding/contacts');
+      }
+    } finally {
+      setRestoreBusy(false);
+    }
+  }
 
   return (
     <Screen>
@@ -46,6 +64,11 @@ export default function WelcomeOnboardingScreen() {
 
       <View style={styles.actions}>
         <QuickActionButton label="Continue" onPress={() => router.push('/onboarding/contacts')} />
+        <Pressable onPress={handleRestoreFromBackup} disabled={restoreBusy}>
+          <Text style={[styles.secondaryAction, restoreBusy && styles.secondaryActionDisabled]}>
+            Restore from backup
+          </Text>
+        </Pressable>
         <Pressable onPress={() => completeOnboarding()}>
           <Text style={styles.secondaryAction}>Not now</Text>
         </Pressable>
@@ -125,5 +148,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: theme.colors.text.tertiary,
     fontSize: theme.font.sizes.subhead,
+  },
+  secondaryActionDisabled: {
+    opacity: 0.5,
   },
 });

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 
+import { initSentry, Sentry } from '@/lib/analytics/sentry';
+import { AnalyticsProvider } from '@/components/analytics/AnalyticsProvider';
 import { DatabaseProvider } from '@/contexts/DatabaseContext';
 import { theme } from '@/constants/theme';
 import {
@@ -16,9 +18,11 @@ import { isOnboardingComplete } from '@/lib/storage';
 
 export { ErrorBoundary } from 'expo-router';
 
+initSentry();
+
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function RootLayout() {
   const [bootstrapped, setBootstrapped] = useState(false);
   const router = useRouter();
   const segments = useSegments();
@@ -68,56 +72,58 @@ export default function RootLayout() {
     syncOnboardingRoute().catch(console.error);
   }, [bootstrapped, router, segments]);
 
-  if (!bootstrapped) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator color={theme.colors.accent} />
-      </View>
-    );
-  }
-
   return (
-    <DatabaseProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="person/[id]"
-          options={{
-            headerShown: true,
-            headerTitle: '',
-            headerBackTitle: 'People',
-            headerTintColor: theme.colors.accent,
-            headerStyle: { backgroundColor: theme.colors.background },
-            headerShadowVisible: false,
-          }}
-        />
-        <Stack.Screen
-          name="person/recurrence"
-          options={{
-            headerShown: true,
-            headerTitle: 'Custom recurrence',
-            headerBackTitle: 'Back',
-            headerTintColor: theme.colors.accent,
-            headerStyle: { backgroundColor: theme.colors.background },
-            headerShadowVisible: false,
-          }}
-        />
-        <Stack.Screen
-          name="feedback"
-          options={{
-            headerShown: true,
-            headerTitle: 'Send feedback',
-            headerBackTitle: 'Settings',
-            headerTintColor: theme.colors.accent,
-            headerStyle: { backgroundColor: theme.colors.background },
-            headerShadowVisible: false,
-          }}
-        />
-      </Stack>
-    </DatabaseProvider>
+    <AnalyticsProvider>
+      {!bootstrapped ? (
+        <View style={styles.loader}>
+          <ActivityIndicator color={theme.colors.accent} />
+        </View>
+      ) : (
+        <DatabaseProvider>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="person/[id]"
+              options={{
+                headerShown: true,
+                headerTitle: '',
+                headerBackTitle: 'People',
+                headerTintColor: theme.colors.accent,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerShadowVisible: false,
+              }}
+            />
+            <Stack.Screen
+              name="person/recurrence"
+              options={{
+                headerShown: true,
+                headerTitle: 'Custom recurrence',
+                headerBackTitle: 'Back',
+                headerTintColor: theme.colors.accent,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerShadowVisible: false,
+              }}
+            />
+            <Stack.Screen
+              name="feedback"
+              options={{
+                headerShown: true,
+                headerTitle: 'Send feedback',
+                headerBackTitle: 'Settings',
+                headerTintColor: theme.colors.accent,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerShadowVisible: false,
+              }}
+            />
+          </Stack>
+        </DatabaseProvider>
+      )}
+    </AnalyticsProvider>
   );
 }
+
+export default Sentry.wrap(RootLayout);
 
 const styles = StyleSheet.create({
   loader: {

@@ -1,0 +1,204 @@
+import type * as SQLite from 'expo-sqlite';
+
+import { getDatabase } from '@/lib/database';
+import { SCHEMA_VERSION } from '@/lib/database/schema';
+
+import {
+  deviceContactToRelinkTarget,
+  matchImportedContacts,
+  type RelinkDeviceContact,
+  type RelinkImportedContact,
+  type RelinkUpdate,
+} from './relink';
+import { TABLE_COLUMNS, type BackupRow, type BackupTableName, type EnzunaBackup } from './types';
+
+const DEFAULT_APP_SETTINGS: Array<[string, string]> = [
+  ['check_in_interval_months', '3'],
+  ['notify_birthdays', '1'],
+  ['notify_check_ins', '1'],
+  ['notify_anniversaries', '1'],
+  ['notification_hour', '9'],
+  ['notification_minute', '0'],
+];
+
+const INSERT_ORDER: BackupTableName[] = [
+  'contacts',
+  'person_profiles',
+  'related_people',
+  'preferences',
+  'follow_ups',
+  'life_events',
+  'app_settings',
+  'today_dismissals',
+];
+
+const NUMERIC_DEFAULTS: Partial<Record<BackupTableName, Record<string, number>>> = {
+  person_profiles: { check_in_muted: 0 },
+  related_people: { sort_order: 0 },
+  preferences: { sort_order: 0 },
+  follow_ups: {
+    reminder_scheduled: 0,
+    completed: 0,
+    sort_order: 0,
+    recurrence_interval: 1,
+  },
+  life_events: { follow_up_enabled: 0, sort_order: 0 },
+};
+
+function sqlValue(
+  row: BackupRow,
+  column: string,
+  table: BackupTableName,
+): string | number | null {
+  const raw = row[column];
+  if (raw === undefined || raw === null) {
+    return NUMERIC_DEFAULTS[table]?.[column] ?? null;
+  }
+  if (typeof raw === 'string' || typeof raw === 'number') return raw;
+  if (typeof raw === 'boolean') return raw ? 1 : 0;
+  return NUMERIC_DEFAULTS[table]?.[column] ?? null;
+}
+
+function insertSql(table: BackupTableName): string {
+  const columns = TABLE_COLUMNS[table];
+  const placeholders = columns.map(() => '?').join(', ');
+  return `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`;
+}
+
+async function insertRows(
+  db: SQLite.SQLiteDatabase,
+  table: BackupTableName,
+  rows: BackupRow[],
+): Promise<void> {
+  const sql = insertSql(table);
+  const columns = TABLE_COLUMNS[table];
+  for (const row of rows) {
+    const values = columns.map((column) => sqlValue(row, column, table));
+    await db.runAsync(sql, ...values);
+  }
+}
+
+export async function replaceDatabaseFromBackup(backup: EnzunaBackup): Promise<void> {
+  if (backup.schemaVersion > SCHEMA_VERSION) {
+    throw new Error('This backup was made with a newer version of Enzuna.');
+  }
+
+  const db = await getDatabase();
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM today_dismissals');
+    await db.runAsync('DELETE FROM app_settings');
+    await db.runAsync('DELETE FROM follow_ups');
+    await db.runAsync('DELETE FROM preferences');
+    await db.runAsync('DELETE FROM related_people');
+    await db.runAsync('DELETE FROM life_events');
+    await db.runAsync('DELETE FROM person_profiles');
+    await db.runAsync('DELETE FROM contacts');
+
+    for (const table of INSERT_ORDER) {
+      await insertRows(db, table, backup.tables[table]);
+    }
+
+    for (const [key, value] of DEFAULT_APP_SETTINGS) {
+      await db.runAsync('INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)', key, value);
+    }
+  });
+}
+
+type ContactRelinkRow = {
+  id: string;
+  device_contact_id: string;
+  display_name: string;
+  phone: string | null;
+  email: string | null;
+  phones_json: string | null;
+  emails_json: string | null;
+};
+
+async function loadImportedContactsForRelink(db: SQLite.SQLiteDatabase): Promise<RelinkImportedContact[]> {
+  const rows = await db.getAllAsync<ContactRelinkRow>(
+    `SELECT id, device_contact_id, display_name, phone, email, phones_json, emails_json FROM contacts`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    deviceContactId: row.device_contact_id,
+    displayName: row.display_name,
+    phone: row.phone,
+    email: row.email,
+    phonesJson: row.phones_json,
+    emailsJson: row.emails_json,
+  }));
+}
+
+async function applyRelinkUpdates(db: SQLite.SQLiteDatabase, updates: RelinkUpdate[]): Promise<void> {
+  if (updates.length === 0) return;
+
+  const changing = updates.filter((update) => !update.deviceContactId.startsWith('relink-tmp-'));
+
+  await db.withTransactionAsync(async () => {
+    for (const update of changing) {
+      await db.runAsync(
+        `UPDATE contacts
+         SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+        `relink-tmp-${update.contactId}`,
+        update.photoUri,
+        update.contactId,
+      );
+    }
+
+    for (const update of changing) {
+      await db.runAsync(
+        `UPDATE contacts
+         SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
+         WHERE id = ?`,
+        update.deviceContactId,
+        update.photoUri,
+        update.contactId,
+      );
+    }
+  });
+}
+
+export async function applyContactRelinkFromDeviceData(
+  db: SQLite.SQLiteDatabase,
+  deviceContacts: RelinkDeviceContact[],
+): Promise<number> {
+  if (deviceContacts.length === 0) return 0;
+  const imported = await loadImportedContactsForRelink(db);
+  if (imported.length === 0) return 0;
+  const updates = matchImportedContacts(imported, deviceContacts);
+  await applyRelinkUpdates(db, updates);
+  return updates.length;
+}
+
+export async function relinkContactsToDevice(): Promise<number> {
+  try {
+    const ContactsModule = await import('expo-contacts');
+    const permission = await ContactsModule.getPermissionsAsync();
+    if (permission.status !== 'granted') return 0;
+
+    const { data } = await ContactsModule.getContactsAsync({
+      fields: [
+        ContactsModule.Fields.FirstName,
+        ContactsModule.Fields.MiddleName,
+        ContactsModule.Fields.LastName,
+        ContactsModule.Fields.PhoneNumbers,
+        ContactsModule.Fields.Emails,
+        ContactsModule.Fields.Image,
+      ],
+    });
+
+    const deviceContacts: RelinkDeviceContact[] = [];
+    for (const contact of data) {
+      const target = deviceContactToRelinkTarget(contact);
+      if (target) deviceContacts.push(target);
+    }
+
+    const db = await getDatabase();
+    return applyContactRelinkFromDeviceData(db, deviceContacts);
+  } catch (error) {
+    console.error(error);
+    return 0;
+  }
+}

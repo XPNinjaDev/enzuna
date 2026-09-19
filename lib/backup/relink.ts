@@ -1,0 +1,218 @@
+import {
+  emailsFromDevice,
+  normalizePhoneDigits,
+  parseJsonArray,
+  phonesFromDevice,
+  type StoredEmail,
+  type StoredPhone,
+} from '@/lib/utils/contact-sync';
+
+export type RelinkDeviceContact = {
+  id: string;
+  displayName: string;
+  phones: string[];
+  emails: string[];
+  photoUri: string | null;
+};
+
+export type RelinkImportedContact = {
+  id: string;
+  deviceContactId: string;
+  displayName: string;
+  phone: string | null;
+  email: string | null;
+  phonesJson: string | null;
+  emailsJson: string | null;
+};
+
+export type RelinkUpdate = {
+  contactId: string;
+  deviceContactId: string;
+  photoUri: string | null;
+};
+
+type DeviceContactLike = {
+  id?: string;
+  name?: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  phoneNumbers?: { label?: string; number?: string; isPrimary?: boolean; id?: string }[];
+  emails?: { label?: string; email?: string; isPrimary?: boolean; id?: string }[];
+  image?: { uri?: string };
+};
+
+function trimName(value: string | undefined): string {
+  return value?.trim() ?? '';
+}
+
+export function deviceDisplayName(contact: DeviceContactLike): string {
+  const structured = [contact.firstName, contact.middleName, contact.lastName]
+    .map((part) => trimName(part))
+    .filter(Boolean)
+    .join(' ');
+  if (structured) return structured;
+  return trimName(contact.name);
+}
+
+export function deviceContactToRelinkTarget(contact: DeviceContactLike): RelinkDeviceContact | null {
+  const id = contact.id?.trim();
+  if (!id) return null;
+  const displayName = deviceDisplayName(contact);
+  if (!displayName) return null;
+  return {
+    id,
+    displayName,
+    phones: phonesFromDevice(contact.phoneNumbers).map((phone) => phone.number),
+    emails: emailsFromDevice(contact.emails).map((email) => email.email),
+    photoUri: contact.image?.uri?.trim() || null,
+  };
+}
+
+function normalizeEmail(value: string | null | undefined): string | null {
+  const trimmed = value?.trim().toLowerCase();
+  return trimmed ? trimmed : null;
+}
+
+function normalizeName(value: string | null | undefined): string | null {
+  const trimmed = value?.trim().toLowerCase().replace(/\s+/g, ' ');
+  return trimmed ? trimmed : null;
+}
+
+function importedPhoneNumbers(contact: RelinkImportedContact): string[] {
+  const fromJson = parseJsonArray<StoredPhone>(contact.phonesJson).map((phone) => phone.number);
+  return [...fromJson, contact.phone].filter((value): value is string => Boolean(value?.trim()));
+}
+
+function importedEmails(contact: RelinkImportedContact): string[] {
+  const fromJson = parseJsonArray<StoredEmail>(contact.emailsJson).map((email) => email.email);
+  return [...fromJson, contact.email].filter((value): value is string => Boolean(value?.trim()));
+}
+
+function uniqueIndex(entries: { key: string; contact: RelinkDeviceContact }[]): Map<string, RelinkDeviceContact> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    counts.set(entry.key, (counts.get(entry.key) ?? 0) + 1);
+  }
+
+  const index = new Map<string, RelinkDeviceContact>();
+  for (const entry of entries) {
+    if ((counts.get(entry.key) ?? 0) !== 1) continue;
+    index.set(entry.key, entry.contact);
+  }
+  return index;
+}
+
+function phoneDigits(value: string): string {
+  return normalizePhoneDigits(value).replace(/^\+/, '');
+}
+
+export function phonesMatch(a: string, b: string): boolean {
+  const left = phoneDigits(a);
+  const right = phoneDigits(b);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (left.length >= 7 && right.length >= 7) {
+    return left.endsWith(right) || right.endsWith(left);
+  }
+  return false;
+}
+
+function uniquePhoneMatch(
+  importedPhones: string[],
+  deviceContacts: RelinkDeviceContact[],
+  claimed: Set<string>,
+): RelinkDeviceContact | null {
+  let match: RelinkDeviceContact | null = null;
+  for (const device of deviceContacts) {
+    if (claimed.has(device.id)) continue;
+    const overlaps = device.phones.some((devicePhone) =>
+      importedPhones.some((importedPhone) => phonesMatch(importedPhone, devicePhone)),
+    );
+    if (!overlaps) continue;
+    if (match) return null;
+    match = device;
+  }
+  return match;
+}
+
+export function matchImportedContacts(
+  imported: RelinkImportedContact[],
+  deviceContacts: RelinkDeviceContact[],
+): RelinkUpdate[] {
+  const deviceById = new Map<string, RelinkDeviceContact>();
+  const emailEntries: { key: string; contact: RelinkDeviceContact }[] = [];
+  const nameEntries: { key: string; contact: RelinkDeviceContact }[] = [];
+
+  for (const contact of deviceContacts) {
+    deviceById.set(contact.id, contact);
+    for (const email of contact.emails) {
+      const key = normalizeEmail(email);
+      if (key) emailEntries.push({ key, contact });
+    }
+    const nameKey = normalizeName(contact.displayName);
+    if (nameKey) nameEntries.push({ key: nameKey, contact });
+  }
+
+  const emailIndex = uniqueIndex(emailEntries);
+  const nameIndex = uniqueIndex(nameEntries);
+
+  const claimed = new Set<string>();
+  const updates: RelinkUpdate[] = [];
+  const matchedIds = new Set<string>();
+
+  const claim = (device: RelinkDeviceContact | undefined): RelinkDeviceContact | null => {
+    if (!device || claimed.has(device.id)) return null;
+    claimed.add(device.id);
+    return device;
+  };
+
+  for (const row of imported) {
+    const device = claim(deviceById.get(row.deviceContactId));
+    if (!device) continue;
+    updates.push({
+      contactId: row.id,
+      deviceContactId: device.id,
+      photoUri: device.photoUri,
+    });
+    matchedIds.add(row.id);
+  }
+
+  for (const row of imported) {
+    if (matchedIds.has(row.id)) continue;
+
+    let device: RelinkDeviceContact | null = uniquePhoneMatch(
+      importedPhoneNumbers(row),
+      deviceContacts,
+      claimed,
+    );
+    if (device) {
+      claimed.add(device.id);
+    }
+
+    if (!device) {
+      for (const email of importedEmails(row)) {
+        const key = normalizeEmail(email);
+        if (!key) continue;
+        device = claim(emailIndex.get(key));
+        if (device) break;
+      }
+    }
+
+    if (!device) {
+      const nameKey = normalizeName(row.displayName);
+      if (nameKey) device = claim(nameIndex.get(nameKey));
+    }
+
+    if (!device) continue;
+
+    updates.push({
+      contactId: row.id,
+      deviceContactId: device.id,
+      photoUri: device.photoUri,
+    });
+    matchedIds.add(row.id);
+  }
+
+  return updates;
+}

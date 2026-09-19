@@ -1,3 +1,6 @@
+import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
+import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
+import { deviceContactToRelinkTarget, type RelinkDeviceContact } from '@/lib/backup/relink';
 import { getDatabase } from '@/lib/database';
 import { mapProfileRow, type PersonProfile } from '@/lib/database/profiles';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
@@ -289,11 +292,19 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
 
   const db = await getDatabase();
   const deviceIds = new Set<string>();
+  const relinkTargets: RelinkDeviceContact[] = [];
   let syncedCount = 0;
+
+  for (const contact of data) {
+    if (contact.id) deviceIds.add(contact.id);
+    const target = deviceContactToRelinkTarget(contact);
+    if (target) relinkTargets.push(target);
+  }
+
+  await applyContactRelinkFromDeviceData(db, relinkTargets);
 
   await db.withTransactionAsync(async () => {
     for (const contact of data) {
-      if (contact.id) deviceIds.add(contact.id);
       const params = deviceContactToUpsertParams(contact);
       if (!params) continue;
       await db.runAsync(UPSERT_CONTACT_SQL, ...params);
@@ -305,12 +316,20 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
   const canPrune = permission.accessPrivileges !== 'limited';
 
   if (canPrune && deviceIds.size > 0) {
-    const localRows = await db.getAllAsync<{ device_contact_id: string }>(
-      'SELECT device_contact_id FROM contacts',
+    const localRows = await db.getAllAsync<{ device_contact_id: string; has_profile: number }>(
+      `SELECT c.device_contact_id,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM person_profiles p WHERE p.contact_id = c.id
+              ) THEN 1 ELSE 0 END AS has_profile
+       FROM contacts c`,
     );
-    const staleIds = localRows
-      .map((row) => row.device_contact_id)
-      .filter((id) => !deviceIds.has(id));
+    const staleIds = staleDeviceContactIdsToPrune(
+      localRows.map((row) => ({
+        deviceContactId: row.device_contact_id,
+        hasProfile: row.has_profile === 1,
+      })),
+      deviceIds,
+    );
 
     if (staleIds.length > 0) {
       await db.withTransactionAsync(async () => {

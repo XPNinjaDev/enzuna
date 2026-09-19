@@ -14,13 +14,23 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback"
+        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_kG3qq4JmvZYnNb8MbZrguk2FMdRYtpMK7ke2GsqJJgTT",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://589906a909db57043189361c55a5389b@o4511915369758720.ingest.de.sentry.io/4511915434573904",
+        "SENTRY_ORG": "enzuna",
+        "SENTRY_PROJECT": "enzuna"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback"
+        "EXPO_PUBLIC_FEEDBACK_API_URL": "https://lpzbeccbzcnchaxebfwt.supabase.co/functions/v1/send-feedback",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_kG3qq4JmvZYnNb8MbZrguk2FMdRYtpMK7ke2GsqJJgTT",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://589906a909db57043189361c55a5389b@o4511915369758720.ingest.de.sentry.io/4511915434573904",
+        "SENTRY_ORG": "enzuna",
+        "SENTRY_PROJECT": "enzuna"
       }
     }
   },

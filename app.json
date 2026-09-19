@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.enzuna.app",
       "buildNumber": "3",
       "infoPlist": {
-        "NSContactsUsageDescription": "Enzuna reads and updates your contacts so phone numbers, emails, work details, and birthdays stay in sync. Nothing is uploaded, ever.",
+        "NSContactsUsageDescription": "Enzuna reads and updates your contacts so phone numbers, emails, work details, and birthdays stay in sync. Contact data stays on your device.",
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
           "fetch",
@@ -23,7 +23,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0A1F44",
+        "backgroundColor": "#0A2344",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -36,7 +36,7 @@
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.enzuna.app",
-      "versionCode": 23
+      "versionCode": 25
     },
     "web": {
       "bundler": "metro",
@@ -51,7 +51,7 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0A1F44"
+          "backgroundColor": "#0A2344"
         }
       ],
       "expo-sqlite",
@@ -67,7 +67,8 @@
           "photosPermission": "Enzuna lets you attach screenshots or photos when sending feedback."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

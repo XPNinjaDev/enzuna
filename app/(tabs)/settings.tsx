@@ -1,10 +1,19 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { usePostHog } from 'posthog-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { NotificationTimeField } from '@/components/ui/NotificationTimeField';
 import { theme } from '@/constants/theme';
+import {
+  getAnalyticsSharingEnabled,
+  setAnalyticsSharingEnabled,
+  setAnalyticsSharingPreference,
+} from '@/lib/analytics/consent';
+import { isSentryEnabled } from '@/lib/analytics/sentry-config';
+import { triggerTestCrash } from '@/lib/analytics/sentry';
+import { runExportFlow, runImportFlow } from '@/lib/backup/flow';
 import {
   CHECK_IN_INTERVAL_OPTIONS,
   formatCheckInInterval,
@@ -18,6 +27,7 @@ import {
 } from '@/lib/database';
 import { getScheduledNotificationCount, rescheduleAllNotifications } from '@/lib/notifications';
 import { updatePendingCheckInSnoozes } from '@/lib/database/profiles';
+import { PRIVACY_POLICY_URL } from '@/lib/constants/links';
 import { resetOnboarding } from '@/lib/storage';
 
 type SettingRow = {
@@ -47,42 +57,47 @@ const NOTIFICATION_SETTINGS: Omit<SettingRow, 'enabled'>[] = [
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const posthog = usePostHog();
   const [rows, setRows] = useState<SettingRow[]>(
     NOTIFICATION_SETTINGS.map((row) => ({ ...row, enabled: true })),
   );
+  const [analyticsSharingEnabled, setAnalyticsSharingEnabledState] = useState(true);
   const [scheduledCount, setScheduledCount] = useState<number | null>(null);
   const [checkInMonths, setCheckInMonths] = useState<CheckInIntervalMonths>(3);
   const [notificationTime, setNotificationTimeState] = useState<NotificationTime>({
     hour: 9,
     minute: 0,
   });
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  const loadSettings = useCallback(async () => {
+    const db = await getDatabase();
+    const [next, interval, time, analyticsEnabled] = await Promise.all([
+      Promise.all(
+        NOTIFICATION_SETTINGS.map(async (row) => {
+          const result = await db.getFirstAsync<{ value: string }>(
+            'SELECT value FROM app_settings WHERE key = ?',
+            row.key,
+          );
+          return { ...row, enabled: result?.value !== '0' };
+        }),
+      ),
+      getCheckInIntervalMonths(),
+      getNotificationTime(),
+      getAnalyticsSharingEnabled(),
+    ]);
+    setRows(next);
+    setCheckInMonths(interval as CheckInIntervalMonths);
+    setNotificationTimeState(time);
+    setAnalyticsSharingEnabledState(analyticsEnabled);
+  }, []);
 
   useEffect(() => {
-    async function loadSettings() {
-      const db = await getDatabase();
-      const [next, interval, time] = await Promise.all([
-        Promise.all(
-          NOTIFICATION_SETTINGS.map(async (row) => {
-            const result = await db.getFirstAsync<{ value: string }>(
-              'SELECT value FROM app_settings WHERE key = ?',
-              row.key,
-            );
-            return { ...row, enabled: result?.value !== '0' };
-          }),
-        ),
-        getCheckInIntervalMonths(),
-        getNotificationTime(),
-      ]);
-      setRows(next);
-      setCheckInMonths(interval as CheckInIntervalMonths);
-      setNotificationTimeState(time);
-    }
-
     loadSettings();
     getScheduledNotificationCount()
       .then(setScheduledCount)
       .catch(() => setScheduledCount(null));
-  }, []);
+  }, [loadSettings]);
 
   async function toggleSetting(key: string, enabled: boolean) {
     const db = await getDatabase();
@@ -104,12 +119,45 @@ export default function SettingsScreen() {
     setScheduledCount(count);
   }
 
+  async function toggleAnalyticsSharing(enabled: boolean) {
+    setAnalyticsSharingEnabledState(enabled);
+    if (posthog) {
+      await setAnalyticsSharingPreference(posthog, enabled);
+      return;
+    }
+    await setAnalyticsSharingEnabled(enabled);
+  }
+
   async function updateNotificationTime(hour: number, minute: number) {
     setNotificationTimeState({ hour, minute });
     await setNotificationTime(hour, minute);
     await rescheduleAllNotifications();
     const count = await getScheduledNotificationCount();
     setScheduledCount(count);
+  }
+
+  async function handleExportNotebook() {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      await runExportFlow();
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleImportNotebook() {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const restored = await runImportFlow();
+      if (!restored) return;
+      await loadSettings();
+      const count = await getScheduledNotificationCount();
+      setScheduledCount(count);
+    } finally {
+      setBackupBusy(false);
+    }
   }
 
   return (
@@ -172,6 +220,47 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
+          <Text style={styles.cardTitle}>Your data</Text>
+          <Text style={styles.backupCopy}>
+            Save a backup file you control. It stays on this device until you choose where to send
+            it.
+          </Text>
+          <Pressable
+            onPress={handleExportNotebook}
+            disabled={backupBusy}
+            style={({ pressed }) => [
+              styles.linkRow,
+              styles.linkRowBorder,
+              pressed && styles.linkRowPressed,
+              backupBusy && styles.linkRowDisabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Export notebook">
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Export notebook</Text>
+              <Text style={styles.linkSubtitle}>Save contacts and notes to a file.</Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleImportNotebook}
+            disabled={backupBusy}
+            style={({ pressed }) => [
+              styles.linkRow,
+              pressed && styles.linkRowPressed,
+              backupBusy && styles.linkRowDisabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Import notebook">
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Import notebook</Text>
+              <Text style={styles.linkSubtitle}>Replace this device's notebook with a backup.</Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
+        </Card>
+
+        <Card>
           <Text style={styles.cardTitle}>Feedback</Text>
           <Pressable
             onPress={() => router.push('/feedback')}
@@ -191,12 +280,40 @@ export default function SettingsScreen() {
         <Card>
           <Text style={styles.cardTitle}>About & privacy</Text>
           <Text style={styles.privacyCopy}>
-            Everything you write stays on this device. No account, no cloud, no tracking. This is
-            your notebook, nobody else's.
+            Your notebook stays on this device. No account, no ads. Contact and relationship
+            information is not uploaded by the core notebook features. If you export a backup, you
+            choose where that file goes.
           </Text>
           <Text style={styles.privacyNote}>
-            Feedback is sent to our team over the internet. Everything else stays on this device.
+            Enzuna collects anonymous usage statistics to improve the app (on by default; turn off
+            below). Production builds automatically send crash reports to help fix defects. Feedback
+            and online place search send data only when you use those features.
           </Text>
+          <View style={[styles.settingRow, styles.analyticsRow]}>
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Share anonymous usage statistics</Text>
+              <Text style={styles.analyticsSubtitle}>
+                Screen views and feature usage only. No contact names, notes, or search queries.
+              </Text>
+            </View>
+            <Switch
+              value={analyticsSharingEnabled}
+              onValueChange={toggleAnalyticsSharing}
+              trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
+          <Pressable
+            onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+            style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
+            accessibilityRole="link"
+            accessibilityLabel="Privacy policy">
+            <View style={styles.settingCopy}>
+              <Text style={styles.settingTitle}>Privacy policy</Text>
+              <Text style={styles.linkSubtitle}>Full details at enzuna.app/privacy</Text>
+            </View>
+            <Text style={styles.linkChevron}>›</Text>
+          </Pressable>
           <View style={styles.pillRow}>
             <View style={styles.pill}>
               <Text style={styles.pillText}>Device only</Text>
@@ -213,9 +330,20 @@ export default function SettingsScreen() {
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled
           </Text>
         ) : null}
-        <Text style={styles.devAction} onPress={() => resetOnboarding().then(() => router.replace('/onboarding/welcome'))}>
-          Reset onboarding (dev)
-        </Text>
+        {__DEV__ ? (
+          <>
+            <Text
+              style={styles.devAction}
+              onPress={() => resetOnboarding().then(() => router.replace('/onboarding/welcome'))}>
+              Reset onboarding (dev)
+            </Text>
+            {isSentryEnabled() ? (
+              <Text style={styles.devAction} onPress={triggerTestCrash}>
+                Send Sentry test crash
+              </Text>
+            ) : null}
+          </>
+        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -254,6 +382,12 @@ const styles = StyleSheet.create({
   settingSubtitle: {
     fontSize: theme.font.sizes.meta,
     color: theme.colors.text.secondary,
+    marginBottom: theme.spacing[3],
+  },
+  backupCopy: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    lineHeight: 20,
     marginBottom: theme.spacing[3],
   },
   timeSetting: {
@@ -307,6 +441,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: theme.spacing[3],
   },
+  analyticsRow: {
+    marginBottom: theme.spacing[3],
+    paddingBottom: theme.spacing[3],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  analyticsSubtitle: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    lineHeight: 20,
+  },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -314,8 +459,17 @@ const styles = StyleSheet.create({
     gap: theme.spacing[3],
     paddingVertical: theme.spacing[1],
   },
+  linkRowBorder: {
+    paddingBottom: theme.spacing[3],
+    marginBottom: theme.spacing[3],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
   linkRowPressed: {
     opacity: 0.85,
+  },
+  linkRowDisabled: {
+    opacity: 0.5,
   },
   linkSubtitle: {
     fontSize: theme.font.sizes.meta,
