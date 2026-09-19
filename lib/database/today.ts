@@ -92,11 +92,6 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   const todayMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
   const checkInMonths = await getCheckInIntervalMonths();
-
-  const weekAhead = new Date(now);
-  weekAhead.setDate(weekAhead.getDate() + 7);
-  const weekAheadIso = `${weekAhead.getFullYear()}-${String(weekAhead.getMonth() + 1).padStart(2, '0')}-${String(weekAhead.getDate()).padStart(2, '0')}`;
-
   const todayIso = todayIsoDate();
 
   const [birthdayRows, anniversaryRows, followUpRows, completedFollowUpRows, profileRows] =
@@ -157,7 +152,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
          AND f.due_date IS NOT NULL
          AND f.due_date <= ?
        ORDER BY f.due_date ASC`,
-      weekAheadIso,
+      todayIso,
     ),
     db.getAllAsync<
       ContactNameRow & {
