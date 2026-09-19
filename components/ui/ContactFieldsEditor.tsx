@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
@@ -11,10 +12,13 @@ import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
 type ContactFieldsEditorProps = {
   contact: ContactRow;
   onChange: (next: ContactRow) => void;
+  onPersist: (next?: ContactRow) => void;
   onEditInContacts: () => void;
   onSaveBirthday: (
     value: { day: number; month: number; year: number | null } | null,
   ) => void | Promise<void>;
+  committedPhoneCount: number;
+  committedEmailCount: number;
 };
 
 function ReadOnlyRow({ label, value }: { label: string; value: string }) {
@@ -28,11 +32,25 @@ function ReadOnlyRow({ label, value }: { label: string; value: string }) {
 
 function PhoneListEditor({
   items,
+  committedCount,
+  contact,
   onChange,
+  onPersist,
 }: {
   items: StoredPhone[];
+  committedCount: number;
+  contact: ContactRow;
   onChange: (items: StoredPhone[]) => void;
+  onPersist: (next?: ContactRow) => void;
 }) {
+  const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
+
+  const withPhones = (phones: StoredPhone[]): ContactRow => ({
+    ...contact,
+    phones,
+    phone: phones[0]?.number ?? null,
+  });
+
   const updateItem = (index: number, field: 'label' | 'value', text: string) => {
     onChange(
       items.map((phone, itemIndex) => {
@@ -40,6 +58,18 @@ function PhoneListEditor({
         return field === 'label' ? { ...phone, label: text } : { ...phone, number: text };
       }),
     );
+  };
+
+  const persistAfterBlur = () => {
+    const cleaned = items.filter(
+      (item, index) => index < committedCount || item.number.trim().length > 0,
+    );
+    if (cleaned.length !== items.length) {
+      onChange(cleaned);
+      onPersist(withPhones(cleaned));
+      return;
+    }
+    onPersist();
   };
 
   return (
@@ -50,32 +80,65 @@ function PhoneListEditor({
             <InlineInput
               value={item.label}
               onChangeText={(text) => updateItem(index, 'label', text)}
+              onBlur={persistAfterBlur}
               placeholder="Label"
               style={styles.labelInput}
             />
             <InlineInput
               value={item.number}
               onChangeText={(text) => updateItem(index, 'value', text)}
+              onBlur={persistAfterBlur}
+              autoFocus={focusNewIndex === index}
+              onFocus={() => {
+                if (focusNewIndex === index) setFocusNewIndex(null);
+              }}
               placeholder="Phone number"
             />
           </View>
-          {items.length > 1 ? (
-            <RemoveButton onPress={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} />
+          {items.length > 1 && index < committedCount ? (
+            <RemoveButton
+              onPress={() => {
+                const next = items.filter((_, itemIndex) => itemIndex !== index);
+                onChange(next);
+                onPersist(withPhones(next));
+              }}
+            />
           ) : null}
         </View>
       ))}
-      <DashedAddButton label="+ Add phone number" onPress={() => onChange([...items, { label: 'mobile', number: '' }])} />
+      <DashedAddButton
+        label="+ Add phone number"
+        onPress={() => {
+          const next = [...items, { label: 'mobile', number: '' }];
+          onChange(next);
+          setFocusNewIndex(next.length - 1);
+        }}
+      />
     </View>
   );
 }
 
 function EmailListEditor({
   items,
+  committedCount,
+  contact,
   onChange,
+  onPersist,
 }: {
   items: StoredEmail[];
+  committedCount: number;
+  contact: ContactRow;
   onChange: (items: StoredEmail[]) => void;
+  onPersist: (next?: ContactRow) => void;
 }) {
+  const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
+
+  const withEmails = (emails: StoredEmail[]): ContactRow => ({
+    ...contact,
+    emails,
+    email: emails[0]?.email ?? null,
+  });
+
   const updateItem = (index: number, field: 'label' | 'value', text: string) => {
     onChange(
       items.map((email, itemIndex) => {
@@ -83,6 +146,18 @@ function EmailListEditor({
         return field === 'label' ? { ...email, label: text } : { ...email, email: text };
       }),
     );
+  };
+
+  const persistAfterBlur = () => {
+    const cleaned = items.filter(
+      (item, index) => index < committedCount || item.email.trim().length > 0,
+    );
+    if (cleaned.length !== items.length) {
+      onChange(cleaned);
+      onPersist(withEmails(cleaned));
+      return;
+    }
+    onPersist();
   };
 
   return (
@@ -93,21 +168,40 @@ function EmailListEditor({
             <InlineInput
               value={item.label}
               onChangeText={(text) => updateItem(index, 'label', text)}
+              onBlur={persistAfterBlur}
               placeholder="Label"
               style={styles.labelInput}
             />
             <InlineInput
               value={item.email}
               onChangeText={(text) => updateItem(index, 'value', text)}
+              onBlur={persistAfterBlur}
+              autoFocus={focusNewIndex === index}
+              onFocus={() => {
+                if (focusNewIndex === index) setFocusNewIndex(null);
+              }}
               placeholder="Email address"
             />
           </View>
-          {items.length > 1 ? (
-            <RemoveButton onPress={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} />
+          {items.length > 1 && index < committedCount ? (
+            <RemoveButton
+              onPress={() => {
+                const next = items.filter((_, itemIndex) => itemIndex !== index);
+                onChange(next);
+                onPersist(withEmails(next));
+              }}
+            />
           ) : null}
         </View>
       ))}
-      <DashedAddButton label="+ Add email address" onPress={() => onChange([...items, { label: 'home', email: '' }])} />
+      <DashedAddButton
+        label="+ Add email address"
+        onPress={() => {
+          const next = [...items, { label: 'home', email: '' }];
+          onChange(next);
+          setFocusNewIndex(next.length - 1);
+        }}
+      />
     </View>
   );
 }
@@ -115,17 +209,26 @@ function EmailListEditor({
 function MultiValueEditor({
   kind,
   items,
+  committedCount,
+  contact,
   onChange,
+  onPersist,
 }: {
   kind: 'phone' | 'email';
   items: StoredPhone[] | StoredEmail[];
+  committedCount: number;
+  contact: ContactRow;
   onChange: (items: StoredPhone[] | StoredEmail[]) => void;
+  onPersist: (next?: ContactRow) => void;
 }) {
   if (kind === 'phone') {
     return (
       <PhoneListEditor
         items={items as StoredPhone[]}
+        committedCount={committedCount}
+        contact={contact}
         onChange={onChange as (next: StoredPhone[]) => void}
+        onPersist={onPersist}
       />
     );
   }
@@ -133,7 +236,10 @@ function MultiValueEditor({
   return (
     <EmailListEditor
       items={items as StoredEmail[]}
+      committedCount={committedCount}
+      contact={contact}
       onChange={onChange as (next: StoredEmail[]) => void}
+      onPersist={onPersist}
     />
   );
 }
@@ -141,8 +247,11 @@ function MultiValueEditor({
 export function ContactFieldsEditor({
   contact,
   onChange,
+  onPersist,
   onEditInContacts,
   onSaveBirthday,
+  committedPhoneCount,
+  committedEmailCount,
 }: ContactFieldsEditorProps) {
   const hasReadOnlyExtras =
     Boolean(contact.department) ||
@@ -162,6 +271,8 @@ export function ContactFieldsEditor({
                 ? [{ label: 'mobile', number: contact.phone }]
                 : []
           }
+          committedCount={committedPhoneCount}
+          contact={contact}
           onChange={(phones) =>
             onChange({
               ...contact,
@@ -169,6 +280,7 @@ export function ContactFieldsEditor({
               phone: (phones as StoredPhone[])[0]?.number ?? null,
             })
           }
+          onPersist={onPersist}
         />
       </FieldLabel>
 
@@ -182,6 +294,8 @@ export function ContactFieldsEditor({
                 ? [{ label: 'home', email: contact.email }]
                 : []
           }
+          committedCount={committedEmailCount}
+          contact={contact}
           onChange={(emails) =>
             onChange({
               ...contact,
@@ -189,6 +303,7 @@ export function ContactFieldsEditor({
               email: (emails as StoredEmail[])[0]?.email ?? null,
             })
           }
+          onPersist={onPersist}
         />
       </FieldLabel>
 
@@ -196,6 +311,7 @@ export function ContactFieldsEditor({
         <InlineInput
           value={contact.jobTitle ?? ''}
           onChangeText={(text) => onChange({ ...contact, jobTitle: text })}
+          onBlur={() => onPersist()}
           placeholder="e.g. Product Manager"
         />
       </FieldLabel>
@@ -204,6 +320,7 @@ export function ContactFieldsEditor({
         <InlineInput
           value={contact.company ?? ''}
           onChangeText={(text) => onChange({ ...contact, company: text })}
+          onBlur={() => onPersist()}
           placeholder="e.g. Acme Inc."
         />
       </FieldLabel>

@@ -33,7 +33,6 @@ import {
   FieldLabel,
   InlineInput,
   RemoveButton,
-  SaveButton,
   SectionCard,
   SubCard,
 } from '@/components/ui/SectionCard';
@@ -265,16 +264,14 @@ function overviewBaseline(profile: FullProfile['profile']): OverviewBaseline {
   };
 }
 
-function personalDetailsDirty(
-  profile: FullProfile['profile'],
-  contact: ContactRow,
-  profileBaseline: PersonalDetailsBaseline,
-  contactBaseline: ContactDetailsBaseline,
-): boolean {
-  return (
-    (profile.relationshipStatus ?? '') !== profileBaseline.relationshipStatus ||
-    contactDetailsDirty(contact, contactBaseline)
-  );
+function displayedPhoneCount(contact: ContactRow): number {
+  if (contact.phones.length > 0) return contact.phones.length;
+  return contact.phone?.trim() ? 1 : 0;
+}
+
+function displayedEmailCount(contact: ContactRow): number {
+  if (contact.emails.length > 0) return contact.emails.length;
+  return contact.email?.trim() ? 1 : 0;
 }
 
 function overviewDirty(profile: FullProfile['profile'], baseline: OverviewBaseline): boolean {
@@ -342,14 +339,16 @@ function PreferencePill({
           style={styles.prefPillInput}
         />
       </View>
-      <Pressable
-        style={styles.prefPillRemove}
-        onPress={onRemove}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`Remove ${pref.value || groupLabel}`}>
-        <Ionicons name="close-circle" size={20} color={theme.colors.text.tertiary} />
-      </Pressable>
+      {!isNew ? (
+        <Pressable
+          style={styles.prefPillRemove}
+          onPress={onRemove}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${pref.value || groupLabel}`}>
+          <Ionicons name="close-circle" size={20} color={theme.colors.text.tertiary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -374,6 +373,12 @@ export default function PersonProfileScreen() {
   const [unsavedRelatedIds, setUnsavedRelatedIds] = useState<Set<string>>(() => new Set());
   const [unsavedPreferenceIds, setUnsavedPreferenceIds] = useState<Set<string>>(() => new Set());
   const [focusPreferenceId, setFocusPreferenceId] = useState<string | null>(null);
+  const [focusRelatedId, setFocusRelatedId] = useState<string | null>(null);
+  const [focusFollowUpId, setFocusFollowUpId] = useState<string | null>(null);
+  const [committedContactCounts, setCommittedContactCounts] = useState({
+    phones: 0,
+    emails: 0,
+  });
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [recurrenceSheetFollowUpId, setRecurrenceSheetFollowUpId] = useState<string | null>(null);
   const [openedPastFollowUpId, setOpenedPastFollowUpId] = useState<string | null>(
@@ -388,6 +393,9 @@ export default function PersonProfileScreen() {
   const contactDetailsBaselineRef = useRef<ContactDetailsBaseline | null>(null);
   const overviewBaselineRef = useRef<OverviewBaseline | null>(null);
   const dataRef = useRef(data);
+  const contactRef = useRef(contact);
+  const unsavedFollowUpIdsRef = useRef(unsavedFollowUpIds);
+  const unsavedRelatedIdsRef = useRef(unsavedRelatedIds);
   const unsavedPreferenceIdsRef = useRef(unsavedPreferenceIds);
   const profileTrackedRef = useRef(false);
   const scrolledToOpenFollowUpRef = useRef<string | null>(null);
@@ -426,8 +434,28 @@ export default function PersonProfileScreen() {
   }, [data]);
 
   useEffect(() => {
+    contactRef.current = contact;
+  }, [contact]);
+
+  useEffect(() => {
+    unsavedFollowUpIdsRef.current = unsavedFollowUpIds;
+  }, [unsavedFollowUpIds]);
+
+  useEffect(() => {
+    unsavedRelatedIdsRef.current = unsavedRelatedIds;
+  }, [unsavedRelatedIds]);
+
+  useEffect(() => {
     unsavedPreferenceIdsRef.current = unsavedPreferenceIds;
   }, [unsavedPreferenceIds]);
+
+  const syncContactBaseline = (row: ContactRow) => {
+    contactDetailsBaselineRef.current = contactDetailsBaseline(row);
+    setCommittedContactCounts({
+      phones: displayedPhoneCount(row),
+      emails: displayedEmailCount(row),
+    });
+  };
 
   const reloadProfileData = useCallback(async () => {
     if (!profileId) return;
@@ -446,7 +474,7 @@ export default function PersonProfileScreen() {
       const refreshedContact = await getContactById(id);
       if (refreshedContact) {
         setContact(refreshedContact);
-        contactDetailsBaselineRef.current = contactDetailsBaseline(refreshedContact);
+        syncContactBaseline(refreshedContact);
       }
     }
   }, [profileId, id]);
@@ -468,7 +496,7 @@ export default function PersonProfileScreen() {
           return;
         }
         setContact(resolved.contact);
-        contactDetailsBaselineRef.current = contactDetailsBaseline(resolved.contact);
+        syncContactBaseline(resolved.contact);
         setProfileId(resolved.profileId);
         setData({
           profile: resolved.profile,
@@ -503,53 +531,122 @@ export default function PersonProfileScreen() {
         .then((row) => {
           if (row) {
             setContact(row);
-            contactDetailsBaselineRef.current = contactDetailsBaseline(row);
+            syncContactBaseline(row);
           }
         })
         .catch(console.error);
     }, [id]),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        void (async () => {
+          for (const relatedId of [...unsavedRelatedIdsRef.current]) {
+            const person = dataRef.current?.relatedPeople.find((p) => p.id === relatedId);
+            if (!person) continue;
+            const hasContent =
+              person.name.trim().length > 0 ||
+              (person.notes ?? '').trim().length > 0 ||
+              person.birthdayDay != null;
+            if (hasContent) {
+              await updateRelatedPerson(relatedId, {
+                name: person.name,
+                notes: person.notes ?? '',
+              });
+              continue;
+            }
+            await deleteRelatedPerson(relatedId);
+          }
+          for (const followUpId of [...unsavedFollowUpIdsRef.current]) {
+            const item = dataRef.current?.followUps.find((f) => f.id === followUpId);
+            if (!item) continue;
+            const hasContent = item.description.trim().length > 0 || Boolean(item.dueDate);
+            if (hasContent) {
+              await updateFollowUp(followUpId, { description: item.description });
+              continue;
+            }
+            await deleteFollowUp(followUpId);
+          }
+        })();
+      };
+    }, []),
+  );
+
+  const updateData = (updater: (prev: FullProfile) => FullProfile) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      dataRef.current = next;
+      return next;
+    });
+  };
+
   const saveField = async (fields: Parameters<typeof updateProfileFields>[1]) => {
     if (!profileId) return;
     await updateProfileFields(profileId, fields);
-    await reloadProfileData();
+    if (fields.relationshipStatus !== undefined && personalDetailsBaselineRef.current) {
+      personalDetailsBaselineRef.current = {
+        ...personalDetailsBaselineRef.current,
+        relationshipStatus: fields.relationshipStatus ?? '',
+      };
+    }
+    if (overviewBaselineRef.current) {
+      overviewBaselineRef.current = {
+        howWeMet:
+          fields.howWeMet !== undefined
+            ? (fields.howWeMet ?? '')
+            : overviewBaselineRef.current.howWeMet,
+        lastMetNote:
+          fields.lastMetNote !== undefined
+            ? (fields.lastMetNote ?? '')
+            : overviewBaselineRef.current.lastMetNote,
+        freeformNotes:
+          fields.freeformNotes !== undefined
+            ? (fields.freeformNotes ?? '')
+            : overviewBaselineRef.current.freeformNotes,
+      };
+    }
   };
 
-  const savePersonalDetails = async () => {
-    if (!data || !contact) return;
+  const saveContactDetails = async (source?: ContactRow) => {
+    const current = source ?? contactRef.current;
+    if (!current || !contactDetailsBaselineRef.current) return;
 
     const phones =
-      contact.phones.length > 0
-        ? contact.phones
-        : contact.phone
-          ? [{ label: 'mobile', number: contact.phone, isPrimary: true }]
+      current.phones.length > 0
+        ? current.phones.filter((phone) => phone.number.trim() || phone.label.trim())
+        : current.phone
+          ? [{ label: 'mobile', number: current.phone, isPrimary: true }]
           : [];
     const emails =
-      contact.emails.length > 0
-        ? contact.emails
-        : contact.email
-          ? [{ label: 'home', email: contact.email, isPrimary: true }]
+      current.emails.length > 0
+        ? current.emails.filter((email) => email.email.trim() || email.label.trim())
+        : current.email
+          ? [{ label: 'home', email: current.email, isPrimary: true }]
           : [];
 
-    const { contact: saved, push } = await saveContactFields(contact.id, {
+    const nextForCompare = {
+      ...current,
       phones,
       emails,
-      jobTitle: contact.jobTitle,
-      company: contact.company,
-      birthdayDay: contact.birthdayDay,
-      birthdayMonth: contact.birthdayMonth,
-      birthdayYear: contact.birthdayYear,
+      phone: phones[0]?.number ?? null,
+      email: emails[0]?.email ?? null,
+    };
+    if (!contactDetailsDirty(nextForCompare, contactDetailsBaselineRef.current)) return;
+
+    const { contact: saved, push } = await saveContactFields(current.id, {
+      phones,
+      emails,
+      jobTitle: current.jobTitle,
+      company: current.company,
     });
 
     if (saved) {
+      contactRef.current = saved;
       setContact(saved);
-      contactDetailsBaselineRef.current = contactDetailsBaseline(saved);
+      syncContactBaseline(saved);
     }
-
-    await saveField({
-      relationshipStatus: data.profile.relationshipStatus ?? '',
-    });
 
     if (!push.pushed) {
       setPushNotice(
@@ -590,8 +687,9 @@ export default function PersonProfileScreen() {
 
     const { contact: saved, push } = await saveContactFields(contact.id, patch);
     if (saved) {
+      contactRef.current = saved;
       setContact(saved);
-      contactDetailsBaselineRef.current = contactDetailsBaseline(saved);
+      syncContactBaseline(saved);
     }
     if (!push.pushed) {
       setPushNotice(
@@ -612,32 +710,87 @@ export default function PersonProfileScreen() {
     if (!synced) return;
     const refreshed = await getContactById(contact.id);
     if (refreshed) {
+      contactRef.current = refreshed;
       setContact(refreshed);
-      contactDetailsBaselineRef.current = contactDetailsBaseline(refreshed);
+      syncContactBaseline(refreshed);
       setPushNotice(null);
     }
   };
 
   const saveOverviewNotes = async () => {
-    if (!data) return;
+    const profile = dataRef.current?.profile;
+    if (!profile || !overviewBaselineRef.current) return;
+    if (!overviewDirty(profile, overviewBaselineRef.current)) return;
     await saveField({
-      howWeMet: data.profile.howWeMet ?? '',
-      lastMetNote: data.profile.lastMetNote ?? '',
-      freeformNotes: data.profile.freeformNotes ?? '',
+      howWeMet: profile.howWeMet ?? '',
+      lastMetNote: profile.lastMetNote ?? '',
+      freeformNotes: profile.freeformNotes ?? '',
     });
   };
 
-  const saveRelatedPerson = async (person: RelatedPerson) => {
-    await updateRelatedPerson(person.id, {
-      name: person.name,
-      notes: person.notes ?? '',
+  const removeRelatedPersonLocally = (personId: string) => {
+    setData((prev) =>
+      prev
+        ? { ...prev, relatedPeople: prev.relatedPeople.filter((r) => r.id !== personId) }
+        : prev,
+    );
+    relatedBaselinesRef.current.delete(personId);
+    setUnsavedRelatedIds((current) => {
+      const next = new Set(current);
+      next.delete(personId);
+      return next;
     });
+  };
+
+  const markRelatedPersonSaved = (person: RelatedPerson) => {
     relatedBaselinesRef.current.set(person.id, relatedPersonSnapshot(person));
     setUnsavedRelatedIds((current) => {
       const next = new Set(current);
       next.delete(person.id);
+      unsavedRelatedIdsRef.current = next;
       return next;
     });
+  };
+
+  const persistRelatedPerson = async (
+    personId: string,
+    birthdayPatch?: { day: number | null; month: number | null; year: number | null },
+  ) => {
+    const person = dataRef.current?.relatedPeople.find((p) => p.id === personId);
+    if (!person) return;
+
+    const next = birthdayPatch
+      ? {
+          ...person,
+          birthdayDay: birthdayPatch.day,
+          birthdayMonth: birthdayPatch.month,
+          birthdayYear: birthdayPatch.year,
+        }
+      : person;
+    const isNew = unsavedRelatedIdsRef.current.has(personId);
+    const hasContent =
+      next.name.trim().length > 0 ||
+      (next.notes ?? '').trim().length > 0 ||
+      next.birthdayDay != null;
+
+    if (!hasContent) return;
+
+    const baseline = relatedBaselinesRef.current.get(personId);
+    const textUnchanged =
+      !isNew &&
+      baseline &&
+      next.name === baseline.name &&
+      (next.notes ?? '') === baseline.notes;
+    if (textUnchanged && !birthdayPatch) return;
+
+    await updateRelatedPerson(personId, {
+      name: next.name,
+      notes: next.notes ?? '',
+      birthdayDay: next.birthdayDay,
+      birthdayMonth: next.birthdayMonth,
+      birthdayYear: next.birthdayYear,
+    });
+    markRelatedPersonSaved(next);
   };
 
   const persistPreference = async (prefId: string) => {
@@ -690,15 +843,75 @@ export default function PersonProfileScreen() {
     }
   };
 
-  const saveFollowUp = async (item: FollowUp) => {
-    await updateFollowUp(item.id, { description: item.description });
+  const removeFollowUpLocally = (itemId: string) => {
+    setOpenedPastFollowUpId((current) => (current === itemId ? null : current));
+    setData((prev) =>
+      prev ? { ...prev, followUps: prev.followUps.filter((f) => f.id !== itemId) } : prev,
+    );
+    followUpBaselinesRef.current.delete(itemId);
+    setUnsavedFollowUpIds((current) => {
+      const next = new Set(current);
+      next.delete(itemId);
+      return next;
+    });
+  };
+
+  const markFollowUpSaved = (item: FollowUp) => {
     followUpBaselinesRef.current.set(item.id, followUpSnapshot(item));
     setUnsavedFollowUpIds((current) => {
       const next = new Set(current);
       next.delete(item.id);
+      unsavedFollowUpIdsRef.current = next;
       return next;
     });
+  };
+
+  const persistFollowUp = async (itemId: string) => {
+    const item = dataRef.current?.followUps.find((f) => f.id === itemId);
+    if (!item) return;
+
+    const isNew = unsavedFollowUpIdsRef.current.has(itemId);
+    const hasContent = item.description.trim().length > 0 || Boolean(item.dueDate);
+    if (!hasContent) return;
+
+    const baseline = followUpBaselinesRef.current.get(itemId);
+    if (!isNew && baseline && item.description === baseline.description) return;
+
+    await updateFollowUp(itemId, { description: item.description });
+    markFollowUpSaved(item);
     rescheduleNotificationsInBackground();
+  };
+
+  const discardEmptyUnsavedRelatedPeople = async () => {
+    for (const id of [...unsavedRelatedIdsRef.current]) {
+      const person = dataRef.current?.relatedPeople.find((p) => p.id === id);
+      if (!person) continue;
+      const hasContent =
+        person.name.trim().length > 0 ||
+        (person.notes ?? '').trim().length > 0 ||
+        person.birthdayDay != null;
+      if (hasContent) {
+        await persistRelatedPerson(id);
+        continue;
+      }
+      await deleteRelatedPerson(id);
+      removeRelatedPersonLocally(id);
+    }
+  };
+
+  const discardEmptyUnsavedFollowUps = async () => {
+    for (const id of [...unsavedFollowUpIdsRef.current]) {
+      const item = dataRef.current?.followUps.find((f) => f.id === id);
+      if (!item) continue;
+      const hasContent = item.description.trim().length > 0 || Boolean(item.dueDate);
+      if (hasContent) {
+        await persistFollowUp(id);
+        continue;
+      }
+      await deleteFollowUp(id);
+      removeFollowUpLocally(id);
+      rescheduleNotificationsInBackground();
+    }
   };
 
   const isFollowUpDirty = (item: FollowUp) => {
@@ -737,34 +950,34 @@ export default function PersonProfileScreen() {
     const birthdayDay = value?.day ?? null;
     const birthdayMonth = value?.month ?? null;
     const birthdayYear = value?.year ?? null;
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            relatedPeople: prev.relatedPeople.map((r) =>
-              r.id === person.id ? { ...r, birthdayDay, birthdayMonth, birthdayYear } : r,
-            ),
-          }
-        : prev,
-    );
-    await updateRelatedPerson(person.id, { birthdayDay, birthdayMonth, birthdayYear });
+    updateData((prev) => ({
+      ...prev,
+      relatedPeople: prev.relatedPeople.map((r) =>
+        r.id === person.id ? { ...r, birthdayDay, birthdayMonth, birthdayYear } : r,
+      ),
+    }));
+    await persistRelatedPerson(person.id, { day: birthdayDay, month: birthdayMonth, year: birthdayYear });
   };
 
   const autoSaveFollowUpDueDate = async (item: FollowUp, dueDate: string | null) => {
     // Recurrence needs an anchor date, so clearing the due date also clears the rule.
-    const recurrence = dueDate ? item.recurrence : null;
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            followUps: prev.followUps.map((f) =>
-              f.id === item.id ? { ...f, dueDate, recurrence } : f,
-            ),
-          }
-        : prev,
-    );
-    await updateFollowUp(item.id, { dueDate, recurrence });
-    followUpBaselinesRef.current.set(item.id, followUpSnapshot({ ...item, dueDate }));
+    const current = dataRef.current?.followUps.find((f) => f.id === item.id) ?? item;
+    const recurrence = dueDate ? current.recurrence : null;
+    const next = { ...current, dueDate, recurrence };
+    updateData((prev) => ({
+      ...prev,
+      followUps: prev.followUps.map((f) => (f.id === item.id ? next : f)),
+    }));
+
+    const hasContent = next.description.trim().length > 0 || Boolean(dueDate);
+    if (!hasContent) return;
+
+    await updateFollowUp(item.id, {
+      dueDate,
+      recurrence,
+      description: next.description,
+    });
+    markFollowUpSaved(next);
     rescheduleNotificationsInBackground();
   };
 
@@ -871,22 +1084,22 @@ export default function PersonProfileScreen() {
 
   const saveLastMetDate = async (isoDate: string | null) => {
     if (!profileId) return;
+    updateData((prev) => ({ ...prev, profile: { ...prev.profile, lastMetDate: isoDate } }));
     await updateProfileFields(profileId, { lastMetDate: isoDate });
-    await reloadProfileData();
     rescheduleNotificationsInBackground();
   };
 
   const saveLastContactedDate = async (isoDate: string | null) => {
     if (!profileId) return;
+    updateData((prev) => ({ ...prev, profile: { ...prev.profile, lastContactedDate: isoDate } }));
     await updateProfileFields(profileId, { lastContactedDate: isoDate });
-    await reloadProfileData();
     rescheduleNotificationsInBackground();
   };
 
   const saveFirstMetDate = async (isoDate: string | null) => {
     if (!profileId) return;
+    updateData((prev) => ({ ...prev, profile: { ...prev.profile, firstMetDate: isoDate } }));
     await updateProfileFields(profileId, { firstMetDate: isoDate });
-    await reloadProfileData();
     rescheduleNotificationsInBackground();
   };
 
@@ -954,18 +1167,6 @@ export default function PersonProfileScreen() {
     recurrenceSheetFollowUpId != null
       ? followUps.find((f) => f.id === recurrenceSheetFollowUpId) ?? null
       : null;
-  const personalDetailsIsDirty =
-    personalDetailsBaselineRef.current != null &&
-    contactDetailsBaselineRef.current != null &&
-    personalDetailsDirty(
-      profile,
-      contact,
-      personalDetailsBaselineRef.current,
-      contactDetailsBaselineRef.current,
-    );
-  const overviewIsDirty =
-    overviewBaselineRef.current != null &&
-    overviewDirty(profile, overviewBaselineRef.current);
   const birthdayChipLabel = formatBirthdayChipLabel(
     contact.birthdayDay,
     contact.birthdayMonth,
@@ -1003,42 +1204,31 @@ export default function PersonProfileScreen() {
               <Ionicons name="chevron-up" size={20} color={theme.colors.text.tertiary} />
             </Pressable>
           ) : null}
-          <RemoveButton
-            onPress={async () => {
-              await deleteFollowUp(item.id);
-              setOpenedPastFollowUpId((current) => (current === item.id ? null : current));
-              setData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      followUps: prev.followUps.filter((f) => f.id !== item.id),
-                    }
-                  : prev,
-              );
-              followUpBaselinesRef.current.delete(item.id);
-              setUnsavedFollowUpIds((current) => {
-                const next = new Set(current);
-                next.delete(item.id);
-                return next;
-              });
-              rescheduleNotificationsInBackground();
-            }}
-          />
+          {!isNew ? (
+            <RemoveButton
+              onPress={async () => {
+                await deleteFollowUp(item.id);
+                removeFollowUpLocally(item.id);
+                rescheduleNotificationsInBackground();
+              }}
+            />
+          ) : null}
         </View>
         <InlineInput
           value={item.description}
           onChangeText={(text) =>
-            setData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    followUps: prev.followUps.map((f) =>
-                      f.id === item.id ? { ...f, description: text } : f,
-                    ),
-                  }
-                : prev,
-            )
+            updateData((prev) => ({
+              ...prev,
+              followUps: prev.followUps.map((f) =>
+                f.id === item.id ? { ...f, description: text } : f,
+              ),
+            }))
           }
+          onBlur={() => void persistFollowUp(item.id)}
+          autoFocus={focusFollowUpId === item.id}
+          onFocus={() => {
+            if (focusFollowUpId === item.id) setFocusFollowUpId(null);
+          }}
           placeholder="What to follow up on"
           style={styles.compactInput}
         />
@@ -1076,7 +1266,6 @@ export default function PersonProfileScreen() {
             <Ionicons name="chevron-forward" size={16} color={theme.colors.text.tertiary} />
           ) : null}
         </Pressable>
-        {isDirty ? <SaveButton onPress={() => saveFollowUp(item)} /> : null}
       </SubCard>
     );
   };
@@ -1142,19 +1331,30 @@ export default function PersonProfileScreen() {
           {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
           <ContactFieldsEditor
             contact={contact}
-            onChange={setContact}
+            onChange={(next) => {
+              contactRef.current = next;
+              setContact(next);
+            }}
+            onPersist={(next) => {
+              if (next) {
+                contactRef.current = next;
+                setContact(next);
+              }
+              void saveContactDetails(next ?? contactRef.current ?? undefined);
+            }}
             onEditInContacts={handleEditInContacts}
             onSaveBirthday={saveContactBirthday}
+            committedPhoneCount={committedContactCounts.phones}
+            committedEmailCount={committedContactCounts.emails}
           />
           <FieldLabel label="Nationality">
             <NationalityPickerField
               value={profile.nationality}
               onChange={(nationality) => {
-                setData((prev) =>
-                  prev
-                    ? { ...prev, profile: { ...prev.profile, nationality } }
-                    : prev,
-                );
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, nationality },
+                }));
                 saveField({ nationality: nationality ?? '' });
               }}
               placeholder="e.g. British"
@@ -1164,11 +1364,10 @@ export default function PersonProfileScreen() {
             <LocationPickerField
               value={profile.currentLocation}
               onChange={(currentLocation) => {
-                setData((prev) =>
-                  prev
-                    ? { ...prev, profile: { ...prev.profile, currentLocation } }
-                    : prev,
-                );
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, currentLocation },
+                }));
                 saveField({ currentLocation: currentLocation ?? '' });
               }}
               placeholder="e.g. London, United Kingdom"
@@ -1178,16 +1377,17 @@ export default function PersonProfileScreen() {
             <RelationshipStatusPickerField
               value={profile.relationshipStatus}
               onChange={(relationshipStatus) =>
-                setData((prev) =>
-                  prev
-                    ? { ...prev, profile: { ...prev.profile, relationshipStatus } }
-                    : prev,
-                )
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, relationshipStatus },
+                }))
               }
+              onCommit={(relationshipStatus) => {
+                void saveField({ relationshipStatus: relationshipStatus ?? '' });
+              }}
               placeholder="Select relationship status"
             />
           </FieldLabel>
-          {personalDetailsIsDirty ? <SaveButton onPress={savePersonalDetails} /> : null}
         </SectionCard>
 
         <SectionCard title="Overview" subtitle="How you met, notes, last catch-up">
@@ -1219,10 +1419,12 @@ export default function PersonProfileScreen() {
             <InlineInput
               value={profile.howWeMet ?? ''}
               onChangeText={(text) =>
-                setData((prev) =>
-                  prev ? { ...prev, profile: { ...prev.profile, howWeMet: text } } : prev,
-                )
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, howWeMet: text },
+                }))
               }
+              onBlur={() => void saveOverviewNotes()}
               placeholder="Where and how you first connected"
               multiline
             />
@@ -1247,10 +1449,12 @@ export default function PersonProfileScreen() {
             <InlineInput
               value={profile.lastMetNote ?? ''}
               onChangeText={(text) =>
-                setData((prev) =>
-                  prev ? { ...prev, profile: { ...prev.profile, lastMetNote: text } } : prev,
-                )
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, lastMetNote: text },
+                }))
               }
+              onBlur={() => void saveOverviewNotes()}
               placeholder="What you talked about last time"
               multiline
             />
@@ -1259,15 +1463,16 @@ export default function PersonProfileScreen() {
             <InlineInput
               value={profile.freeformNotes ?? ''}
               onChangeText={(text) =>
-                setData((prev) =>
-                  prev ? { ...prev, profile: { ...prev.profile, freeformNotes: text } } : prev,
-                )
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, freeformNotes: text },
+                }))
               }
+              onBlur={() => void saveOverviewNotes()}
               placeholder="Anything worth remembering"
               multiline
             />
           </FieldLabel>
-          {overviewIsDirty ? <SaveButton onPress={saveOverviewNotes} /> : null}
         </SectionCard>
 
         <SectionCard
@@ -1280,40 +1485,30 @@ export default function PersonProfileScreen() {
             <SubCard key={person.id} saved={!isDirty && !isNew}>
               <View style={styles.subCardHeader}>
                 <Text style={styles.subCardTitle}>{relationshipLabel(person.relationship)}</Text>
-                <RemoveButton
-                  onPress={async () => {
-                    await deleteRelatedPerson(person.id);
-                    setData((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            relatedPeople: prev.relatedPeople.filter((r) => r.id !== person.id),
-                          }
-                        : prev,
-                    );
-                    relatedBaselinesRef.current.delete(person.id);
-                    setUnsavedRelatedIds((current) => {
-                      const next = new Set(current);
-                      next.delete(person.id);
-                      return next;
-                    });
-                  }}
-                />
+                {!isNew ? (
+                  <RemoveButton
+                    onPress={async () => {
+                      await deleteRelatedPerson(person.id);
+                      removeRelatedPersonLocally(person.id);
+                    }}
+                  />
+                ) : null}
               </View>
               <InlineInput
                 value={person.name}
                 onChangeText={(text) =>
-                  setData((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          relatedPeople: prev.relatedPeople.map((r) =>
-                            r.id === person.id ? { ...r, name: text } : r,
-                          ),
-                        }
-                      : prev,
-                  )
+                  updateData((prev) => ({
+                    ...prev,
+                    relatedPeople: prev.relatedPeople.map((r) =>
+                      r.id === person.id ? { ...r, name: text } : r,
+                    ),
+                  }))
                 }
+                onBlur={() => void persistRelatedPerson(person.id)}
+                autoFocus={focusRelatedId === person.id}
+                onFocus={() => {
+                  if (focusRelatedId === person.id) setFocusRelatedId(null);
+                }}
                 placeholder="Name"
               />
               <FieldLabel label="Birthday">
@@ -1328,22 +1523,18 @@ export default function PersonProfileScreen() {
               <InlineInput
                 value={person.notes ?? ''}
                 onChangeText={(text) =>
-                  setData((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          relatedPeople: prev.relatedPeople.map((r) =>
-                            r.id === person.id ? { ...r, notes: text } : r,
-                          ),
-                        }
-                      : prev,
-                  )
+                  updateData((prev) => ({
+                    ...prev,
+                    relatedPeople: prev.relatedPeople.map((r) =>
+                      r.id === person.id ? { ...r, notes: text } : r,
+                    ),
+                  }))
                 }
+                onBlur={() => void persistRelatedPerson(person.id)}
                 placeholder={
                   person.relationship === 'pet' ? 'Notes (breed, etc.)' : 'Notes (age, etc.)'
                 }
               />
-              {isDirty ? <SaveButton onPress={() => saveRelatedPerson(person)} /> : null}
             </SubCard>
             );
           })}
@@ -1354,29 +1545,31 @@ export default function PersonProfileScreen() {
                 label={`+ ${option.label}`}
                 onPress={async () => {
                   if (!profileId) return;
+                  await discardEmptyUnsavedRelatedPeople();
                   const newId = await addRelatedPerson(profileId, option.value);
-                  setData((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          relatedPeople: [
-                            ...prev.relatedPeople,
-                            {
-                              id: newId,
-                              profileId,
-                              relationship: option.value,
-                              name: '',
-                              birthdayDay: null,
-                              birthdayMonth: null,
-                              birthdayYear: null,
-                              notes: null,
-                              sortOrder: prev.relatedPeople.length,
-                            },
-                          ],
-                        }
-                      : prev,
-                  );
-                  setUnsavedRelatedIds((current) => new Set(current).add(newId));
+                  updateData((prev) => ({
+                    ...prev,
+                    relatedPeople: [
+                      ...prev.relatedPeople,
+                      {
+                        id: newId,
+                        profileId,
+                        relationship: option.value,
+                        name: '',
+                        birthdayDay: null,
+                        birthdayMonth: null,
+                        birthdayYear: null,
+                        notes: null,
+                        sortOrder: prev.relatedPeople.length,
+                      },
+                    ],
+                  }));
+                  setUnsavedRelatedIds((current) => {
+                    const next = new Set(current).add(newId);
+                    unsavedRelatedIdsRef.current = next;
+                    return next;
+                  });
+                  setFocusRelatedId(newId);
                 }}
               />
             ))}
@@ -1401,16 +1594,12 @@ export default function PersonProfileScreen() {
                         autoFocus={focusPreferenceId === pref.id}
                         onAutoFocused={() => setFocusPreferenceId(null)}
                         onChangeText={(text) =>
-                          setData((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  preferences: prev.preferences.map((p) =>
-                                    p.id === pref.id ? { ...p, value: text } : p,
-                                  ),
-                                }
-                              : prev,
-                          )
+                          updateData((prev) => ({
+                            ...prev,
+                            preferences: prev.preferences.map((p) =>
+                              p.id === pref.id ? { ...p, value: text } : p,
+                            ),
+                          }))
                         }
                         onPersist={() => void persistPreference(pref.id)}
                         onRemove={async () => {
@@ -1457,7 +1646,11 @@ export default function PersonProfileScreen() {
                           }
                         : prev,
                     );
-                    setUnsavedPreferenceIds((current) => new Set(current).add(newId));
+                    setUnsavedPreferenceIds((current) => {
+                      const next = new Set(current).add(newId);
+                      unsavedPreferenceIdsRef.current = next;
+                      return next;
+                    });
                     setFocusPreferenceId(newId);
                   }}
                 />
@@ -1505,41 +1698,41 @@ export default function PersonProfileScreen() {
               />
             </CollapsibleSubSection>
           ) : null}
-          {unsavedFollowUpIds.size === 0 ? (
-            <DashedAddButton
+          <DashedAddButton
               label="+ Add follow-up"
               onPress={async () => {
                 if (!profileId) return;
+                await discardEmptyUnsavedFollowUps();
                 const newId = await addFollowUp(profileId);
                 trackReminderCreated('followup');
-                setData((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        followUps: [
-                          ...prev.followUps,
-                          {
-                            id: newId,
-                            profileId,
-                            description: '',
-                            dueDate: null,
-                            reminderScheduled: true,
-                            completed: false,
-                            completedAt: null,
-                            recurrence: null,
-                            sortOrder: prev.followUps.length,
-                          },
-                        ],
-                      }
-                    : prev,
-                );
-                setUnsavedFollowUpIds((current) => new Set(current).add(newId));
+                updateData((prev) => ({
+                  ...prev,
+                  followUps: [
+                    ...prev.followUps,
+                    {
+                      id: newId,
+                      profileId,
+                      description: '',
+                      dueDate: null,
+                      reminderScheduled: true,
+                      completed: false,
+                      completedAt: null,
+                      recurrence: null,
+                      sortOrder: prev.followUps.length,
+                    },
+                  ],
+                }));
+                setUnsavedFollowUpIds((current) => {
+                  const next = new Set(current).add(newId);
+                  unsavedFollowUpIdsRef.current = next;
+                  return next;
+                });
+                setFocusFollowUpId(newId);
                 requestAnimationFrame(() => {
                   scrollRef.current?.scrollToEnd({ animated: true });
                 });
               }}
             />
-          ) : null}
         </SectionCard>
       </KeyboardAwareScrollView>
 

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -15,6 +15,7 @@ import {
 type RelationshipStatusPickerFieldProps = {
   value: string | null;
   onChange: (status: string | null) => void;
+  onCommit?: (status: string | null) => void;
   placeholder?: string;
   style?: object;
 };
@@ -22,11 +23,13 @@ type RelationshipStatusPickerFieldProps = {
 export function RelationshipStatusPickerField({
   value,
   onChange,
+  onCommit,
   placeholder = 'Select relationship status',
   style,
 }: RelationshipStatusPickerFieldProps) {
   const [open, setOpen] = useState(false);
   const [otherSelected, setOtherSelected] = useState(() => isOtherRelationshipStatus(value));
+  const skipBlurCommitRef = useRef(false);
 
   useEffect(() => {
     if (isOtherRelationshipStatus(value)) {
@@ -52,17 +55,22 @@ export function RelationshipStatusPickerField({
       setOtherSelected(true);
       if (isPresetRelationshipStatus(value)) {
         onChange('');
+        onCommit?.('');
       }
     } else {
+      skipBlurCommitRef.current = otherSelected;
       setOtherSelected(false);
       onChange(option);
+      onCommit?.(option);
     }
     closePicker();
   }
 
   function clearStatus() {
+    skipBlurCommitRef.current = otherSelected;
     setOtherSelected(false);
     onChange(null);
+    onCommit?.(null);
     closePicker();
   }
 
@@ -83,6 +91,13 @@ export function RelationshipStatusPickerField({
         <TextInput
           value={isPresetRelationshipStatus(value) ? '' : (value ?? '')}
           onChangeText={onChange}
+          onBlur={() => {
+            if (skipBlurCommitRef.current) {
+              skipBlurCommitRef.current = false;
+              return;
+            }
+            onCommit?.(isPresetRelationshipStatus(value) ? '' : (value ?? ''));
+          }}
           placeholder="Describe relationship status"
           placeholderTextColor={theme.colors.text.tertiary}
           style={styles.otherInput}
