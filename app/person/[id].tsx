@@ -40,6 +40,11 @@ import {
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import {
+  trackNoteAdded,
+  trackPersonProfileOpened,
+  trackReminderCreated,
+} from '@/lib/analytics/events';
+import {
   getContactById,
   presentDeviceContactEditor,
   resolveContactAndProfile,
@@ -350,7 +355,13 @@ function PreferencePill({
 }
 
 export default function PersonProfileScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, openFollowUp: openFollowUpParam } = useLocalSearchParams<{
+    id: string;
+    openFollowUp?: string | string[];
+  }>();
+  const openFollowUpId = Array.isArray(openFollowUpParam)
+    ? openFollowUpParam[0]
+    : openFollowUpParam;
   const navigation = useNavigation();
   const [contact, setContact] = useState<ContactRow | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -365,6 +376,9 @@ export default function PersonProfileScreen() {
   const [focusPreferenceId, setFocusPreferenceId] = useState<string | null>(null);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [recurrenceSheetFollowUpId, setRecurrenceSheetFollowUpId] = useState<string | null>(null);
+  const [openedPastFollowUpId, setOpenedPastFollowUpId] = useState<string | null>(
+    () => openFollowUpId ?? null,
+  );
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const router = useRouter();
   const followUpBaselinesRef = useRef<Map<string, FollowUpSnapshot>>(new Map());
@@ -375,6 +389,37 @@ export default function PersonProfileScreen() {
   const overviewBaselineRef = useRef<OverviewBaseline | null>(null);
   const dataRef = useRef(data);
   const unsavedPreferenceIdsRef = useRef(unsavedPreferenceIds);
+  const profileTrackedRef = useRef(false);
+  const scrolledToOpenFollowUpRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    profileTrackedRef.current = false;
+    scrolledToOpenFollowUpRef.current = null;
+  }, [id]);
+
+  useEffect(() => {
+    setOpenedPastFollowUpId(openFollowUpId ?? null);
+  }, [id, openFollowUpId]);
+
+  useEffect(() => {
+    if (!openFollowUpId || scrolledToOpenFollowUpRef.current === openFollowUpId) {
+      return;
+    }
+    if (!data?.followUps.some((item) => item.id === openFollowUpId)) {
+      return;
+    }
+    scrolledToOpenFollowUpRef.current = openFollowUpId;
+    const timeout = setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+    return () => clearTimeout(timeout);
+  }, [openFollowUpId, data]);
+
+  useEffect(() => {
+    if (loading || !contact || !profileId || profileTrackedRef.current) return;
+    profileTrackedRef.current = true;
+    trackPersonProfileOpened();
+  }, [loading, contact, profileId]);
 
   useEffect(() => {
     dataRef.current = data;
@@ -554,6 +599,9 @@ export default function PersonProfileScreen() {
       );
     } else {
       setPushNotice(null);
+    }
+    if (value) {
+      trackReminderCreated('birthday');
     }
     rescheduleNotificationsInBackground();
   };
@@ -755,6 +803,7 @@ export default function PersonProfileScreen() {
   const toggleFollowUpCompleted = async (item: FollowUp) => {
     if (item.completed) {
       // Reopen a completed follow-up.
+      setOpenedPastFollowUpId((current) => (current === item.id ? null : current));
       setData((prev) =>
         prev
           ? {
@@ -850,6 +899,9 @@ export default function PersonProfileScreen() {
     );
     try {
       await setCheckInMuted(contact.id, !enabled);
+      if (enabled) {
+        trackReminderCreated('checkin');
+      }
       await reloadProfileData();
     } catch (err) {
       console.error(err);
@@ -865,6 +917,7 @@ export default function PersonProfileScreen() {
     setSavingNote(true);
     try {
       await appendNote(profileId, noteDraft.trim());
+      trackNoteAdded();
       setNoteDraft('');
       setNoteModalOpen(false);
       await reloadProfileData();
@@ -919,7 +972,7 @@ export default function PersonProfileScreen() {
     contact.birthdayYear,
   );
 
-  const renderFollowUpCard = (item: FollowUp) => {
+  const renderFollowUpCard = (item: FollowUp, options?: { onCollapse?: () => void }) => {
     const isNew = unsavedFollowUpIds.has(item.id);
     const isDirty = isFollowUpDirty(item);
     return (
@@ -941,9 +994,19 @@ export default function PersonProfileScreen() {
             />
           ) : null}
           <View style={styles.followUpHeaderSpacer} />
+          {options?.onCollapse ? (
+            <Pressable
+              onPress={options.onCollapse}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close follow-up">
+              <Ionicons name="chevron-up" size={20} color={theme.colors.text.tertiary} />
+            </Pressable>
+          ) : null}
           <RemoveButton
             onPress={async () => {
               await deleteFollowUp(item.id);
+              setOpenedPastFollowUpId((current) => (current === item.id ? null : current));
               setData((prev) =>
                 prev
                   ? {
@@ -1403,10 +1466,16 @@ export default function PersonProfileScreen() {
           })}
         </SectionCard>
 
-        <SectionCard title="Follow-ups" subtitle="To-dos with reminders">
-          {activeFollowUps.map(renderFollowUpCard)}
+        <SectionCard
+          title="Follow-ups"
+          subtitle="To-dos with reminders"
+          defaultOpen={Boolean(openFollowUpId)}>
+          {activeFollowUps.map((item) => renderFollowUpCard(item))}
           {pastFollowUps.length > 0 ? (
-            <CollapsibleSubSection title="Past follow ups" count={pastFollowUps.length}>
+            <CollapsibleSubSection
+              title="Past follow ups"
+              count={pastFollowUps.length}
+              defaultOpen={Boolean(openFollowUpId)}>
               <CompletedFollowUpList
                 items={pastFollowUps.map((item) => ({
                   id: item.id,
@@ -1418,6 +1487,17 @@ export default function PersonProfileScreen() {
                   completedLabel:
                     formatProfileFollowUpCompletedDate(item.completedAt) ?? '',
                 }))}
+                expandedId={openedPastFollowUpId}
+                renderExpanded={(item) => {
+                  const followUp = pastFollowUps.find((row) => row.id === item.id);
+                  if (!followUp) return null;
+                  return renderFollowUpCard(followUp, {
+                    onCollapse: () => setOpenedPastFollowUpId(null),
+                  });
+                }}
+                onOpen={(item) => {
+                  setOpenedPastFollowUpId((current) => (current === item.id ? null : item.id));
+                }}
                 onReopen={(item) => {
                   const followUp = pastFollowUps.find((row) => row.id === item.id);
                   if (followUp) void toggleFollowUpCompleted(followUp);
@@ -1431,6 +1511,7 @@ export default function PersonProfileScreen() {
               onPress={async () => {
                 if (!profileId) return;
                 const newId = await addFollowUp(profileId);
+                trackReminderCreated('followup');
                 setData((prev) =>
                   prev
                     ? {

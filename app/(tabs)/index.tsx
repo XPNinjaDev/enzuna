@@ -421,8 +421,13 @@ export default function TodayScreen() {
     });
   }, [ready, loadFeed]);
 
-  function openPerson(contactId: string) {
-    router.push({ pathname: '/person/[id]', params: { id: contactId } });
+  function openPerson(contactId: string, options?: { followUpId?: string }) {
+    router.push({
+      pathname: '/person/[id]',
+      params: options?.followUpId
+        ? { id: contactId, openFollowUp: options.followUpId }
+        : { id: contactId },
+    });
   }
 
   function handleDismissBirthday(contactId: string) {
@@ -654,7 +659,9 @@ export default function TodayScreen() {
                       items={feed!.completedFollowUps.map(toCompletedFollowUpListItem)}
                       onOpen={(item) => {
                         const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
-                        if (followUp) openPerson(followUp.contactId);
+                        if (followUp) {
+                          openPerson(followUp.contactId, { followUpId: followUp.id });
+                        }
                       }}
                       onReopen={(item) => {
                         const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
