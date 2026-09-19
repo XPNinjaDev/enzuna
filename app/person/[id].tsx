@@ -3,6 +3,7 @@ import { useLocalSearchParams, useNavigation, useFocusEffect, useRouter } from '
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
   Pressable,
   StyleSheet,
@@ -397,6 +398,8 @@ export default function PersonProfileScreen() {
   const unsavedFollowUpIdsRef = useRef(unsavedFollowUpIds);
   const unsavedRelatedIdsRef = useRef(unsavedRelatedIds);
   const unsavedPreferenceIdsRef = useRef(unsavedPreferenceIds);
+  const flushPendingEditsRef = useRef<() => Promise<void>>(async () => {});
+  const flushingEditsRef = useRef<Promise<void> | null>(null);
   const profileTrackedRef = useRef(false);
   const scrolledToOpenFollowUpRef = useRef<string | null>(null);
 
@@ -538,40 +541,29 @@ export default function PersonProfileScreen() {
     }, [id]),
   );
 
+  const flushPendingEditsOnLeave = () => {
+    if (!flushingEditsRef.current) {
+      flushingEditsRef.current = flushPendingEditsRef.current().finally(() => {
+        flushingEditsRef.current = null;
+      });
+    }
+    return flushingEditsRef.current;
+  };
+
   useFocusEffect(
     useCallback(() => {
       return () => {
-        void (async () => {
-          for (const relatedId of [...unsavedRelatedIdsRef.current]) {
-            const person = dataRef.current?.relatedPeople.find((p) => p.id === relatedId);
-            if (!person) continue;
-            const hasContent =
-              person.name.trim().length > 0 ||
-              (person.notes ?? '').trim().length > 0 ||
-              person.birthdayDay != null;
-            if (hasContent) {
-              await updateRelatedPerson(relatedId, {
-                name: person.name,
-                notes: person.notes ?? '',
-              });
-              continue;
-            }
-            await deleteRelatedPerson(relatedId);
-          }
-          for (const followUpId of [...unsavedFollowUpIdsRef.current]) {
-            const item = dataRef.current?.followUps.find((f) => f.id === followUpId);
-            if (!item) continue;
-            const hasContent = item.description.trim().length > 0 || Boolean(item.dueDate);
-            if (hasContent) {
-              await updateFollowUp(followUpId, { description: item.description });
-              continue;
-            }
-            await deleteFollowUp(followUpId);
-          }
-        })();
+        void flushPendingEditsOnLeave();
       };
     }, []),
   );
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', () => {
+      void flushPendingEditsOnLeave();
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   const updateData = (updater: (prev: FullProfile) => FullProfile) => {
     setData((prev) => {
@@ -913,6 +905,32 @@ export default function PersonProfileScreen() {
       rescheduleNotificationsInBackground();
     }
   };
+
+  const flushPendingEdits = async () => {
+    Keyboard.dismiss();
+    await saveContactDetails(contactRef.current ?? undefined);
+    await saveOverviewNotes();
+    const profile = dataRef.current?.profile;
+    if (
+      profile &&
+      personalDetailsBaselineRef.current &&
+      (profile.relationshipStatus ?? '') !== personalDetailsBaselineRef.current.relationshipStatus
+    ) {
+      await saveField({ relationshipStatus: profile.relationshipStatus ?? '' });
+    }
+    for (const person of dataRef.current?.relatedPeople ?? []) {
+      await persistRelatedPerson(person.id);
+    }
+    await discardEmptyUnsavedRelatedPeople();
+    for (const item of dataRef.current?.followUps ?? []) {
+      await persistFollowUp(item.id);
+    }
+    await discardEmptyUnsavedFollowUps();
+    for (const pref of dataRef.current?.preferences ?? []) {
+      await persistPreference(pref.id);
+    }
+  };
+  flushPendingEditsRef.current = flushPendingEdits;
 
   const isFollowUpDirty = (item: FollowUp) => {
     if (unsavedFollowUpIds.has(item.id)) {
