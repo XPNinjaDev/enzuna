@@ -12,6 +12,7 @@
   --reminder: #C4A882;
   --reminder-soft: #F4ECDD;
   --border: #E8E8E4;
+  --destructive: #B85C5C;
   --badge-birthday-bg: #F4ECDD;
   --badge-birthday-fg: #8A6E3E;
   --badge-checkin-bg: #E8EEF5;
@@ -567,7 +568,7 @@ body {
 
 .remove-link {
   font-size: 13px;
-  color: var(--text-tertiary);
+  color: var(--destructive);
 }
 
 .pref-group {
@@ -1230,9 +1231,8 @@ body {
 }
 
 .follow-up-pill.done {
-  background: #E8EFE9;
-  color: #3F6A55;
-  border: 1px solid #3F6A55;
+  background: var(--dismiss-soft);
+  color: var(--dismiss);
 }
 
 .collapsible-subsection {

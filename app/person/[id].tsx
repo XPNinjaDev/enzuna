@@ -988,7 +988,7 @@ export default function PersonProfileScreen() {
               onToggle={() => toggleFollowUpCompleted(item)}
               accessibilityLabel={
                 item.completed
-                  ? `Mark follow-up for ${contact.displayName} as not done`
+                  ? `Undo follow-up for ${contact.displayName}`
                   : `Mark follow-up for ${contact.displayName} as done`
               }
             />

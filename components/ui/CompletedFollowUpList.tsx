@@ -71,7 +71,7 @@ export function CompletedFollowUpList({
                 <FollowUpDoneToggle
                   completed
                   onToggle={() => onReopen(item)}
-                  accessibilityLabel={`Mark follow-up for ${item.displayName} as not done`}
+                  accessibilityLabel={`Undo follow-up for ${item.displayName}`}
                 />
               </View>
             )}

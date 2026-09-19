@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   },
   remove: {
     fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.tertiary,
+    color: theme.colors.destructive,
   },
   subCard: {
     borderWidth: 1,

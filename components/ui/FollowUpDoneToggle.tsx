@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { theme } from '@/constants/theme';
 
-/** Uniform width for Mark done, Later, and Done row pills. */
+/** Uniform width for Mark done, Later, and Undo row pills. */
 export const FOLLOW_UP_PILL_WIDTH = 104;
 
 export const followUpPillBase = {
@@ -33,16 +33,15 @@ export function FollowUpDoneToggle({
       accessibilityRole="checkbox"
       accessibilityState={{ checked: completed }}
       accessibilityLabel={
-        accessibilityLabel ??
-        (completed ? 'Mark follow-up as not done' : 'Mark follow-up as done')
+        accessibilityLabel ?? (completed ? 'Undo follow-up' : 'Mark follow-up as done')
       }
       style={({ pressed }) => [
         followUpPillBase,
-        completed ? styles.donePill : styles.markDonePill,
+        completed ? styles.laterPill : styles.markDonePill,
         pressed && styles.pressed,
       ]}>
-      <Text style={[styles.label, completed ? styles.doneLabel : styles.markDoneLabel]}>
-        {completed ? 'Done' : 'Mark done'}
+      <Text style={[styles.label, completed ? styles.laterLabel : styles.markDoneLabel]}>
+        {completed ? 'Undo' : 'Mark done'}
       </Text>
     </Pressable>
   );
@@ -70,11 +69,6 @@ const styles = StyleSheet.create({
   markDonePill: {
     backgroundColor: theme.colors.accent,
   },
-  donePill: {
-    backgroundColor: theme.colors.badge.done.bg,
-    borderWidth: 1,
-    borderColor: theme.colors.badge.done.fg,
-  },
   laterPill: {
     backgroundColor: theme.colors.dismissSoft,
   },
@@ -84,9 +78,6 @@ const styles = StyleSheet.create({
   },
   markDoneLabel: {
     color: theme.colors.onAccent,
-  },
-  doneLabel: {
-    color: theme.colors.badge.done.fg,
   },
   laterLabel: {
     fontSize: theme.font.sizes.meta,
