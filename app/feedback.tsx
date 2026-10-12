@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import { trackFeedbackSubmitted } from '@/lib/analytics/events';
 import { FeedbackError, MAX_FEEDBACK_ATTACHMENTS, submitFeedback } from '@/lib/feedback';
 import { type FeedbackImageDraft, pickFeedbackImages } from '@/lib/feedback-images';
 
@@ -130,6 +131,10 @@ export default function FeedbackScreen() {
           mimeType,
           content,
         })),
+      });
+      trackFeedbackSubmitted({
+        attachment_count: images.length,
+        has_reply_email: replyEmail.trim().length > 0,
       });
       setSubmitPhase('success');
     } catch (error) {
