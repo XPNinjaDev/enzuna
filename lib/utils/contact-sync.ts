@@ -365,6 +365,46 @@ export function buildDeviceContactPatch(
   return result;
 }
 
+export type StoredBirthday = {
+  birthdayDay: number | null;
+  birthdayMonth: number | null;
+  birthdayYear: number | null;
+};
+
+/**
+ * Device contact sync can drop a birthday that was just written (the read-back
+ * still has the previous value). When that happens, write the patch birthday
+ * back to the local row.
+ */
+export function birthdayRestorePatch(
+  patch: ContactFieldPatch,
+  refreshed: StoredBirthday | null,
+): ContactFieldPatch | null {
+  if (!refreshed) return null;
+  const touched =
+    patch.birthdayDay !== undefined ||
+    patch.birthdayMonth !== undefined ||
+    patch.birthdayYear !== undefined;
+  if (!touched) return null;
+
+  const expected: StoredBirthday = {
+    birthdayDay: patch.birthdayDay !== undefined ? patch.birthdayDay : refreshed.birthdayDay,
+    birthdayMonth:
+      patch.birthdayMonth !== undefined ? patch.birthdayMonth : refreshed.birthdayMonth,
+    birthdayYear: patch.birthdayYear !== undefined ? patch.birthdayYear : refreshed.birthdayYear,
+  };
+
+  if (
+    refreshed.birthdayDay === expected.birthdayDay &&
+    refreshed.birthdayMonth === expected.birthdayMonth &&
+    refreshed.birthdayYear === expected.birthdayYear
+  ) {
+    return null;
+  }
+
+  return expected;
+}
+
 /** Heuristic: legacy rows used display name as device_contact_id when no OS id existed. */
 export function canPushToDevice(deviceContactId: string): boolean {
   const trimmed = deviceContactId.trim();

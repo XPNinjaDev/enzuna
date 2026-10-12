@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addressesFromDevice,
   attachDevicePhoneIds,
+  birthdayRestorePatch,
   buildDeviceBirthday,
   buildDeviceContactPatch,
   dedupePhones,
@@ -60,6 +61,44 @@ assert.equal(patch.jobTitle, 'Engineer');
 assert.equal(patch.company, 'Acme');
 assert.equal(patch.phoneNumbers?.[0]?.number, '999');
 assert.equal(patch.emails?.[0]?.email, 'x@y.com');
+
+const clearedBirthday = buildDeviceContactPatch(
+  { birthdayDay: null, birthdayMonth: null, birthdayYear: null },
+  { birthday: { day: 2, month: 10, year: 1969 } },
+);
+assert.equal(clearedBirthday.birthday, undefined);
+
+const keptBirthday = buildDeviceContactPatch(
+  { jobTitle: 'Engineer' },
+  { birthday: { day: 2, month: 10, year: 1969 } },
+);
+assert.deepEqual(keptBirthday.birthday, { day: 2, month: 10, year: 1969 });
+
+assert.deepEqual(
+  birthdayRestorePatch(
+    { birthdayDay: 2, birthdayMonth: 11, birthdayYear: 1969 },
+    { birthdayDay: null, birthdayMonth: null, birthdayYear: null },
+  ),
+  { birthdayDay: 2, birthdayMonth: 11, birthdayYear: 1969 },
+);
+assert.equal(
+  birthdayRestorePatch(
+    { birthdayDay: 2, birthdayMonth: 11, birthdayYear: null },
+    { birthdayDay: 2, birthdayMonth: 11, birthdayYear: null },
+  ),
+  null,
+);
+assert.equal(
+  birthdayRestorePatch({ phones: [] }, { birthdayDay: 2, birthdayMonth: 11, birthdayYear: null }),
+  null,
+);
+assert.deepEqual(
+  birthdayRestorePatch(
+    { birthdayDay: null, birthdayMonth: null, birthdayYear: null },
+    { birthdayDay: 2, birthdayMonth: 11, birthdayYear: 1969 },
+  ),
+  { birthdayDay: null, birthdayMonth: null, birthdayYear: null },
+);
 
 assert.equal(emailsFromDevice([{ email: 'a@b.com' }])[0]?.label, 'home');
 assert.equal(addressesFromDevice([{ label: 'home', street: 'A', city: 'B' }])[0]?.formatted, 'A, B');

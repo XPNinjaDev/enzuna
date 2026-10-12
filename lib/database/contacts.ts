@@ -9,6 +9,7 @@ import { lastTouchIsoDate } from '@/lib/utils/dates';
 import {
   addressesFromDevice,
   attachDevicePhoneIds,
+  birthdayRestorePatch,
   buildDeviceContactPatch,
   canPushToDevice,
   dedupePhones,
@@ -516,7 +517,13 @@ export async function saveContactFields(
   }
 
   const refreshed = await getContactById(contact.id);
-  return { contact: refreshed, push };
+  const restore = birthdayRestorePatch(patch, refreshed);
+  if (!restore) {
+    return { contact: refreshed, push };
+  }
+
+  const restored = await updateContactFields(contact.id, restore);
+  return { contact: restored ?? refreshed, push };
 }
 
 export async function presentDeviceContactEditor(deviceContactId: string): Promise<boolean> {
