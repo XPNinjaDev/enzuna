@@ -2,10 +2,11 @@ import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
 import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
 import { deviceContactToRelinkTarget, type RelinkDeviceContact } from '@/lib/backup/relink';
 import { getDatabase } from '@/lib/database';
-import { mapProfileRow, type PersonProfile } from '@/lib/database/profiles';
+import { UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
+import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
+import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { createId } from '@/lib/utils/id';
-import { lastTouchIsoDate } from '@/lib/utils/dates';
 import {
   addressesFromDevice,
   attachDevicePhoneIds,
@@ -140,35 +141,6 @@ const DEVICE_CONTACT_FIELDS = [
   'Addresses',
   'UrlAddresses',
 ] as const;
-
-const UPSERT_CONTACT_SQL = `
-  INSERT INTO contacts (
-    id, device_contact_id, display_name, first_name, middle_name, last_name,
-    phone, email, phones_json, emails_json,
-    company, job_title, department, nickname, addresses_json, urls_json,
-    photo_uri, birthday_day, birthday_month, birthday_year, updated_at
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-  ON CONFLICT(device_contact_id) DO UPDATE SET
-    display_name = excluded.display_name,
-    first_name = excluded.first_name,
-    middle_name = excluded.middle_name,
-    last_name = excluded.last_name,
-    phone = excluded.phone,
-    email = excluded.email,
-    phones_json = excluded.phones_json,
-    emails_json = excluded.emails_json,
-    company = excluded.company,
-    job_title = excluded.job_title,
-    department = excluded.department,
-    nickname = excluded.nickname,
-    addresses_json = excluded.addresses_json,
-    urls_json = excluded.urls_json,
-    photo_uri = excluded.photo_uri,
-    birthday_day = excluded.birthday_day,
-    birthday_month = excluded.birthday_month,
-    birthday_year = excluded.birthday_year,
-    updated_at = datetime('now')
-`;
 
 function buildDisplayName(contact: DeviceContact): string | null {
   const structured = [contact.firstName, contact.middleName, contact.lastName]
@@ -505,6 +477,8 @@ export async function saveContactFields(
     return { contact: null, push: { pushed: false, reason: 'not_on_device' } };
   }
 
+  await touchProfileForContact(contact.id);
+
   const push = await pushContactFieldsToDevice(contactId, patch);
 
   const birthdayTouched =
@@ -540,7 +514,7 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
   if (sort === 'last_met') {
     orderBy = `CASE WHEN MAX(p.last_met_date, p.last_contacted_date) IS NULL THEN 1 ELSE 0 END, MAX(p.last_met_date, p.last_contacted_date) DESC`;
   } else if (sort === 'recent') {
-    orderBy = `COALESCE(p.updated_at, c.updated_at) DESC`;
+    orderBy = `${PEOPLE_RECENCY_SQL} DESC`;
   }
 
   const rows = await db.getAllAsync<
@@ -569,28 +543,6 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
   // contributes a separate contact) into one entry per person before display.
   const grouped = groupDuplicatePeople(mapped);
   return sortPeople(grouped, sort);
-}
-
-function sortPeople(people: PeopleListItem[], sort: SortMode): PeopleListItem[] {
-  const sorted = [...people];
-  if (sort === 'last_met') {
-    sorted.sort((a, b) => {
-      const aTouch = lastTouchIsoDate(a.lastMetDate, a.lastContactedDate);
-      const bTouch = lastTouchIsoDate(b.lastMetDate, b.lastContactedDate);
-      if (aTouch && bTouch) return bTouch.localeCompare(aTouch);
-      if (aTouch) return -1;
-      if (bTouch) return 1;
-      return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
-    });
-  } else if (sort === 'recent') {
-    const recencyOf = (item: PeopleListItem) => item.profileUpdatedAt ?? item.updatedAt ?? '';
-    sorted.sort((a, b) => recencyOf(b).localeCompare(recencyOf(a)));
-  } else {
-    sorted.sort((a, b) =>
-      a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }),
-    );
-  }
-  return sorted;
 }
 
 export async function getContactById(contactId: string): Promise<ContactRow | null> {

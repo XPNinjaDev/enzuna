@@ -172,6 +172,13 @@ async function touchProfile(profileId: string) {
   );
 }
 
+/** Person-page contact edits (phone, email, company, birthday) live on the contact row.
+ *  Recently updated also reads the profile timestamp, so mark that row too. */
+export async function touchProfileForContact(contactId: string): Promise<void> {
+  const profileId = await ensureProfileIdForContact(contactId);
+  await touchProfile(profileId);
+}
+
 async function ensureProfileIdForContact(contactId: string): Promise<string> {
   const db = await getDatabase();
   const row = await db.getFirstAsync<{ profile_id: string | null; contact_id: string }>(
