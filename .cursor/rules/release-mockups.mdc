@@ -1,0 +1,50 @@
+---
+description: Release newsletter mockups — keep HTML screenshots aligned with shipped Expo app UI
+alwaysApply: false
+globs: marketing/screens.html,marketing/styles.css,marketing/capture.mjs,marketing/SCREEN_INDEX.md,marketing/screenshots/**
+---
+
+# Release mockups (enzuna)
+
+Newsletter and release screenshots are **HTML mockups**, not device captures. They must mirror the shipped app before every release.
+
+## When this applies
+
+- `/update-enzuna-app` step 5.3 (before `prepare-release` in enzuna-web)
+- Any edit to release newsletter screenshots or `RELEASE_SCREENS` in `capture.mjs`
+
+## Workflow
+
+1. **Read the real component** listed in `SCREEN_INDEX.md` or the HTML comment on the mockup block.
+2. **Add/update** `#screen-release-{feature}` in `screens.html`:
+   - Wrap in `.release-shot` for newsletter crops (default)
+   - Use `.phone` only when the entire screen is the feature (legacy)
+3. **Match exactly:** button labels, sheet titles, hints, pill text, spacing patterns — copy from app source, not memory.
+4. **Style** in `styles.css` using tokens from `constants/theme.ts`.
+5. **Register** in `capture.mjs` → `RELEASE_SCREENS`.
+6. **Document** in `SCREEN_INDEX.md` (PNG filename → app file path).
+7. Run `npm run capture` and verify PNGs in `screenshots/`.
+
+## UI sync sources
+
+| Area | App source |
+|------|------------|
+| Today | `app/(tabs)/index.tsx` |
+| People | `app/(tabs)/people.tsx` |
+| Profile | `app/person/[id].tsx` |
+| Settings | `app/(tabs)/settings.tsx` |
+| Feedback | `app/feedback.tsx` |
+| Recurrence | `app/person/recurrence.tsx` |
+| Birthday picker | `components/ui/BirthdayPickerField.tsx` |
+| Nationality picker | `components/ui/NationalityPickerField.tsx` |
+| Location picker | `components/ui/LocationPickerField.tsx` |
+| Theme tokens | `constants/theme.ts` |
+
+## Rules
+
+- **One release change → one `.release-shot` mockup** (when the change has UI).
+- **No marketing fiction** — no fake callouts, wrong interaction patterns, or stale copy.
+- **Update gallery screens** (`#screen-today`, etc.) when shared components change.
+- Pair with enzuna-web `MANUAL_RELEASE_NOTES` in `scripts/lib/sync-app-release.ts` — copy and screenshot must describe the same thing.
+
+See `enzuna-web/.cursor/rules/release-newsletter.mdc` for the full release email flow.

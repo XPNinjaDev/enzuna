@@ -31,25 +31,45 @@ const RELEASE_SCREENS = [
   ['screen-release-feedback-photos', 'change-feedback-photos.png'],
 ];
 
+/** Google Play listing — 1080×1920 (360×640 viewport @ 3×). See marketing/play-store/README.md */
+const PLAY_STORE_SCREENS = [
+  ['screen-today', '01-today.png'],
+  ['screen-people', '02-people.png'],
+  ['screen-profile', '03-profile.png'],
+  ['screen-profile-family', '04-profile-family.png'],
+  ['screen-settings', '05-settings.png'],
+];
+
 async function main() {
-  const outDir = path.join(__dirname, 'screenshots');
+  const playStoreMode = process.argv.includes('--play-store');
+  const outDir = playStoreMode
+    ? path.join(__dirname, 'play-store', 'screenshots')
+    : path.join(__dirname, 'screenshots');
   fs.mkdirSync(outDir, { recursive: true });
 
   const browser = await puppeteer.launch({ headless: true, protocolTimeout: 180_000 });
   const page = await browser.newPage();
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3 });
+  await page.setViewport(
+    playStoreMode
+      ? { width: 360, height: 640, deviceScaleFactor: 3 }
+      : { width: 390, height: 844, deviceScaleFactor: 3 },
+  );
 
   const htmlFile = path.join(__dirname, 'screens.html');
   await page.goto(`file://${htmlFile}`, { waitUntil: 'load', timeout: 60_000 });
 
-  for (const entry of [
-    ...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']),
-    ...RELEASE_SCREENS.map(([screenId, file, selector]) => [
-      screenId,
-      file,
-      selector ?? RELEASE_SCREENSHOT_SELECTOR,
-    ]),
-  ]) {
+  const jobs = playStoreMode
+    ? PLAY_STORE_SCREENS.map(([screenId, file]) => [screenId, file, '.phone'])
+    : [
+        ...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']),
+        ...RELEASE_SCREENS.map(([screenId, file, selector]) => [
+          screenId,
+          file,
+          selector ?? RELEASE_SCREENSHOT_SELECTOR,
+        ]),
+      ];
+
+  for (const entry of jobs) {
     const [id, filename, selector] = entry;
     const handle = await page.$(`#${id} ${selector}`);
     if (!handle) throw new Error(`Missing #${id} ${selector}`);
@@ -60,7 +80,8 @@ async function main() {
       }, id);
     }
     await handle.screenshot({ path: path.join(outDir, filename) });
-    console.log(`Wrote screenshots/${filename}`);
+    const prefix = playStoreMode ? 'play-store/screenshots/' : 'screenshots/';
+    console.log(`Wrote ${prefix}${filename}`);
   }
 
   await browser.close();
