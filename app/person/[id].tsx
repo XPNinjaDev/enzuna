@@ -15,6 +15,7 @@ import {
 
 import {
   KeyboardAwareScrollView,
+  useKeyboardScroll,
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 
@@ -315,6 +316,7 @@ function PreferencePill({
   onAutoFocused,
 }: PreferencePillProps) {
   const inputRef = useRef<TextInput>(null);
+  const keyboardScroll = useKeyboardScroll();
   const isSaved = !isNew && !isDirty;
 
   useEffect(() => {
@@ -340,6 +342,9 @@ function PreferencePill({
           value={pref.value}
           onChangeText={onChangeText}
           onBlur={onPersist}
+          onFocus={() => {
+            keyboardScroll?.scrollToFocusedInput(inputRef.current);
+          }}
           onSubmitEditing={() => inputRef.current?.blur()}
           returnKeyType="done"
           blurOnSubmit
