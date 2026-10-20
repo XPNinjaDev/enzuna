@@ -8,6 +8,12 @@ import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { createId } from '@/lib/utils/id';
 import {
+  planRenameHandoff,
+  type DeviceRenameContact,
+  type LocalRenameContact,
+  type RenameHandoff,
+} from '@/lib/utils/rename-handoff';
+import {
   addressesFromDevice,
   attachDevicePhoneIds,
   buildDeviceContactPatch,
@@ -288,6 +294,108 @@ async function ensureContactsWritePermission(): Promise<boolean> {
   return requested.status === 'granted';
 }
 
+const RENAME_HANDOFFS_KEY = 'rename_handoffs';
+
+function trimmedValues(values: Array<string | null | undefined>): string[] {
+  return values.flatMap((value) => {
+    const trimmed = value?.trim();
+    return trimmed ? [trimmed] : [];
+  });
+}
+
+function deviceRenameContacts(contacts: DeviceContact[]): DeviceRenameContact[] {
+  const rows: DeviceRenameContact[] = [];
+  for (const contact of contacts) {
+    if (!contact.id) continue;
+    rows.push({
+      id: contact.id,
+      phones: phonesFromDevice(contact.phoneNumbers).map((phone) => phone.number),
+      emails: emailsFromDevice(contact.emails).map((email) => email.email),
+    });
+  }
+  return rows;
+}
+
+async function loadLocalRenameContacts(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+): Promise<LocalRenameContact[]> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    device_contact_id: string;
+    phone: string | null;
+    email: string | null;
+    phones_json: string | null;
+    emails_json: string | null;
+    has_profile: number;
+  }>(
+    `SELECT c.id, c.device_contact_id, c.phone, c.email, c.phones_json, c.emails_json,
+            CASE WHEN EXISTS (
+              SELECT 1 FROM person_profiles p WHERE p.contact_id = c.id
+            ) THEN 1 ELSE 0 END AS has_profile
+     FROM contacts c`,
+  );
+  return rows.map((row) => ({
+    contactId: row.id,
+    deviceContactId: row.device_contact_id,
+    phones: trimmedValues([
+      ...parseJsonArray<StoredPhone>(row.phones_json).map((phone) => phone.number),
+      row.phone,
+    ]),
+    emails: trimmedValues([
+      ...parseJsonArray<StoredEmail>(row.emails_json).map((email) => email.email),
+      row.email,
+    ]),
+    hasProfile: row.has_profile === 1,
+  }));
+}
+
+async function loadRenameHandoffs(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+): Promise<RenameHandoff[]> {
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_settings WHERE key = ?',
+    RENAME_HANDOFFS_KEY,
+  );
+  if (!row?.value) return [];
+  try {
+    const parsed = JSON.parse(row.value) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const shellId = (item as { shellId?: unknown }).shellId;
+      const successorId = (item as { successorId?: unknown }).successorId;
+      if (typeof shellId !== 'string' || typeof successorId !== 'string') return [];
+      return [{ shellId, successorId }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function applyRenameHandoffPlan(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  plan: ReturnType<typeof planRenameHandoff>,
+): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const contactId of plan.deleteContactIds) {
+      await db.runAsync('DELETE FROM contacts WHERE id = ?', contactId);
+    }
+    for (const update of plan.relink) {
+      await db.runAsync(
+        'UPDATE contacts SET device_contact_id = ? WHERE id = ?',
+        update.deviceContactId,
+        update.contactId,
+      );
+    }
+    await db.runAsync(
+      `INSERT INTO app_settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      RENAME_HANDOFFS_KEY,
+      JSON.stringify(plan.handoffs),
+    );
+  });
+}
+
 export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
   const ContactsModule = await import('expo-contacts');
   const permission = await ContactsModule.getPermissionsAsync();
@@ -316,6 +424,20 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
 
   await applyContactRelinkFromDeviceData(db, relinkTargets);
 
+  const fullAddressBook = permission.accessPrivileges !== 'limited';
+  const renamePlan = fullAddressBook
+    ? planRenameHandoff(
+        await loadLocalRenameContacts(db),
+        deviceRenameContacts(data),
+        await loadRenameHandoffs(db),
+      )
+    : null;
+  if (renamePlan) {
+    await applyRenameHandoffPlan(db, renamePlan);
+    if (renamePlan.deleteContactIds.length > 0) invalidateTodayFeed();
+  }
+  const skipDeviceIds = new Set(renamePlan?.skipDeviceIds ?? []);
+
   const storedOrganization = await db.getAllAsync<{
     device_contact_id: string;
     company: string | null;
@@ -330,6 +452,7 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
 
   await db.withTransactionAsync(async () => {
     for (const contact of data) {
+      if (contact.id && skipDeviceIds.has(contact.id)) continue;
       const params = await contactUpsertParams(db, contact, localByDeviceId);
       if (!params) continue;
       await db.runAsync(UPSERT_CONTACT_SQL, ...params);
