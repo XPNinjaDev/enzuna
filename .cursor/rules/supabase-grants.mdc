@@ -1,0 +1,27 @@
+---
+description: Require explicit Data API grants in any migration that creates a public table
+alwaysApply: true
+---
+
+# Supabase Data API grants
+
+On 30 Oct 2026, Supabase stops automatic Data API grants for new tables in the `public` schema. Existing tables are unaffected and keep their current grants. The same default applies when migrations recreate the schema: new projects, preview branches, and local `supabase db reset`.
+
+Source: https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
+
+## Required in the same migration
+
+Every migration that creates a table in `public` must also include these statements in that same file:
+
+```sql
+grant select on public.<table> to anon; -- only if anon should read it, consistent with RLS
+grant select, insert, update, delete on public.<table> to authenticated;
+grant select, insert, update, delete on public.<table> to service_role;
+```
+
+- Add the `anon` grant only when anonymous clients should read the table, and only in line with that table's RLS.
+- Always grant `select, insert, update, delete` to `authenticated` and to `service_role`.
+- Keep RLS policies as they are. Enable RLS and write policies the way this repo already does. Grants do not replace RLS.
+- Do not edit existing migrations or live tables only to backfill these grants.
+
+Without the grant, the Data API returns `42501 permission denied for table` before RLS runs.
