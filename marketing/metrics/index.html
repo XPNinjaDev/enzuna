@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Enzuna Metrics</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div>
+          <p class="eyebrow">Private dashboard</p>
+          <h1>Enzuna metrics</h1>
+        </div>
+        <div id="auth-controls" class="auth-controls"></div>
+      </header>
+
+      <main id="app">
+        <section id="signed-out" class="panel panel-center hidden">
+          <h2>Sign in required</h2>
+          <p>This page is restricted to the owner account. Sign in with Google to view aggregated metrics.</p>
+          <button id="sign-in-button" type="button" class="button">Continue with Google</button>
+        </section>
+
+        <section id="no-access" class="panel panel-center hidden">
+          <h2>No access</h2>
+          <p>
+            Your account is signed in but not allowlisted for metrics. Add your user ID to
+            <code>metrics_allowed_users</code> in Supabase, then reload.
+          </p>
+        </section>
+
+        <section id="dashboard" class="hidden">
+          <div class="toolbar">
+            <p id="latest-date" class="meta"></p>
+            <button id="refresh-button" type="button" class="button button-secondary">Refresh</button>
+          </div>
+
+          <div id="summary-cards" class="cards"></div>
+
+          <div class="grid">
+            <section class="panel">
+              <h2>Active users (30 days)</h2>
+              <canvas id="dau-chart" height="120"></canvas>
+            </section>
+            <section class="panel">
+              <h2>Crashes (30 days)</h2>
+              <canvas id="crash-chart" height="120"></canvas>
+            </section>
+          </div>
+
+          <div class="grid">
+            <section class="panel">
+              <h2>Top screens (latest day)</h2>
+              <div id="top-screens" class="table-wrap"></div>
+            </section>
+            <section class="panel">
+              <h2>Feature usage (latest day)</h2>
+              <div id="feature-usage" class="table-wrap"></div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <h2>Retention (latest day)</h2>
+            <div id="retention" class="cards cards-compact"></div>
+          </section>
+
+          <section class="panel panel-muted">
+            <h2>Play Console feeds</h2>
+            <p>Installs, uninstalls, and Android vitals appear here after step 0.8 is wired up.</p>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="./config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="./dashboard.js"></script>
+  </body>
+</html>

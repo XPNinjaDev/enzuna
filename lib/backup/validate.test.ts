@@ -163,4 +163,27 @@ const emptyBackup = parseAndValidateBackup(
 );
 assert.equal(emptyBackup.ok, true);
 
+const emptyDescription = sampleTables();
+emptyDescription.follow_ups[0]!.description = '';
+emptyDescription.follow_ups.push({
+  id: 'follow-2',
+  profile_id: 'profile-1',
+  description: null,
+  due_date: '2026-11-01',
+});
+const emptyDescriptionResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(emptyDescription, {
+      appVersion: '1.3',
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt,
+    }),
+  ),
+);
+assert.equal(emptyDescriptionResult.ok, true);
+if (emptyDescriptionResult.ok) {
+  assert.equal(emptyDescriptionResult.backup.tables.follow_ups[0]?.description, '');
+  assert.equal(emptyDescriptionResult.backup.tables.follow_ups[1]?.description, '');
+}
+
 console.log('backup validate tests passed');

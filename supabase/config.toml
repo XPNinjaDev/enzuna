@@ -31,3 +31,6 @@ enabled = false
 
 [functions.send-feedback]
 verify_jwt = false
+
+[functions.collect-daily-metrics]
+verify_jwt = false
