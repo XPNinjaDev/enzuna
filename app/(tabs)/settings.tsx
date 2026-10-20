@@ -11,6 +11,7 @@ import {
   setAnalyticsSharingEnabled,
   setAnalyticsSharingPreference,
 } from '@/lib/analytics/consent';
+import { identifyAfterOnboarding } from '@/lib/analytics/identify';
 import { captureInstallSource } from '@/lib/analytics/install-source';
 import { isSentryEnabled } from '@/lib/analytics/sentry-config';
 import { triggerTestCrash } from '@/lib/analytics/sentry';
@@ -125,6 +126,7 @@ export default function SettingsScreen() {
     if (posthog) {
       await setAnalyticsSharingPreference(posthog, enabled);
       if (enabled) await captureInstallSource(posthog);
+      await identifyAfterOnboarding(posthog);
       return;
     }
     await setAnalyticsSharingEnabled(enabled);
