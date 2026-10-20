@@ -6,6 +6,11 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import {
+  trackContactsPermissionDenied,
+  trackContactsPermissionGranted,
+} from '@/lib/analytics/events';
+import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { completeOnboarding } from '@/lib/onboarding';
 
 function ProgressDots({ step }: { step: number }) {
@@ -23,9 +28,15 @@ function ProgressDots({ step }: { step: number }) {
 
 export default function ContactsOnboardingScreen() {
   const router = useRouter();
+  useTrackOnboardingStep('contacts');
 
   async function handleAllow() {
     const { status } = await Contacts.requestPermissionsAsync();
+    if (status === 'granted') {
+      trackContactsPermissionGranted();
+    } else {
+      trackContactsPermissionDenied();
+    }
     if (status !== 'granted') {
       Alert.alert(
         'Contacts access',
@@ -51,8 +62,8 @@ export default function ContactsOnboardingScreen() {
         <Text style={styles.eyebrow}>Contacts</Text>
         <Text style={styles.headline}>Stays on your phone.</Text>
         <Text style={styles.body}>
-          We'll read your contacts so you can pick the people who matter most. Nothing is uploaded,
-          ever.
+          We'll read your contacts so you can pick the people who matter most. Your contact notebook
+          stays on this device.
         </Text>
       </View>
 

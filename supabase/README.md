@@ -5,6 +5,20 @@
 
 In-app feedback is delivered by a Supabase Edge Function that sends email via Resend to `enzunateam@gmail.com`.
 
+## Data API grants
+
+On 30 Oct 2026, new tables in `public` no longer get automatic Data API grants. Existing tables are unaffected. The same applies when migrations recreate the schema (new projects, preview branches, local `supabase db reset`).
+
+Any migration that creates a table in `public` must include, in that same migration:
+
+```sql
+grant select on public.<table> to anon; -- only if anon should read it, consistent with RLS
+grant select, insert, update, delete on public.<table> to authenticated;
+grant select, insert, update, delete on public.<table> to service_role;
+```
+
+Keep RLS policies as they are. See `.cursor/rules/supabase-grants.mdc`.
+
 ## Status
 
 - `feedback_rate_limits` table — applied

@@ -1,11 +1,13 @@
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname, useSegments } from 'expo-router';
 import { PostHogProvider, usePostHog } from 'posthog-react-native';
 import { useEffect, type ReactNode } from 'react';
 
 import { applyAnalyticsConsent } from '@/lib/analytics/consent';
 import { bindPostHogClient } from '@/lib/analytics/client';
 import { identifyAfterOnboarding } from '@/lib/analytics/identify';
+import { captureInstallSource } from '@/lib/analytics/install-source';
 import { isPostHogEnabled, POSTHOG_API_KEY, POSTHOG_HOST } from '@/lib/analytics/posthog-config';
+import { analyticsScreenName } from '@/lib/analytics/screen-name';
 
 function AnalyticsConsentSync() {
   const posthog = usePostHog();
@@ -13,6 +15,7 @@ function AnalyticsConsentSync() {
   useEffect(() => {
     if (!posthog) return;
     applyAnalyticsConsent(posthog)
+      .then(() => captureInstallSource(posthog))
       .then(() => identifyAfterOnboarding(posthog))
       .catch(console.error);
   }, [posthog]);
@@ -33,13 +36,15 @@ function PostHogClientBinder() {
 
 function PostHogScreenTracker() {
   const pathname = usePathname();
+  const segments = useSegments();
   const params = useGlobalSearchParams();
   const posthog = usePostHog();
+  const screenName = analyticsScreenName(pathname, segments);
 
   useEffect(() => {
-    if (!posthog || !pathname) return;
-    posthog.screen(pathname, params);
-  }, [pathname, params, posthog]);
+    if (!posthog || !screenName) return;
+    posthog.screen(screenName, params);
+  }, [screenName, params, posthog]);
 
   return null;
 }
