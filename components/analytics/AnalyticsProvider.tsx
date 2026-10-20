@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { applyAnalyticsConsent } from '@/lib/analytics/consent';
 import { bindPostHogClient } from '@/lib/analytics/client';
+import { captureInstallSource } from '@/lib/analytics/install-source';
 import { isPostHogEnabled, POSTHOG_API_KEY, POSTHOG_HOST } from '@/lib/analytics/posthog-config';
 import { analyticsScreenName } from '@/lib/analytics/screen-name';
 
@@ -12,7 +13,9 @@ function AnalyticsConsentSync() {
 
   useEffect(() => {
     if (!posthog) return;
-    applyAnalyticsConsent(posthog).catch(console.error);
+    applyAnalyticsConsent(posthog)
+      .then(() => captureInstallSource(posthog))
+      .catch(console.error);
   }, [posthog]);
 
   return null;
