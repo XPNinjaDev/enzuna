@@ -11,6 +11,8 @@ import {
   setAnalyticsSharingEnabled,
   setAnalyticsSharingPreference,
 } from '@/lib/analytics/consent';
+import { identifyAfterOnboarding } from '@/lib/analytics/identify';
+import { captureInstallSource } from '@/lib/analytics/install-source';
 import { isSentryEnabled } from '@/lib/analytics/sentry-config';
 import { triggerTestCrash } from '@/lib/analytics/sentry';
 import { runExportFlow, runImportFlow } from '@/lib/backup/flow';
@@ -123,6 +125,8 @@ export default function SettingsScreen() {
     setAnalyticsSharingEnabledState(enabled);
     if (posthog) {
       await setAnalyticsSharingPreference(posthog, enabled);
+      if (enabled) await captureInstallSource(posthog);
+      await identifyAfterOnboarding(posthog);
       return;
     }
     await setAnalyticsSharingEnabled(enabled);
@@ -293,7 +297,8 @@ export default function SettingsScreen() {
             <View style={styles.settingCopy}>
               <Text style={styles.settingTitle}>Share anonymous usage statistics</Text>
               <Text style={styles.analyticsSubtitle}>
-                Screen views and feature usage only. No contact names, notes, or search queries.
+                Screen views, feature usage, and install source such as a store or link
+                campaign. No contact names, notes, or search queries.
               </Text>
             </View>
             <Switch

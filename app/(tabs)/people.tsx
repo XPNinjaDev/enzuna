@@ -23,6 +23,7 @@ import {
   type PeopleListItem,
   type SortMode,
 } from '@/lib/database/contacts';
+import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import { getTodayCheckInContactIds } from '@/lib/database/today';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
@@ -121,6 +122,9 @@ export default function PeopleScreen() {
           return;
         }
         setPermissionDenied(false);
+        if (result.syncedCount > 0) {
+          trackContactSyncCompleted(result.syncedCount);
+        }
         if (result.deletedCount > 0) {
           rescheduleNotificationsInBackground();
         }

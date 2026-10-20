@@ -42,6 +42,8 @@ marketing/metrics/config.js
 /ios
 /android
 
-# Release APKs (hosted on Cloudflare; GitHub limit is 100MB)
+# Release builds (hosted on Cloudflare; GitHub limit is 100MB)
 marketing/downloads/*.apk
+marketing/downloads/*.aab
+marketing/downloads/*copy*
 app-debug.apk

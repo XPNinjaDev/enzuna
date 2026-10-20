@@ -14,7 +14,7 @@ On-device-only contact and notebook data is **not** “collected” under Google
 
 | Data type (Play Console category) | Feature | Collected | Shared | Required / optional | Purpose | User control |
 | --------------------------------- | ------- | --------- | ------ | ------------------- | ------- | ------------ |
-| App interactions | PostHog anonymous events (screen views, feature usage) | Yes | Evaluate per provider terms | Optional (opt-out in Settings) | Analytics | Settings toggle |
+| App interactions | PostHog anonymous events (screen views, feature usage, Play install referrer and link UTM) | Yes | Evaluate per provider terms | Optional (opt-out in Settings) | Analytics | Settings toggle |
 | Crash logs / Diagnostics | Sentry crash reports | Yes | Evaluate per provider terms | Required for stability telemetry | App functionality / diagnostics | Automatic in production builds |
 | Email address | Optional feedback reply email | Yes | No (unless Google defines email delivery differently) | Optional | Developer communications | User chooses to provide |
 | Photos and videos | Optional feedback attachments | Yes | Evaluate per provider terms | Optional | Developer communications | User chooses to attach |

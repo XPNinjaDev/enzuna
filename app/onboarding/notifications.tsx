@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { completeOnboarding } from '@/lib/onboarding';
 import { isExpoGo, requestNotificationPermission } from '@/lib/notifications';
 
@@ -22,6 +23,7 @@ function ProgressDots({ step }: { step: number }) {
 
 export default function NotificationsOnboardingScreen() {
   const inExpoGo = isExpoGo();
+  useTrackOnboardingStep('notifications');
 
   async function handleAllow() {
     await requestNotificationPermission();
