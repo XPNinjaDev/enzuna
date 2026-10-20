@@ -15,6 +15,7 @@ import {
 
 import {
   KeyboardAwareScrollView,
+  useKeyboardScroll,
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 
@@ -44,6 +45,14 @@ import {
   trackPersonProfileOpened,
   trackReminderCreated,
 } from '@/lib/analytics/events';
+import {
+  birthdayAutosavePatch,
+  contactAutosavePatch,
+  contactSaveShouldReplaceState,
+  createAsyncQueue,
+  createPersonFieldAutosave,
+  type PersonAutosaveDeps,
+} from '@/lib/profile/person-autosave';
 import {
   getContactById,
   presentDeviceContactEditor,
@@ -307,6 +316,7 @@ function PreferencePill({
   onAutoFocused,
 }: PreferencePillProps) {
   const inputRef = useRef<TextInput>(null);
+  const keyboardScroll = useKeyboardScroll();
   const isSaved = !isNew && !isDirty;
 
   useEffect(() => {
@@ -332,6 +342,9 @@ function PreferencePill({
           value={pref.value}
           onChangeText={onChangeText}
           onBlur={onPersist}
+          onFocus={() => {
+            keyboardScroll?.scrollToFocusedInput(inputRef.current);
+          }}
           onSubmitEditing={() => inputRef.current?.blur()}
           returnKeyType="done"
           blurOnSubmit
@@ -395,6 +408,37 @@ export default function PersonProfileScreen() {
   const overviewBaselineRef = useRef<OverviewBaseline | null>(null);
   const dataRef = useRef(data);
   const contactRef = useRef(contact);
+  const contactEditEpochRef = useRef(0);
+  const contactSavedEpochRef = useRef(0);
+  const contactRevisionRef = useRef(0);
+  const enqueueContactSaveRef = useRef(createAsyncQueue());
+  const personAutosaveRef = useRef(
+    createPersonFieldAutosave({
+      schedule: (callback, delayMs) => {
+        const id = setTimeout(callback, delayMs);
+        return { cancel: () => clearTimeout(id) };
+      },
+      deps: {
+        saveContactText: () => undefined,
+        saveBirthday: () => undefined,
+        saveNationality: () => undefined,
+        saveLocation: () => undefined,
+        saveRelationship: () => undefined,
+        saveCheckIn: () => undefined,
+        saveFirstMet: () => undefined,
+        saveLastContacted: () => undefined,
+        saveLastMet: () => undefined,
+        saveOverviewText: () => undefined,
+        saveRelatedText: () => undefined,
+        saveRelatedBirthday: () => undefined,
+        savePreferenceText: () => undefined,
+        saveFollowUpText: () => undefined,
+        saveFollowUpDueDate: () => undefined,
+        saveFollowUpRecurrence: () => undefined,
+      },
+    }),
+  );
+  const personAutosave = personAutosaveRef.current;
   const unsavedFollowUpIdsRef = useRef(unsavedFollowUpIds);
   const unsavedRelatedIdsRef = useRef(unsavedRelatedIds);
   const unsavedPreferenceIdsRef = useRef(unsavedPreferenceIds);
@@ -530,12 +574,16 @@ export default function PersonProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
+      const epoch = contactEditEpochRef.current;
+      const revision = contactRevisionRef.current;
       getContactById(id)
         .then((row) => {
-          if (row) {
-            setContact(row);
-            syncContactBaseline(row);
-          }
+          if (!row) return;
+          if (contactRevisionRef.current !== revision) return;
+          if (contactEditEpochRef.current !== epoch) return;
+          if (contactSavedEpochRef.current !== epoch) return;
+          setContact(row);
+          syncContactBaseline(row);
         })
         .catch(console.error);
     }, [id]),
@@ -627,17 +675,31 @@ export default function PersonProfileScreen() {
     };
     if (!contactDetailsDirty(nextForCompare, contactDetailsBaselineRef.current)) return;
 
-    const { contact: saved, push } = await saveContactFields(current.id, {
-      phones,
-      emails,
-      jobTitle: current.jobTitle,
-      company: current.company,
-    });
+    const epoch = contactEditEpochRef.current;
+    const { contact: saved, push } = await enqueueContactSaveRef.current(() =>
+      saveContactFields(
+        current.id,
+        contactAutosavePatch({
+          phones,
+          emails,
+          jobTitle: current.jobTitle,
+          company: current.company,
+          birthdayDay: current.birthdayDay,
+          birthdayMonth: current.birthdayMonth,
+          birthdayYear: current.birthdayYear,
+        }),
+      ),
+    );
 
-    if (saved) {
+    contactRevisionRef.current += 1;
+    if (
+      saved &&
+      contactSaveShouldReplaceState(contactRef.current ?? current, contactEditEpochRef.current, epoch)
+    ) {
       contactRef.current = saved;
       setContact(saved);
       syncContactBaseline(saved);
+      contactSavedEpochRef.current = epoch;
     }
 
     if (!push.pushed) {
@@ -652,36 +714,33 @@ export default function PersonProfileScreen() {
   const saveContactBirthday = async (
     value: { day: number; month: number; year: number | null } | null,
   ) => {
-    if (!contact) return;
+    const current = contactRef.current;
+    if (!current) return;
 
-    const patch = value
-      ? {
-          birthdayDay: value.day,
-          birthdayMonth: value.month,
-          birthdayYear: value.year,
-        }
-      : {
-          birthdayDay: null,
-          birthdayMonth: null,
-          birthdayYear: null,
-        };
+    const patch = birthdayAutosavePatch(value);
+    contactEditEpochRef.current += 1;
+    const epoch = contactEditEpochRef.current;
+    const next = {
+      ...current,
+      birthdayDay: patch.birthdayDay ?? null,
+      birthdayMonth: patch.birthdayMonth ?? null,
+      birthdayYear: patch.birthdayYear ?? null,
+    };
+    contactRef.current = next;
+    setContact(next);
 
-    setContact((current) =>
-      current
-        ? {
-            ...current,
-            birthdayDay: patch.birthdayDay ?? null,
-            birthdayMonth: patch.birthdayMonth ?? null,
-            birthdayYear: patch.birthdayYear ?? null,
-          }
-        : current,
+    const { contact: saved, push } = await enqueueContactSaveRef.current(() =>
+      saveContactFields(current.id, patch),
     );
-
-    const { contact: saved, push } = await saveContactFields(contact.id, patch);
-    if (saved) {
+    contactRevisionRef.current += 1;
+    if (
+      saved &&
+      contactSaveShouldReplaceState(contactRef.current ?? next, contactEditEpochRef.current, epoch)
+    ) {
       contactRef.current = saved;
       setContact(saved);
       syncContactBaseline(saved);
+      contactSavedEpochRef.current = epoch;
     }
     if (!push.pushed) {
       setPushNotice(
@@ -702,6 +761,9 @@ export default function PersonProfileScreen() {
     if (!synced) return;
     const refreshed = await getContactById(contact.id);
     if (refreshed) {
+      contactRevisionRef.current += 1;
+      contactEditEpochRef.current += 1;
+      contactSavedEpochRef.current = contactEditEpochRef.current;
       contactRef.current = refreshed;
       setContact(refreshed);
       syncContactBaseline(refreshed);
@@ -718,6 +780,15 @@ export default function PersonProfileScreen() {
       lastMetNote: profile.lastMetNote ?? '',
       freeformNotes: profile.freeformNotes ?? '',
     });
+  };
+
+  const saveRelationshipStatus = async () => {
+    const profile = dataRef.current?.profile;
+    if (!profile || !personalDetailsBaselineRef.current) return;
+    if ((profile.relationshipStatus ?? '') === personalDetailsBaselineRef.current.relationshipStatus) {
+      return;
+    }
+    await saveField({ relationshipStatus: profile.relationshipStatus ?? '' });
   };
 
   const removeRelatedPersonLocally = (personId: string) => {
@@ -874,6 +945,24 @@ export default function PersonProfileScreen() {
     rescheduleNotificationsInBackground();
   };
 
+  const persistAllRelatedText = async () => {
+    for (const person of dataRef.current?.relatedPeople ?? []) {
+      await persistRelatedPerson(person.id);
+    }
+  };
+
+  const persistAllPreferenceText = async () => {
+    for (const pref of dataRef.current?.preferences ?? []) {
+      await persistPreference(pref.id);
+    }
+  };
+
+  const persistAllFollowUpText = async () => {
+    for (const item of dataRef.current?.followUps ?? []) {
+      await persistFollowUp(item.id);
+    }
+  };
+
   const discardEmptyUnsavedRelatedPeople = async () => {
     for (const id of [...unsavedRelatedIdsRef.current]) {
       const person = dataRef.current?.relatedPeople.find((p) => p.id === id);
@@ -907,17 +996,11 @@ export default function PersonProfileScreen() {
   };
 
   const flushPendingEdits = async () => {
+    personAutosave.cancelAllText();
     Keyboard.dismiss();
     await saveContactDetails(contactRef.current ?? undefined);
     await saveOverviewNotes();
-    const profile = dataRef.current?.profile;
-    if (
-      profile &&
-      personalDetailsBaselineRef.current &&
-      (profile.relationshipStatus ?? '') !== personalDetailsBaselineRef.current.relationshipStatus
-    ) {
-      await saveField({ relationshipStatus: profile.relationshipStatus ?? '' });
-    }
+    await saveRelationshipStatus();
     for (const person of dataRef.current?.relatedPeople ?? []) {
       await persistRelatedPerson(person.id);
     }
@@ -1025,7 +1108,7 @@ export default function PersonProfileScreen() {
       anchorDate: item.dueDate,
       rule: item.recurrence,
       onDone: (rule) => {
-        void saveFollowUpRecurrence(item, rule);
+        void personAutosave.onFollowUpRecurrenceChange(item.id, rule);
       },
     });
     router.push('/person/recurrence');
@@ -1157,6 +1240,50 @@ export default function PersonProfileScreen() {
     }
   };
 
+  const autosaveDeps: PersonAutosaveDeps = {
+    saveContactText: () => saveContactDetails(contactRef.current ?? undefined),
+    saveBirthday: (value) => saveContactBirthday(value),
+    saveNationality: (nationality) => {
+      updateData((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, nationality },
+      }));
+      return saveField({ nationality: nationality ?? '' });
+    },
+    saveLocation: (currentLocation) => {
+      updateData((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, currentLocation },
+      }));
+      return saveField({ currentLocation: currentLocation ?? '' });
+    },
+    saveRelationship: () => saveRelationshipStatus(),
+    saveCheckIn: (enabled) => handleCheckInRemindersToggle(enabled),
+    saveFirstMet: (iso) => saveFirstMetDate(iso),
+    saveLastContacted: (iso) => saveLastContactedDate(iso),
+    saveLastMet: (iso) => saveLastMetDate(iso),
+    saveOverviewText: () => saveOverviewNotes(),
+    saveRelatedText: () => persistAllRelatedText(),
+    saveRelatedBirthday: (personId, value) => {
+      const person = dataRef.current?.relatedPeople.find((item) => item.id === personId);
+      if (!person) return undefined;
+      return autoSaveRelatedBirthday(person, value);
+    },
+    savePreferenceText: () => persistAllPreferenceText(),
+    saveFollowUpText: () => persistAllFollowUpText(),
+    saveFollowUpDueDate: (followUpId, dueDate) => {
+      const item = dataRef.current?.followUps.find((row) => row.id === followUpId);
+      if (!item) return undefined;
+      return autoSaveFollowUpDueDate(item, dueDate);
+    },
+    saveFollowUpRecurrence: (followUpId, recurrence) => {
+      const item = dataRef.current?.followUps.find((row) => row.id === followUpId);
+      if (!item) return undefined;
+      return saveFollowUpRecurrence(item, recurrence as RecurrenceRule | null);
+    },
+  };
+  personAutosave.setDeps(autosaveDeps);
+
   if (loading) {
     return (
       <Screen>
@@ -1234,15 +1361,16 @@ export default function PersonProfileScreen() {
         </View>
         <InlineInput
           value={item.description}
-          onChangeText={(text) =>
+          onChangeText={(text) => {
             updateData((prev) => ({
               ...prev,
               followUps: prev.followUps.map((f) =>
                 f.id === item.id ? { ...f, description: text } : f,
               ),
-            }))
-          }
-          onBlur={() => void persistFollowUp(item.id)}
+            }));
+            personAutosave.onFollowUpTextChange();
+          }}
+          onBlur={() => personAutosave.flushFollowUpText()}
           autoFocus={focusFollowUpId === item.id}
           onFocus={() => {
             if (focusFollowUpId === item.id) setFocusFollowUpId(null);
@@ -1253,8 +1381,12 @@ export default function PersonProfileScreen() {
         <View style={styles.followUpDateRow}>
           <DatePickerField
             value={item.dueDate}
-            onChange={(iso) => autoSaveFollowUpDueDate(item, iso)}
-            onClear={() => autoSaveFollowUpDueDate(item, null)}
+            onChange={(iso) => {
+              void personAutosave.onFollowUpDueDateChange(item.id, iso);
+            }}
+            onClear={() => {
+              void personAutosave.onFollowUpDueDateChange(item.id, null);
+            }}
             placeholder="Due date"
           />
         </View>
@@ -1350,18 +1482,22 @@ export default function PersonProfileScreen() {
           <ContactFieldsEditor
             contact={contact}
             onChange={(next) => {
+              contactEditEpochRef.current += 1;
               contactRef.current = next;
               setContact(next);
+              personAutosave.onContactTextChange();
             }}
             onPersist={(next) => {
               if (next) {
                 contactRef.current = next;
                 setContact(next);
               }
-              void saveContactDetails(next ?? contactRef.current ?? undefined);
+              personAutosave.flushContactText();
             }}
             onEditInContacts={handleEditInContacts}
-            onSaveBirthday={saveContactBirthday}
+            onSaveBirthday={(value) => {
+              void personAutosave.onBirthdayChange(value);
+            }}
             committedPhoneCount={committedContactCounts.phones}
             committedEmailCount={committedContactCounts.emails}
           />
@@ -1369,11 +1505,7 @@ export default function PersonProfileScreen() {
             <NationalityPickerField
               value={profile.nationality}
               onChange={(nationality) => {
-                updateData((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, nationality },
-                }));
-                saveField({ nationality: nationality ?? '' });
+                void personAutosave.onNationalityChange(nationality);
               }}
               placeholder="e.g. British"
             />
@@ -1382,11 +1514,7 @@ export default function PersonProfileScreen() {
             <LocationPickerField
               value={profile.currentLocation}
               onChange={(currentLocation) => {
-                updateData((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, currentLocation },
-                }));
-                saveField({ currentLocation: currentLocation ?? '' });
+                void personAutosave.onLocationChange(currentLocation);
               }}
               placeholder="e.g. London, United Kingdom"
             />
@@ -1394,14 +1522,15 @@ export default function PersonProfileScreen() {
           <FieldLabel label="Relationship status">
             <RelationshipStatusPickerField
               value={profile.relationshipStatus}
-              onChange={(relationshipStatus) =>
+              onChange={(relationshipStatus) => {
                 updateData((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, relationshipStatus },
-                }))
-              }
-              onCommit={(relationshipStatus) => {
-                void saveField({ relationshipStatus: relationshipStatus ?? '' });
+                }));
+                personAutosave.onRelationshipTextChange();
+              }}
+              onCommit={() => {
+                personAutosave.flushRelationship();
               }}
               placeholder="Select relationship status"
             />
@@ -1420,7 +1549,9 @@ export default function PersonProfileScreen() {
             </View>
             <Switch
               value={!profile.checkInMuted}
-              onValueChange={handleCheckInRemindersToggle}
+              onValueChange={(enabled) => {
+                void personAutosave.onCheckInChange(enabled);
+              }}
               trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
               thumbColor={theme.colors.surface}
             />
@@ -1428,21 +1559,26 @@ export default function PersonProfileScreen() {
           <FieldLabel label="First met">
             <DatePickerField
               value={profile.firstMetDate}
-              onChange={saveFirstMetDate}
-              onClear={() => saveFirstMetDate(null)}
+              onChange={(iso) => {
+                void personAutosave.onFirstMetChange(iso);
+              }}
+              onClear={() => {
+                void personAutosave.onFirstMetChange(null);
+              }}
               placeholder="Pick first met date"
             />
           </FieldLabel>
           <FieldLabel label="How we first met">
             <InlineInput
               value={profile.howWeMet ?? ''}
-              onChangeText={(text) =>
+              onChangeText={(text) => {
                 updateData((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, howWeMet: text },
-                }))
-              }
-              onBlur={() => void saveOverviewNotes()}
+                }));
+                personAutosave.onOverviewTextChange();
+              }}
+              onBlur={() => personAutosave.flushOverviewText()}
               placeholder="Where and how you first connected"
               multiline
             />
@@ -1450,29 +1586,38 @@ export default function PersonProfileScreen() {
           <FieldLabel label="Last contacted">
             <DatePickerField
               value={profile.lastContactedDate}
-              onChange={saveLastContactedDate}
-              onClear={() => saveLastContactedDate(null)}
+              onChange={(iso) => {
+                void personAutosave.onLastContactedChange(iso);
+              }}
+              onClear={() => {
+                void personAutosave.onLastContactedChange(null);
+              }}
               placeholder="Pick last contacted date"
             />
           </FieldLabel>
           <FieldLabel label="Last met">
             <DatePickerField
               value={profile.lastMetDate}
-              onChange={saveLastMetDate}
-              onClear={() => saveLastMetDate(null)}
+              onChange={(iso) => {
+                void personAutosave.onLastMetChange(iso);
+              }}
+              onClear={() => {
+                void personAutosave.onLastMetChange(null);
+              }}
               placeholder="Pick last met date"
             />
           </FieldLabel>
           <FieldLabel label="Last met note">
             <InlineInput
               value={profile.lastMetNote ?? ''}
-              onChangeText={(text) =>
+              onChangeText={(text) => {
                 updateData((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, lastMetNote: text },
-                }))
-              }
-              onBlur={() => void saveOverviewNotes()}
+                }));
+                personAutosave.onOverviewTextChange();
+              }}
+              onBlur={() => personAutosave.flushOverviewText()}
               placeholder="What you talked about last time"
               multiline
             />
@@ -1480,13 +1625,14 @@ export default function PersonProfileScreen() {
           <FieldLabel label="Notes">
             <InlineInput
               value={profile.freeformNotes ?? ''}
-              onChangeText={(text) =>
+              onChangeText={(text) => {
                 updateData((prev) => ({
                   ...prev,
                   profile: { ...prev.profile, freeformNotes: text },
-                }))
-              }
-              onBlur={() => void saveOverviewNotes()}
+                }));
+                personAutosave.onOverviewTextChange();
+              }}
+              onBlur={() => personAutosave.flushOverviewText()}
               placeholder="Anything worth remembering"
               multiline
             />
@@ -1514,15 +1660,16 @@ export default function PersonProfileScreen() {
               </View>
               <InlineInput
                 value={person.name}
-                onChangeText={(text) =>
+                onChangeText={(text) => {
                   updateData((prev) => ({
                     ...prev,
                     relatedPeople: prev.relatedPeople.map((r) =>
                       r.id === person.id ? { ...r, name: text } : r,
                     ),
-                  }))
-                }
-                onBlur={() => void persistRelatedPerson(person.id)}
+                  }));
+                  personAutosave.onRelatedTextChange();
+                }}
+                onBlur={() => personAutosave.flushRelatedText()}
                 autoFocus={focusRelatedId === person.id}
                 onFocus={() => {
                   if (focusRelatedId === person.id) setFocusRelatedId(null);
@@ -1534,21 +1681,24 @@ export default function PersonProfileScreen() {
                   day={person.birthdayDay}
                   month={person.birthdayMonth}
                   year={person.birthdayYear}
-                  onChange={(value) => autoSaveRelatedBirthday(person, value)}
+                  onChange={(value) => {
+                    void personAutosave.onRelatedBirthdayChange(person.id, value);
+                  }}
                   placeholder="Pick birthday"
                 />
               </FieldLabel>
               <InlineInput
                 value={person.notes ?? ''}
-                onChangeText={(text) =>
+                onChangeText={(text) => {
                   updateData((prev) => ({
                     ...prev,
                     relatedPeople: prev.relatedPeople.map((r) =>
                       r.id === person.id ? { ...r, notes: text } : r,
                     ),
-                  }))
-                }
-                onBlur={() => void persistRelatedPerson(person.id)}
+                  }));
+                  personAutosave.onRelatedTextChange();
+                }}
+                onBlur={() => personAutosave.flushRelatedText()}
                 placeholder={
                   person.relationship === 'pet' ? 'Notes (breed, etc.)' : 'Notes (age, etc.)'
                 }
@@ -1611,15 +1761,16 @@ export default function PersonProfileScreen() {
                         isDirty={isPreferenceDirty(pref)}
                         autoFocus={focusPreferenceId === pref.id}
                         onAutoFocused={() => setFocusPreferenceId(null)}
-                        onChangeText={(text) =>
+                        onChangeText={(text) => {
                           updateData((prev) => ({
                             ...prev,
                             preferences: prev.preferences.map((p) =>
                               p.id === pref.id ? { ...p, value: text } : p,
                             ),
-                          }))
-                        }
-                        onPersist={() => void persistPreference(pref.id)}
+                          }));
+                          personAutosave.onPreferenceTextChange();
+                        }}
+                        onPersist={() => personAutosave.flushPreferenceText()}
                         onRemove={async () => {
                           await deletePreference(pref.id);
                           setData((prev) =>
@@ -1790,7 +1941,7 @@ export default function PersonProfileScreen() {
           onSelect={(rule) => {
             const item = recurrenceFollowUp;
             setRecurrenceSheetFollowUpId(null);
-            void saveFollowUpRecurrence(item, rule);
+            void personAutosave.onFollowUpRecurrenceChange(item.id, rule);
           }}
           onCustom={() => openCustomRecurrence(recurrenceFollowUp)}
           onCancel={() => setRecurrenceSheetFollowUpId(null)}

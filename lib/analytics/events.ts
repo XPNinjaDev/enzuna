@@ -44,8 +44,11 @@ export function trackReminderCreated(type: ReminderType): void {
   trackEvent('reminder_created', { type });
 }
 
-export function trackFeedbackSent(): void {
-  trackEvent('feedback_sent');
+export function trackFeedbackSubmitted(properties: {
+  attachment_count: number;
+  has_reply_email: boolean;
+}): void {
+  trackEvent('feedback_submitted', properties);
 }
 
 export function trackPlaceSearchUsed(): void {

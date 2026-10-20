@@ -36,7 +36,7 @@
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
       "package": "com.enzuna.app",
-      "versionCode": 25
+      "versionCode": 27
     },
     "web": {
       "bundler": "metro",

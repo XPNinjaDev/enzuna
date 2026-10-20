@@ -44,6 +44,18 @@ function requireId(row: BackupRow, field: string, table: BackupTableName, index:
   return null;
 }
 
+function requireString(row: BackupRow, field: string, table: BackupTableName, index: number): string | null {
+  const value = row[field];
+  if (value == null) {
+    row[field] = '';
+    return null;
+  }
+  if (typeof value !== 'string') {
+    return `"${table}" row ${index + 1} is missing ${field}.`;
+  }
+  return null;
+}
+
 function uniqueIds(rows: BackupRow[], field: string, table: BackupTableName): string | null {
   const seen = new Set<string>();
   for (let index = 0; index < rows.length; index += 1) {
@@ -142,7 +154,7 @@ function validateTableRows(tables: BackupTables): string | null {
     if (missingId) return missingId;
     const missingProfile = requireId(row, 'profile_id', 'follow_ups', index);
     if (missingProfile) return missingProfile;
-    const missingDescription = requireId(row, 'description', 'follow_ups', index);
+    const missingDescription = requireString(row, 'description', 'follow_ups', index);
     if (missingDescription) return missingDescription;
   }
 

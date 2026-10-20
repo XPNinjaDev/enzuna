@@ -14,6 +14,7 @@ import {
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
+import { trackPlaceSearchUsed } from '@/lib/analytics/events';
 import { searchPlaces, type PlaceSuggestion } from '@/lib/places/search';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -39,6 +40,7 @@ export function LocationPickerField({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const searchRequestId = useRef(0);
+  const searchSessionTrackedRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -74,6 +76,10 @@ export function LocationPickerField({
       try {
         const suggestions = await searchPlaces(trimmed);
         if (searchRequestId.current !== requestId) return;
+        if (!searchSessionTrackedRef.current) {
+          searchSessionTrackedRef.current = true;
+          trackPlaceSearchUsed();
+        }
         setResults(suggestions);
         setSearchError(null);
       } catch {
@@ -112,11 +118,13 @@ export function LocationPickerField({
     setResults([]);
     setLoading(false);
     setSearchError(null);
+    searchSessionTrackedRef.current = false;
     setOpen(true);
   }
 
   function closePicker() {
     searchRequestId.current += 1;
+    searchSessionTrackedRef.current = false;
     setOpen(false);
     setQuery('');
     setResults([]);
