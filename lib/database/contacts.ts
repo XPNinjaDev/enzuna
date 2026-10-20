@@ -9,8 +9,9 @@ import { lastTouchIsoDate } from '@/lib/utils/dates';
 import {
   addressesFromDevice,
   attachDevicePhoneIds,
-  birthdayRestorePatch,
   buildDeviceContactPatch,
+  contactReadbackRestorePatch,
+  mergeOrganizationFromDevice,
   canPushToDevice,
   dedupePhones,
   emailsFromDevice,
@@ -260,10 +261,49 @@ function deviceContactToUpsertParams(contact: DeviceContact): (string | number |
   ];
 }
 
-async function upsertDeviceContact(contact: DeviceContact): Promise<boolean> {
+type LocalOrganization = { company: string | null; jobTitle: string | null };
+
+function applyStoredOrganization(
+  params: (string | number | null)[],
+  local: LocalOrganization | null,
+): void {
+  const organization = mergeOrganizationFromDevice(local, {
+    company: typeof params[10] === 'string' ? params[10] : null,
+    jobTitle: typeof params[11] === 'string' ? params[11] : null,
+  });
+  params[10] = organization.company;
+  params[11] = organization.jobTitle;
+}
+
+async function contactUpsertParams(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  contact: DeviceContact,
+  localByDeviceId?: Map<string, LocalOrganization>,
+): Promise<(string | number | null)[] | null> {
   const params = deviceContactToUpsertParams(contact);
-  if (!params) return false;
+  if (!params) return null;
+
+  const deviceId = params[1] == null ? '' : String(params[1]);
+  let local: LocalOrganization | null = null;
+  if (deviceId) {
+    if (localByDeviceId) {
+      local = localByDeviceId.get(deviceId) ?? null;
+    } else {
+      const existing = await db.getFirstAsync<{ company: string | null; job_title: string | null }>(
+        'SELECT company, job_title FROM contacts WHERE device_contact_id = ?',
+        deviceId,
+      );
+      local = existing ? { company: existing.company, jobTitle: existing.job_title } : null;
+    }
+  }
+  applyStoredOrganization(params, local);
+  return params;
+}
+
+async function upsertDeviceContact(contact: DeviceContact): Promise<boolean> {
   const db = await getDatabase();
+  const params = await contactUpsertParams(db, contact);
+  if (!params) return false;
   await db.runAsync(UPSERT_CONTACT_SQL, ...params);
   return true;
 }
@@ -304,9 +344,21 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
 
   await applyContactRelinkFromDeviceData(db, relinkTargets);
 
+  const storedOrganization = await db.getAllAsync<{
+    device_contact_id: string;
+    company: string | null;
+    job_title: string | null;
+  }>('SELECT device_contact_id, company, job_title FROM contacts');
+  const localByDeviceId = new Map(
+    storedOrganization.map((row) => [
+      row.device_contact_id,
+      { company: row.company, jobTitle: row.job_title },
+    ]),
+  );
+
   await db.withTransactionAsync(async () => {
     for (const contact of data) {
-      const params = deviceContactToUpsertParams(contact);
+      const params = await contactUpsertParams(db, contact, localByDeviceId);
       if (!params) continue;
       await db.runAsync(UPSERT_CONTACT_SQL, ...params);
       syncedCount += 1;
@@ -517,7 +569,7 @@ export async function saveContactFields(
   }
 
   const refreshed = await getContactById(contact.id);
-  const restore = birthdayRestorePatch(patch, refreshed);
+  const restore = contactReadbackRestorePatch(patch, refreshed);
   if (!restore) {
     return { contact: refreshed, push };
   }

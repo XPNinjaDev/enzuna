@@ -6,9 +6,11 @@ import {
   birthdayRestorePatch,
   buildDeviceBirthday,
   buildDeviceContactPatch,
+  contactReadbackRestorePatch,
   dedupePhones,
   emailsFromDevice,
   formatAddress,
+  mergeOrganizationFromDevice,
   normalizeEmailsForSave,
   normalizePhoneDigits,
   normalizePhonesForSave,
@@ -59,6 +61,11 @@ const patch = buildDeviceContactPatch(
 );
 assert.equal(patch.jobTitle, 'Engineer');
 assert.equal(patch.company, 'Acme');
+
+const clearedJob = buildDeviceContactPatch({ jobTitle: '  ' }, { jobTitle: 'Engineer' });
+assert.equal(clearedJob.jobTitle, '');
+const clearedCompany = buildDeviceContactPatch({ company: null }, { company: 'Acme' });
+assert.equal(clearedCompany.company, '');
 assert.equal(patch.phoneNumbers?.[0]?.number, '999');
 assert.equal(patch.emails?.[0]?.email, 'x@y.com');
 
@@ -156,5 +163,73 @@ const importedPhones = phonesFromDevice([
 ]);
 assert.equal(importedPhones.length, 1);
 assert.equal(importedPhones[0]?.id, 'p1');
+
+const readback = {
+  phones: [{ label: 'mobile', number: '555', isPrimary: true }],
+  emails: [{ label: 'home', email: 'a@b.com', isPrimary: true }],
+  jobTitle: 'Guide',
+  company: 'Old Co',
+  birthdayDay: 2,
+  birthdayMonth: 11,
+  birthdayYear: 1969,
+};
+
+assert.equal(contactReadbackRestorePatch({ jobTitle: 'Guide' }, readback), null);
+
+assert.deepEqual(
+  contactReadbackRestorePatch(
+    {
+      phones: [{ label: 'mobile', number: '555' }],
+      emails: [{ label: 'home', email: 'a@b.com' }],
+      jobTitle: 'Designer',
+      company: 'New Co',
+      birthdayDay: 3,
+      birthdayMonth: 1,
+      birthdayYear: null,
+    },
+    {
+      phones: [],
+      emails: [],
+      jobTitle: null,
+      company: null,
+      birthdayDay: null,
+      birthdayMonth: null,
+      birthdayYear: null,
+    },
+  ),
+  {
+    phones: [{ label: 'mobile', number: '555', isPrimary: true }],
+    emails: [{ label: 'home', email: 'a@b.com', isPrimary: true }],
+    jobTitle: 'Designer',
+    company: 'New Co',
+    birthdayDay: 3,
+    birthdayMonth: 1,
+    birthdayYear: null,
+  },
+);
+
+assert.deepEqual(
+  contactReadbackRestorePatch({ company: null, jobTitle: '' }, readback),
+  { company: null, jobTitle: null },
+);
+
+assert.deepEqual(mergeOrganizationFromDevice(null, { company: 'Acme', jobTitle: '' }), {
+  company: 'Acme',
+  jobTitle: null,
+});
+assert.deepEqual(
+  mergeOrganizationFromDevice(
+    { company: 'Enzuna Co', jobTitle: 'Founder' },
+    { company: null, jobTitle: '  ' },
+  ),
+  { company: 'Enzuna Co', jobTitle: 'Founder' },
+);
+assert.deepEqual(
+  mergeOrganizationFromDevice(
+    { company: 'Enzuna Co', jobTitle: 'Founder' },
+    { company: 'Device Co', jobTitle: 'Engineer' },
+  ),
+  { company: 'Device Co', jobTitle: 'Engineer' },
+);
 
 console.log('contact-sync tests passed');
