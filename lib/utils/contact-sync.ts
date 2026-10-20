@@ -331,13 +331,13 @@ export function buildDeviceContactPatch(
   }
 
   if (patch.jobTitle !== undefined) {
-    result.jobTitle = patch.jobTitle?.trim() || undefined;
+    result.jobTitle = patch.jobTitle?.trim() ?? '';
   } else if (existing?.jobTitle) {
     result.jobTitle = existing.jobTitle;
   }
 
   if (patch.company !== undefined) {
-    result.company = patch.company?.trim() || undefined;
+    result.company = patch.company?.trim() ?? '';
   } else if (existing?.company) {
     result.company = existing.company;
   }
@@ -363,6 +363,134 @@ export function buildDeviceContactPatch(
   }
 
   return result;
+}
+
+export type StoredBirthday = {
+  birthdayDay: number | null;
+  birthdayMonth: number | null;
+  birthdayYear: number | null;
+};
+
+/**
+ * Device contact sync can drop a birthday that was just written (the read-back
+ * still has the previous value). When that happens, write the patch birthday
+ * back to the local row.
+ */
+export function birthdayRestorePatch(
+  patch: ContactFieldPatch,
+  refreshed: StoredBirthday | null,
+): ContactFieldPatch | null {
+  if (!refreshed) return null;
+  const touched =
+    patch.birthdayDay !== undefined ||
+    patch.birthdayMonth !== undefined ||
+    patch.birthdayYear !== undefined;
+  if (!touched) return null;
+
+  const expected: StoredBirthday = {
+    birthdayDay: patch.birthdayDay !== undefined ? patch.birthdayDay : refreshed.birthdayDay,
+    birthdayMonth:
+      patch.birthdayMonth !== undefined ? patch.birthdayMonth : refreshed.birthdayMonth,
+    birthdayYear: patch.birthdayYear !== undefined ? patch.birthdayYear : refreshed.birthdayYear,
+  };
+
+  if (
+    refreshed.birthdayDay === expected.birthdayDay &&
+    refreshed.birthdayMonth === expected.birthdayMonth &&
+    refreshed.birthdayYear === expected.birthdayYear
+  ) {
+    return null;
+  }
+
+  return expected;
+}
+
+export type ContactReadback = StoredBirthday & {
+  jobTitle: string | null;
+  company: string | null;
+  phones: StoredPhone[];
+  emails: StoredEmail[];
+};
+
+function nullableText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function phoneIdentity(phone: StoredPhone): string {
+  return `${phone.label.trim().toLowerCase()}|${normalizePhoneDigits(phone.number)}|${phone.isPrimary ? '1' : '0'}`;
+}
+
+function emailIdentity(email: StoredEmail): string {
+  return `${email.label.trim().toLowerCase()}|${email.email.trim().toLowerCase()}|${email.isPrimary ? '1' : '0'}`;
+}
+
+function sameIdentities(left: string[], right: string[]): boolean {
+  if (left.length !== right.length) return false;
+  const sortedLeft = [...left].sort();
+  const sortedRight = [...right].sort();
+  return sortedLeft.every((value, index) => value === sortedRight[index]);
+}
+
+/**
+ * Address-book read-back can miss a value that was just written. Phone, email,
+ * job title, company, and birthday are all written back locally when that happens.
+ */
+export function contactReadbackRestorePatch(
+  patch: ContactFieldPatch,
+  refreshed: ContactReadback | null,
+): ContactFieldPatch | null {
+  if (!refreshed) return null;
+
+  const restore: ContactFieldPatch = {};
+  const birthday = birthdayRestorePatch(patch, refreshed);
+  if (birthday) Object.assign(restore, birthday);
+
+  if (patch.jobTitle !== undefined && nullableText(patch.jobTitle) !== nullableText(refreshed.jobTitle)) {
+    restore.jobTitle = nullableText(patch.jobTitle);
+  }
+  if (patch.company !== undefined && nullableText(patch.company) !== nullableText(refreshed.company)) {
+    restore.company = nullableText(patch.company);
+  }
+  if (
+    patch.phones !== undefined &&
+    !sameIdentities(
+      normalizePhonesForSave(patch.phones).map(phoneIdentity),
+      normalizePhonesForSave(refreshed.phones).map(phoneIdentity),
+    )
+  ) {
+    restore.phones = normalizePhonesForSave(patch.phones);
+  }
+  if (
+    patch.emails !== undefined &&
+    !sameIdentities(
+      normalizeEmailsForSave(patch.emails).map(emailIdentity),
+      normalizeEmailsForSave(refreshed.emails).map(emailIdentity),
+    )
+  ) {
+    restore.emails = normalizeEmailsForSave(patch.emails);
+  }
+
+  return Object.keys(restore).length > 0 ? restore : null;
+}
+
+/**
+ * A blank organization on the device must not erase a company or job title
+ * that exists only in Enzuna. A non-blank device value still wins.
+ */
+export function mergeOrganizationFromDevice(
+  local: { company: string | null; jobTitle: string | null } | null,
+  device: { company?: string | null; jobTitle?: string | null },
+): { company: string | null; jobTitle: string | null } {
+  const deviceCompany = nullableText(device.company);
+  const deviceJobTitle = nullableText(device.jobTitle);
+  if (!local) {
+    return { company: deviceCompany, jobTitle: deviceJobTitle };
+  }
+  return {
+    company: deviceCompany ?? local.company,
+    jobTitle: deviceJobTitle ?? local.jobTitle,
+  };
 }
 
 /** Heuristic: legacy rows used display name as device_contact_id when no OS id existed. */
