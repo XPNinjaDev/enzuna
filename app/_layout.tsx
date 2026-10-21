@@ -83,6 +83,7 @@ function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="list" options={{ headerShown: false }} />
             <Stack.Screen
               name="person/[id]"
               options={{

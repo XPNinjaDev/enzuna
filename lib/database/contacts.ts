@@ -23,6 +23,7 @@ import {
   dedupePhones,
   emailsFromDevice,
   groupDuplicatePeople,
+  groupIncludesMember,
   normalizeEmailsForSave,
   normalizePhonesForSave,
   parseJsonArray,
@@ -70,6 +71,8 @@ export type PeopleListItem = ContactRow & {
   profileUpdatedAt: string | null;
   /** Number of duplicate device contacts collapsed into this entry for display. */
   mergedCount?: number;
+  /** Every contact id represented by this row, including hidden duplicates. */
+  sourceContactIds: string[];
 };
 
 export type SortMode = 'az' | 'last_met' | 'recent';
@@ -380,6 +383,16 @@ async function applyRenameHandoffPlan(
   plan: ReturnType<typeof planRenameHandoff>,
 ): Promise<void> {
   await db.withTransactionAsync(async () => {
+    for (const move of plan.membershipMoves) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO contact_list_members (list_id, contact_id, created_at)
+         SELECT list_id, ?, created_at
+         FROM contact_list_members
+         WHERE contact_id = ?`,
+        move.toContactId,
+        move.fromContactId,
+      );
+    }
     for (const contactId of plan.deleteContactIds) {
       await db.runAsync('DELETE FROM contacts WHERE id = ?', contactId);
     }
@@ -478,17 +491,25 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const canPrune = permission.accessPrivileges !== 'limited';
 
   if (canPrune && deviceIds.size > 0) {
-    const localRows = await db.getAllAsync<{ device_contact_id: string; has_profile: number }>(
+    const localRows = await db.getAllAsync<{
+      device_contact_id: string;
+      has_profile: number;
+      has_list: number;
+    }>(
       `SELECT c.device_contact_id,
               CASE WHEN EXISTS (
                 SELECT 1 FROM person_profiles p WHERE p.contact_id = c.id
-              ) THEN 1 ELSE 0 END AS has_profile
+              ) THEN 1 ELSE 0 END AS has_profile,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM contact_list_members m WHERE m.contact_id = c.id
+              ) THEN 1 ELSE 0 END AS has_list
        FROM contacts c`,
     );
     const staleIds = staleDeviceContactIdsToPrune(
       localRows.map((row) => ({
         deviceContactId: row.device_contact_id,
         hasProfile: row.has_profile === 1,
+        hasListMembership: row.has_list === 1,
       })),
       deviceIds,
     );
@@ -703,7 +724,7 @@ export async function presentDeviceContactEditor(deviceContactId: string): Promi
   }
 }
 
-export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
+export async function getPeopleList(sort: SortMode, listId?: string | null): Promise<PeopleListItem[]> {
   const db = await getDatabase();
 
   let orderBy = 'c.display_name COLLATE NOCASE ASC';
@@ -733,12 +754,27 @@ export async function getPeopleList(sort: SortMode): Promise<PeopleListItem[]> {
     lastMetDate: row.last_met_date,
     lastContactedDate: row.last_contacted_date,
     profileUpdatedAt: row.profile_updated_at,
+    sourceContactIds: [row.id],
   }));
 
   // Collapse duplicate device contacts (common on Android, where every account
   // contributes a separate contact) into one entry per person before display.
   const grouped = groupDuplicatePeople(mapped);
-  return sortPeople(grouped, sort);
+  const visible = listId ? await filterGroupedPeopleByList(db, grouped, listId) : grouped;
+  return sortPeople(visible, sort);
+}
+
+async function filterGroupedPeopleByList(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  people: PeopleListItem[],
+  listId: string,
+): Promise<PeopleListItem[]> {
+  const rows = await db.getAllAsync<{ contact_id: string }>(
+    'SELECT contact_id FROM contact_list_members WHERE list_id = ?',
+    listId,
+  );
+  const memberIds = new Set(rows.map((row) => row.contact_id));
+  return people.filter((person) => groupIncludesMember(person.sourceContactIds, memberIds));
 }
 
 export async function getContactById(contactId: string): Promise<ContactRow | null> {

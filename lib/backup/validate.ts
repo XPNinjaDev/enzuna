@@ -69,6 +69,29 @@ function uniqueIds(rows: BackupRow[], field: string, table: BackupTableName): st
   return null;
 }
 
+function uniqueListNames(rows: BackupRow[]): string | null {
+  const seen = new Set<string>();
+  for (let index = 0; index < rows.length; index += 1) {
+    const name = rows[index]?.name;
+    if (typeof name !== 'string') continue;
+    const key = name.trim().toLowerCase();
+    if (seen.has(key)) return `"contact_lists" has a duplicate name.`;
+    seen.add(key);
+  }
+  return null;
+}
+
+function uniqueMembershipPairs(rows: BackupRow[]): string | null {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!isNonEmptyString(row.list_id) || !isNonEmptyString(row.contact_id)) continue;
+    const key = `${row.list_id}\u0000${row.contact_id}`;
+    if (seen.has(key)) return `"contact_list_members" has a duplicate membership.`;
+    seen.add(key);
+  }
+  return null;
+}
+
 function idSet(rows: BackupRow[], field: string): Set<string> {
   const ids = new Set<string>();
   for (const row of rows) {
@@ -170,6 +193,22 @@ function validateTableRows(tables: BackupTables): string | null {
     if (missingWhen) return missingWhen;
   }
 
+  for (let index = 0; index < tables.contact_lists.length; index += 1) {
+    const row = tables.contact_lists[index]!;
+    const missingId = requireId(row, 'id', 'contact_lists', index);
+    if (missingId) return missingId;
+    const missingName = requireId(row, 'name', 'contact_lists', index);
+    if (missingName) return missingName;
+  }
+
+  for (let index = 0; index < tables.contact_list_members.length; index += 1) {
+    const row = tables.contact_list_members[index]!;
+    const missingList = requireId(row, 'list_id', 'contact_list_members', index);
+    if (missingList) return missingList;
+    const missingContact = requireId(row, 'contact_id', 'contact_list_members', index);
+    if (missingContact) return missingContact;
+  }
+
   for (let index = 0; index < tables.app_settings.length; index += 1) {
     const row = tables.app_settings[index]!;
     if (!isNonEmptyString(row.key) || typeof row.value !== 'string') {
@@ -198,6 +237,9 @@ function validateTableRows(tables: BackupTables): string | null {
     uniqueIds(tables.life_events, 'id', 'life_events') ??
     uniqueIds(tables.app_settings, 'key', 'app_settings') ??
     uniqueIds(tables.today_dismissals, 'id', 'today_dismissals') ??
+    uniqueIds(tables.contact_lists, 'id', 'contact_lists') ??
+    uniqueListNames(tables.contact_lists) ??
+    uniqueMembershipPairs(tables.contact_list_members) ??
     allowedValue(tables.related_people, 'relationship', 'related_people', RELATED_PEOPLE_RELATIONSHIPS) ??
     allowedValue(tables.preferences, 'category', 'preferences', PREFERENCE_CATEGORIES) ??
     allowedValue(tables.today_dismissals, 'kind', 'today_dismissals', TODAY_DISMISSAL_KINDS) ??
@@ -251,7 +293,16 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
 
   const tables = {} as BackupTables;
   for (const table of BACKUP_TABLES) {
-    const rows = asRows(parsed.tables[table], table);
+    const rawTable = parsed.tables[table];
+    if (
+      rawTable === undefined &&
+      parsed.schemaVersion < 13 &&
+      (table === 'contact_lists' || table === 'contact_list_members')
+    ) {
+      tables[table] = [];
+      continue;
+    }
+    const rows = asRows(rawTable, table);
     if (typeof rows === 'string') return fail(rows);
     tables[table] = rows;
   }
@@ -261,13 +312,22 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
 
   const contactIds = idSet(tables.contacts, 'id');
   const profileIds = idSet(tables.person_profiles, 'id');
+  const listIds = idSet(tables.contact_lists, 'id');
 
   const fkError =
     assertForeignKeys(tables.person_profiles, 'contact_id', 'person_profiles', contactIds, 'contact') ??
     assertForeignKeys(tables.related_people, 'profile_id', 'related_people', profileIds, 'profile') ??
     assertForeignKeys(tables.preferences, 'profile_id', 'preferences', profileIds, 'profile') ??
     assertForeignKeys(tables.follow_ups, 'profile_id', 'follow_ups', profileIds, 'profile') ??
-    assertForeignKeys(tables.life_events, 'profile_id', 'life_events', profileIds, 'profile');
+    assertForeignKeys(tables.life_events, 'profile_id', 'life_events', profileIds, 'profile') ??
+    assertForeignKeys(tables.contact_list_members, 'list_id', 'contact_list_members', listIds, 'list') ??
+    assertForeignKeys(
+      tables.contact_list_members,
+      'contact_id',
+      'contact_list_members',
+      contactIds,
+      'contact',
+    );
 
   if (fkError) return fail(fkError);
 
@@ -283,6 +343,8 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
       followUps: tables.follow_ups.length,
       relatedPeople: tables.related_people.length,
       preferences: tables.preferences.length,
+      lists: tables.contact_lists.length,
+      listMembers: tables.contact_list_members.length,
     },
     tables,
   };

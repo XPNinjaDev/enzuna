@@ -62,3 +62,23 @@ export function trackBackupExported(contactCount: number): void {
 export function trackBackupImported(contactCount: number): void {
   trackEvent('backup_imported', { count_bucket: bucketContactCount(contactCount) });
 }
+
+export function trackListCreated(memberCount: number): void {
+  trackEvent('list_created', { member_count_bucket: bucketContactCount(memberCount) });
+}
+
+export function trackListDeleted(): void {
+  trackEvent('list_deleted');
+}
+
+export function trackListViewed(): void {
+  trackEvent('list_viewed');
+}
+
+export function trackListMembersAdded(count: number): void {
+  trackEvent('list_members_added', { count_bucket: bucketContactCount(count) });
+}
+
+export function trackListMembersRemoved(count: number): void {
+  trackEvent('list_members_removed', { count_bucket: bucketContactCount(count) });
+}

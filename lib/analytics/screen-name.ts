@@ -18,5 +18,11 @@ export function analyticsScreenName(pathname: string, segments: readonly string[
     return '/person';
   }
 
+  const listIndex = segments.lastIndexOf('list');
+  if (listIndex !== -1 && segments[listIndex + 1] === PERSON_ID_SEGMENT) {
+    if (segments[listIndex + 2] === 'add-people') return '/list/add-people';
+    if (listIndex + 2 === segments.length) return '/list';
+  }
+
   return pathname;
 }

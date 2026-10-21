@@ -12,11 +12,17 @@ import {
   View,
 } from 'react-native';
 
-import { ReminderBadge } from '@/components/ui/Buttons';
-import { Avatar } from '@/components/ui/Avatar';
+import { CreateListSheet } from '@/components/people/CreateListSheet';
+import { ManageListsSheet } from '@/components/people/ManageListsSheet';
+import { PeopleFilterBar } from '@/components/people/PeopleFilterBar';
+import { PeopleListRow } from '@/components/people/PeopleListRow';
+import { PeopleSortSheet, sortModeLabel } from '@/components/people/PeopleSortSheet';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
-import { SortPills } from '@/components/ui/SortPills';
 import { theme } from '@/constants/theme';
+import {
+  getContactListSummaries,
+  type ContactListSummary,
+} from '@/lib/database/contact-lists';
 import {
   getPeopleList,
   syncContactsFromDevice,
@@ -27,57 +33,17 @@ import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import { getTodayCheckInContactIds } from '@/lib/database/today';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
-import {
-  formatBirthdayMeta,
-  formatLastInTouch,
-  isBirthdayThisWeek,
-} from '@/lib/utils/dates';
-
 const SYNC_THROTTLE_MS = 30_000;
-
-const SORT_OPTIONS: { value: SortMode; label: string }[] = [
-  { value: 'az', label: 'A–Z' },
-  { value: 'last_met', label: 'Last in touch' },
-  { value: 'recent', label: 'Recently updated' },
-];
-
-function PeopleRowMeta({
-  person,
-  showCheckIn,
-}: {
-  person: PeopleListItem;
-  showCheckIn: boolean;
-}) {
-  const lastInTouch = formatLastInTouch(person.lastMetDate, person.lastContactedDate);
-  const birthdayMeta = formatBirthdayMeta(
-    person.birthdayDay,
-    person.birthdayMonth,
-    person.birthdayYear,
-  );
-  const showBirthday = isBirthdayThisWeek(person.birthdayDay, person.birthdayMonth);
-
-  const metaParts: string[] = [];
-  if (lastInTouch) metaParts.push(`Last in touch ${lastInTouch}`);
-  else if (person.phone) metaParts.push(person.phone);
-  else if (birthdayMeta) metaParts.push(birthdayMeta);
-
-  return (
-    <View style={styles.metaRow}>
-      {metaParts.length > 0 ? <Text style={styles.rowMeta}>{metaParts.join(' · ')}</Text> : null}
-      {(showBirthday || showCheckIn) && (
-        <View style={styles.badges}>
-          {showBirthday ? <ReminderBadge kind="birthday" /> : null}
-          {showCheckIn ? <ReminderBadge kind="checkin" /> : null}
-        </View>
-      )}
-    </View>
-  );
-}
 
 export default function PeopleScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortMode>('az');
+  const [lists, setLists] = useState<ContactListSummary[]>([]);
+  const [activeListId, setActiveListId] = useState<string | null>(null);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   const [people, setPeople] = useState<PeopleListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -87,6 +53,7 @@ export default function PeopleScreen() {
   const isFirstSortEffect = useRef(true);
   const lastSyncedAtRef = useRef(0);
   const isSyncingRef = useRef(false);
+  const activeListIdRef = useRef<string | null>(null);
 
   const loadCheckInContactIds = useCallback(async () => {
     try {
@@ -97,8 +64,18 @@ export default function PeopleScreen() {
     }
   }, []);
 
-  const refreshList = useCallback(async (nextSort: SortMode) => {
-    const rows = await getPeopleList(nextSort);
+  const refreshLists = useCallback(async () => {
+    const next = await getContactListSummaries();
+    setLists(next);
+    if (activeListIdRef.current && !next.some((list) => list.id === activeListIdRef.current)) {
+      activeListIdRef.current = null;
+      setActiveListId(null);
+    }
+    return next;
+  }, []);
+
+  const refreshList = useCallback(async (nextSort: SortMode, listId: string | null = activeListIdRef.current) => {
+    const rows = await getPeopleList(nextSort, listId);
     setPeople(rows);
     return rows;
   }, []);
@@ -128,7 +105,8 @@ export default function PeopleScreen() {
         if (result.deletedCount > 0) {
           rescheduleNotificationsInBackground();
         }
-        const rows = await refreshList(nextSort);
+        await refreshLists();
+        const rows = await refreshList(nextSort, activeListIdRef.current);
         hasCachedData.current = rows.length > 0;
       } catch (error) {
         console.error(error);
@@ -139,7 +117,7 @@ export default function PeopleScreen() {
         setLoading(false);
       }
     },
-    [refreshList],
+    [refreshList, refreshLists],
   );
 
   const onRefresh = useCallback(() => {
@@ -149,8 +127,11 @@ export default function PeopleScreen() {
   useFocusEffect(
     useCallback(() => {
       loadCheckInContactIds();
+      refreshLists()
+        .then(() => refreshList(sort, activeListIdRef.current))
+        .catch(console.error);
       syncFromDevice(sort);
-    }, [loadCheckInContactIds, syncFromDevice, sort]),
+    }, [loadCheckInContactIds, refreshList, refreshLists, syncFromDevice, sort]),
   );
 
   useEffect(() => {
@@ -160,7 +141,8 @@ export default function PeopleScreen() {
   useEffect(() => {
     async function init() {
       try {
-        const cached = await refreshList('az');
+        await refreshLists();
+        const cached = await refreshList('az', null);
         hasCachedData.current = cached.length > 0;
 
         if (hasCachedData.current) {
@@ -173,15 +155,15 @@ export default function PeopleScreen() {
     }
 
     init();
-  }, [refreshList]);
+  }, [refreshList, refreshLists]);
 
   useEffect(() => {
     if (isFirstSortEffect.current) {
       isFirstSortEffect.current = false;
       return;
     }
-    refreshList(sort).catch(console.error);
-  }, [sort, refreshList]);
+    refreshList(sort, activeListIdRef.current).catch(console.error);
+  }, [sort, activeListId, refreshList]);
 
   const filtered = useMemo(
     () =>
@@ -191,9 +173,18 @@ export default function PeopleScreen() {
     [people, query],
   );
 
+  const activeList = lists.find((list) => list.id === activeListId) ?? null;
+
+  function selectList(listId: string | null) {
+    activeListIdRef.current = listId;
+    setActiveListId(listId);
+  }
+
   const subtitle = syncing
     ? `Syncing contacts… (${filtered.length} shown)`
-    : `${filtered.length} from your contacts`;
+    : activeList
+      ? `${filtered.length} in ${activeList.name}`
+      : `${filtered.length} from your contacts`;
 
   const showList = !loading && (!permissionDenied || hasCachedData.current);
 
@@ -225,7 +216,30 @@ export default function PeopleScreen() {
       </View>
 
       {showList && !permissionDenied ? (
-        <SortPills options={SORT_OPTIONS} value={sort} onChange={setSort} />
+        <>
+          <PeopleFilterBar
+            lists={lists}
+            activeListId={activeListId}
+            onSelect={selectList}
+            onCreate={() => setCreateOpen(true)}
+          />
+          <View style={styles.listTools}>
+            <Pressable
+              onPress={() => setSortOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Sort: ${sortModeLabel(sort)}`}>
+              <Text style={styles.sortLabel}>Sort: {sortModeLabel(sort)}</Text>
+            </Pressable>
+            {lists.length > 0 ? (
+              <Pressable
+                onPress={() => setManageOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Manage lists">
+                <Text style={styles.manageLabel}>Manage</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </>
       ) : null}
 
       {loading ? (
@@ -260,30 +274,73 @@ export default function PeopleScreen() {
           ListEmptyComponent={
             <View style={styles.centered}>
               <Text style={styles.emptyBody}>
-                {syncing ? 'Syncing your contacts…' : 'No contacts found.'}
+                {syncing
+                  ? 'Syncing your contacts…'
+                  : activeList
+                    ? `No one in ${activeList.name} yet.`
+                    : 'No contacts found.'}
               </Text>
+              {activeList && !syncing ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({ pathname: '/list/[id]/add-people', params: { id: activeList.id } })
+                  }
+                  style={styles.retryButton}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add people to ${activeList.name}`}>
+                  <Text style={styles.retryLabel}>Add people</Text>
+                </Pressable>
+              ) : null}
             </View>
           }
           renderItem={({ item }) => (
-            <Pressable
-              style={styles.row}
-              onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.id } })}>
-              <Avatar
-                name={item.displayName}
-                firstName={item.firstName}
-                middleName={item.middleName}
-                lastName={item.lastName}
-                photoUri={item.photoUri}
-                cacheKey={item.updatedAt}
-              />
-              <View style={styles.rowText}>
-                <Text style={styles.rowName}>{item.displayName}</Text>
-                <PeopleRowMeta person={item} showCheckIn={checkInContactIds.has(item.id)} />
-              </View>
-            </Pressable>
+            <PeopleListRow
+              person={item}
+              showCheckIn={checkInContactIds.has(item.id)}
+              onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.id } })}
+            />
           )}
         />
       )}
+      <PeopleSortSheet
+        visible={sortOpen}
+        value={sort}
+        onChange={(next) => {
+          setSort(next);
+          setSortOpen(false);
+        }}
+        onClose={() => setSortOpen(false)}
+      />
+      <CreateListSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(listId) => {
+          setCreateOpen(false);
+          setManageOpen(false);
+          selectList(listId);
+          refreshLists()
+            .then(() => refreshList(sort, listId))
+            .catch(console.error);
+        }}
+      />
+      <ManageListsSheet
+        visible={manageOpen}
+        lists={lists}
+        onClose={() => setManageOpen(false)}
+        onCreate={() => {
+          setManageOpen(false);
+          setCreateOpen(true);
+        }}
+        onEdit={(listId) => {
+          setManageOpen(false);
+          router.push({ pathname: '/list/[id]', params: { id: listId } });
+        }}
+        onChanged={() => {
+          refreshLists()
+            .then(() => refreshList(sort, activeListIdRef.current))
+            .catch(console.error);
+        }}
+      />
     </Screen>
   );
 }
@@ -311,6 +368,26 @@ const styles = StyleSheet.create({
   },
   searchClear: {
     padding: theme.spacing[1],
+  },
+  listTools: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing[4],
+    marginBottom: theme.spacing[2],
+  },
+  sortLabel: {
+    minHeight: 32,
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.text.secondary,
+    textAlignVertical: 'center',
+  },
+  manageLabel: {
+    minHeight: 32,
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.accent,
   },
   listContent: {
     flexGrow: 1,

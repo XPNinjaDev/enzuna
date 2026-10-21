@@ -120,6 +120,7 @@ const renamedDevice = [
   );
   assert.deepEqual(plan.deleteContactIds, ['row-new']);
   assert.deepEqual(plan.relink, [{ contactId: 'row-marta', deviceContactId: 'new-marta' }]);
+  assert.deepEqual(plan.membershipMoves, [{ fromContactId: 'row-new', toContactId: 'row-marta' }]);
 }
 
 {
@@ -137,6 +138,7 @@ const renamedDevice = [
   );
   assert.deepEqual(plan.deleteContactIds, ['row-old']);
   assert.deepEqual(plan.relink, []);
+  assert.deepEqual(plan.membershipMoves, [{ fromContactId: 'row-old', toContactId: 'row-new' }]);
 }
 
 {

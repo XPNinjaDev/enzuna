@@ -22,6 +22,8 @@ import {
 import { CompletedFollowUpList } from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { QuickActionButton } from '@/components/ui/Buttons';
+import { ContactListsSheet } from '@/components/people/ContactListsSheet';
+import { ProfileListChips } from '@/components/people/ProfileListChips';
 import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
@@ -99,6 +101,7 @@ import { setRecurrenceEditSession } from '@/lib/recurrence-edit-store';
 import { RecurrencePickerSheet } from '@/components/ui/RecurrencePickerSheet';
 import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/database/types';
 import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
+import { getListsForContact, type ContactListSummary } from '@/lib/database/contact-lists';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 
 const RELATIONSHIP_OPTIONS: { value: RelatedPersonRelationship; label: string }[] = [
@@ -395,6 +398,8 @@ export default function PersonProfileScreen() {
   });
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [recurrenceSheetFollowUpId, setRecurrenceSheetFollowUpId] = useState<string | null>(null);
+  const [contactLists, setContactLists] = useState<ContactListSummary[]>([]);
+  const [listsSheetOpen, setListsSheetOpen] = useState(false);
   const [openedPastFollowUpId, setOpenedPastFollowUpId] = useState<string | null>(
     () => openFollowUpId ?? null,
   );
@@ -570,6 +575,17 @@ export default function PersonProfileScreen() {
     }
     load();
   }, [id]);
+
+  const loadContactLists = useCallback(async () => {
+    if (!id) return;
+    setContactLists(await getListsForContact(id));
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadContactLists().catch(console.error);
+    }, [loadContactLists]),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -1449,6 +1465,7 @@ export default function PersonProfileScreen() {
               ) : null}
             </View>
           ) : null}
+          <ProfileListChips lists={contactLists} onPress={() => setListsSheetOpen(true)} />
         </View>
       </View>
 
@@ -1932,6 +1949,18 @@ export default function PersonProfileScreen() {
           </View>
         </View>
       </Modal>
+
+      <ContactListsSheet
+        visible={listsSheetOpen}
+        contactId={contact.id}
+        displayName={contact.displayName}
+        selectedListIds={contactLists.map((list) => list.id)}
+        onClose={() => setListsSheetOpen(false)}
+        onSaved={() => {
+          setListsSheetOpen(false);
+          loadContactLists().catch(console.error);
+        }}
+      />
 
       {recurrenceFollowUp ? (
         <RecurrencePickerSheet

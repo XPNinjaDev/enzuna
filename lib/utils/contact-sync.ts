@@ -552,10 +552,10 @@ function dedupeEmailsByValue(emails: StoredEmail[]): StoredEmail[] {
  */
 export function groupDuplicatePeople<T extends GroupablePerson>(
   items: T[],
-): (T & { mergedCount: number })[] {
+): (T & { mergedCount: number; sourceContactIds: string[] })[] {
   const n = items.length;
   if (n <= 1) {
-    return items.map((item) => ({ ...item, mergedCount: 0 }));
+    return items.map((item) => ({ ...item, mergedCount: 0, sourceContactIds: [item.id] }));
   }
 
   const parent = Array.from({ length: n }, (_, index) => index);
@@ -648,7 +648,7 @@ export function groupDuplicatePeople<T extends GroupablePerson>(
 
   const primaryScore = (item: T): number => (item.profileId ? 2 : 0) + (hasPhone(item) ? 1 : 0);
 
-  const collected: { item: T & { mergedCount: number }; order: number }[] = [];
+  const collected: { item: T & { mergedCount: number; sourceContactIds: string[] }; order: number }[] = [];
   for (const indices of groups.values()) {
     let primaryIndex = indices[0]!;
     for (const index of indices) {
@@ -682,6 +682,7 @@ export function groupDuplicatePeople<T extends GroupablePerson>(
         phone: primaryPhone?.number ?? primary.phone ?? null,
         email: primaryEmail?.email ?? primary.email ?? null,
         mergedCount: indices.length - 1,
+        sourceContactIds: orderedMembers.map((member) => member.id),
       },
       order: Math.min(...indices),
     });
@@ -689,4 +690,12 @@ export function groupDuplicatePeople<T extends GroupablePerson>(
 
   collected.sort((a, b) => a.order - b.order);
   return collected.map((entry) => entry.item);
+}
+
+/** A grouped person belongs to a list when any of its source contacts does. */
+export function groupIncludesMember(
+  sourceContactIds: readonly string[],
+  memberIds: ReadonlySet<string>,
+): boolean {
+  return sourceContactIds.some((id) => memberIds.has(id));
 }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 
 import {
   addressesFromDevice,
+  groupDuplicatePeople,
+  groupIncludesMember,
   attachDevicePhoneIds,
   birthdayRestorePatch,
   buildDeviceBirthday,
@@ -231,5 +233,30 @@ assert.deepEqual(
   ),
   { company: 'Device Co', jobTitle: 'Engineer' },
 );
+
+function groupable(id: string, name: string, phone: string | null) {
+  return {
+    id,
+    displayName: name,
+    phone,
+    email: null,
+    phones: phone ? [{ label: 'mobile', number: phone, isPrimary: true }] : [],
+    emails: [],
+    profileId: null,
+    profileUpdatedAt: null,
+    updatedAt: '2026-01-01T00:00:00',
+  };
+}
+
+const grouped = groupDuplicatePeople([
+  groupable('android-1', 'Alex Morgan', '555-0100'),
+  groupable('android-2', 'Alex Morgan', '5550100'),
+  groupable('other', 'Chloe Lee', '5550199'),
+]);
+assert.equal(grouped.length, 2);
+const alex = grouped.find((person) => person.displayName === 'Alex Morgan');
+assert.deepEqual(alex?.sourceContactIds.sort(), ['android-1', 'android-2']);
+assert.equal(groupIncludesMember(alex?.sourceContactIds ?? [], new Set(['android-2'])), true);
+assert.equal(groupIncludesMember(['other'], new Set(['android-2'])), false);
 
 console.log('contact-sync tests passed');

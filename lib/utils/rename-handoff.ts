@@ -26,6 +26,8 @@ export type RenameHandoffPlan = {
   skipDeviceIds: string[];
   deleteContactIds: string[];
   relink: { contactId: string; deviceContactId: string }[];
+  /** Copy list memberships before a renamed contact row is deleted. */
+  membershipMoves: { fromContactId: string; toContactId: string }[];
 };
 
 function hasReachableAddress(contact: { phones: string[]; emails: string[] }): boolean {
@@ -163,6 +165,7 @@ export function planRenameHandoff(
   );
   const deleteContactIds: string[] = [];
   const relink: { contactId: string; deviceContactId: string }[] = [];
+  const membershipMoves: { fromContactId: string; toContactId: string }[] = [];
 
   for (const handoff of handoffs) {
     const shellRow = local.find((row) => row.deviceContactId === handoff.shellId);
@@ -170,9 +173,17 @@ export function planRenameHandoff(
     if (shellRow && successorRow) {
       if (shellRow.hasProfile || !successorRow.hasProfile) {
         deleteContactIds.push(successorRow.contactId);
+        membershipMoves.push({
+          fromContactId: successorRow.contactId,
+          toContactId: shellRow.contactId,
+        });
         relink.push({ contactId: shellRow.contactId, deviceContactId: handoff.successorId });
       } else {
         deleteContactIds.push(shellRow.contactId);
+        membershipMoves.push({
+          fromContactId: shellRow.contactId,
+          toContactId: successorRow.contactId,
+        });
       }
       continue;
     }
@@ -186,5 +197,6 @@ export function planRenameHandoff(
     skipDeviceIds: handoffs.map((handoff) => handoff.shellId),
     deleteContactIds,
     relink,
+    membershipMoves,
   };
 }

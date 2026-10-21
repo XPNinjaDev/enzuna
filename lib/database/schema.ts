@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export const MIGRATIONS = [
   `
@@ -250,5 +250,24 @@ export const MIGRATIONS = [
     UPDATE follow_ups
     SET completed_at = date(updated_at)
     WHERE completed = 1 AND completed_at IS NULL;
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS contact_lists (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS contact_list_members (
+      list_id TEXT NOT NULL REFERENCES contact_lists(id) ON DELETE CASCADE,
+      contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (list_id, contact_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_contact_list_members_contact_id
+      ON contact_list_members(contact_id);
   `,
 ];

@@ -13,6 +13,8 @@ export function countsFromTables(tables: BackupTables): BackupCounts {
     followUps: tables.follow_ups.length,
     relatedPeople: tables.related_people.length,
     preferences: tables.preferences.length,
+    lists: tables.contact_lists.length,
+    listMembers: tables.contact_list_members.length,
   };
 }
 
@@ -26,6 +28,8 @@ export function emptyBackupTables(): BackupTables {
     life_events: [],
     app_settings: [],
     today_dismissals: [],
+    contact_lists: [],
+    contact_list_members: [],
   };
 }
 

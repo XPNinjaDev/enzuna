@@ -10,6 +10,8 @@ export const BACKUP_TABLES = [
   'life_events',
   'app_settings',
   'today_dismissals',
+  'contact_lists',
+  'contact_list_members',
 ] as const;
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number];
@@ -22,6 +24,8 @@ export type BackupCounts = {
   followUps: number;
   relatedPeople: number;
   preferences: number;
+  lists: number;
+  listMembers: number;
 };
 
 export type BackupTables = Record<BackupTableName, BackupRow[]>;
@@ -142,6 +146,8 @@ export const TABLE_COLUMNS: Record<BackupTableName, readonly string[]> = {
   ],
   app_settings: ['key', 'value'],
   today_dismissals: ['id', 'kind', 'item_key', 'dismissed_on', 'created_at'],
+  contact_lists: ['id', 'name', 'sort_order', 'created_at', 'updated_at'],
+  contact_list_members: ['list_id', 'contact_id', 'created_at'],
 };
 
 export const RELATED_PEOPLE_RELATIONSHIPS = ['partner', 'kid', 'pet', 'other'] as const;

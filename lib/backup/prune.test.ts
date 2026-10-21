@@ -15,6 +15,14 @@ assert.deepEqual(stale, ['gone-shell']);
 
 assert.deepEqual(
   staleDeviceContactIdsToPrune(
+    [{ deviceContactId: 'listed', hasProfile: false, hasListMembership: true }],
+    new Set<string>(),
+  ),
+  [],
+);
+
+assert.deepEqual(
+  staleDeviceContactIdsToPrune(
     [{ deviceContactId: 'os-1', hasProfile: true }],
     new Set(['os-1']),
   ),

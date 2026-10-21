@@ -186,4 +186,57 @@ if (emptyDescriptionResult.ok) {
   assert.equal(emptyDescriptionResult.backup.tables.follow_ups[1]?.description, '');
 }
 
+const listed = sampleTables();
+listed.contact_lists = [{ id: 'list-1', name: 'Family', sort_order: 0 }];
+listed.contact_list_members = [{ list_id: 'list-1', contact_id: 'contact-1' }];
+const listedResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(listed, { appVersion: '1.3', schemaVersion: SCHEMA_VERSION, exportedAt }),
+  ),
+);
+assert.equal(listedResult.ok, true);
+if (listedResult.ok) {
+  assert.equal(listedResult.backup.counts.lists, 1);
+  assert.equal(listedResult.backup.counts.listMembers, 1);
+}
+
+const orphanMember = sampleTables();
+orphanMember.contact_list_members = [{ list_id: 'missing-list', contact_id: 'contact-1' }];
+const orphanMemberResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(orphanMember, { appVersion: '1.3', schemaVersion: SCHEMA_VERSION, exportedAt }),
+  ),
+);
+assert.equal(orphanMemberResult.ok, false);
+if (orphanMemberResult.ok) throw new Error('expected orphan membership to fail');
+assert.match(orphanMemberResult.error, /missing list/i);
+
+const duplicateListName = sampleTables();
+duplicateListName.contact_lists = [
+  { id: 'list-1', name: 'Family' },
+  { id: 'list-2', name: ' family ' },
+];
+const duplicateListResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(duplicateListName, { appVersion: '1.3', schemaVersion: SCHEMA_VERSION, exportedAt }),
+  ),
+);
+assert.equal(duplicateListResult.ok, false);
+if (duplicateListResult.ok) throw new Error('expected duplicate list name to fail');
+assert.match(duplicateListResult.error, /duplicate name/i);
+
+const legacy = JSON.parse(
+  JSON.stringify(
+    buildBackup(sampleTables(), { appVersion: '1.2', schemaVersion: 12, exportedAt }),
+  ),
+) as { schemaVersion: number; tables: Record<string, unknown> };
+delete legacy.tables.contact_lists;
+delete legacy.tables.contact_list_members;
+const legacyResult = parseAndValidateBackup(JSON.stringify(legacy));
+assert.equal(legacyResult.ok, true);
+if (legacyResult.ok) {
+  assert.equal(legacyResult.backup.tables.contact_lists.length, 0);
+  assert.equal(legacyResult.backup.tables.contact_list_members.length, 0);
+}
+
 console.log('backup validate tests passed');

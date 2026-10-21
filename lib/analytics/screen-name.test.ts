@@ -17,5 +17,10 @@ assert.equal(
   '/onboarding/welcome',
 );
 assert.equal(analyticsScreenName(contactA, ['person', '[id]', 'edit']), contactA);
+assert.equal(analyticsScreenName('/list/abc', ['list', '[id]']), '/list');
+assert.equal(
+  analyticsScreenName('/list/abc/add-people', ['list', '[id]', 'add-people']),
+  '/list/add-people',
+);
 
 console.log('screen-name tests passed');

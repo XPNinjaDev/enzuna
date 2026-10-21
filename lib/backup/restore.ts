@@ -30,6 +30,8 @@ const INSERT_ORDER: BackupTableName[] = [
   'life_events',
   'app_settings',
   'today_dismissals',
+  'contact_lists',
+  'contact_list_members',
 ];
 
 const NUMERIC_DEFAULTS: Partial<Record<BackupTableName, Record<string, number>>> = {
@@ -43,6 +45,7 @@ const NUMERIC_DEFAULTS: Partial<Record<BackupTableName, Record<string, number>>>
     recurrence_interval: 1,
   },
   life_events: { follow_up_enabled: 0, sort_order: 0 },
+  contact_lists: { sort_order: 0 },
 };
 
 function sqlValue(
@@ -86,6 +89,8 @@ export async function replaceDatabaseFromBackup(backup: EnzunaBackup): Promise<v
   const db = await getDatabase();
 
   await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM contact_list_members');
+    await db.runAsync('DELETE FROM contact_lists');
     await db.runAsync('DELETE FROM today_dismissals');
     await db.runAsync('DELETE FROM app_settings');
     await db.runAsync('DELETE FROM follow_ups');
