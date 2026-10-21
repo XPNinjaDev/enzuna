@@ -1,6 +1,6 @@
 import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
 import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
-import { deviceContactToRelinkTarget, type RelinkDeviceContact } from '@/lib/backup/relink';
+import { deviceContactToRelinkTarget, deviceDisplayName, type RelinkDeviceContact } from '@/lib/backup/relink';
 import { getDatabase } from '@/lib/database';
 import { UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
 import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
@@ -309,6 +309,7 @@ function deviceRenameContacts(contacts: DeviceContact[]): DeviceRenameContact[] 
     if (!contact.id) continue;
     rows.push({
       id: contact.id,
+      name: deviceDisplayName(contact),
       phones: phonesFromDevice(contact.phoneNumbers).map((phone) => phone.number),
       emails: emailsFromDevice(contact.emails).map((email) => email.email),
     });
@@ -322,13 +323,14 @@ async function loadLocalRenameContacts(
   const rows = await db.getAllAsync<{
     id: string;
     device_contact_id: string;
+    display_name: string;
     phone: string | null;
     email: string | null;
     phones_json: string | null;
     emails_json: string | null;
     has_profile: number;
   }>(
-    `SELECT c.id, c.device_contact_id, c.phone, c.email, c.phones_json, c.emails_json,
+    `SELECT c.id, c.device_contact_id, c.display_name, c.phone, c.email, c.phones_json, c.emails_json,
             CASE WHEN EXISTS (
               SELECT 1 FROM person_profiles p WHERE p.contact_id = c.id
             ) THEN 1 ELSE 0 END AS has_profile
@@ -337,6 +339,7 @@ async function loadLocalRenameContacts(
   return rows.map((row) => ({
     contactId: row.id,
     deviceContactId: row.device_contact_id,
+    name: row.display_name,
     phones: trimmedValues([
       ...parseJsonArray<StoredPhone>(row.phones_json).map((phone) => phone.number),
       row.phone,
@@ -396,7 +399,18 @@ async function applyRenameHandoffPlan(
   });
 }
 
-export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
+let syncInFlight: Promise<SyncContactsResult> | null = null;
+
+export function syncContactsFromDevice(): Promise<SyncContactsResult> {
+  if (!syncInFlight) {
+    syncInFlight = runSyncContactsFromDevice().finally(() => {
+      syncInFlight = null;
+    });
+  }
+  return syncInFlight;
+}
+
+async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const ContactsModule = await import('expo-contacts');
   const permission = await ContactsModule.getPermissionsAsync();
 
@@ -460,7 +474,7 @@ export async function syncContactsFromDevice(): Promise<SyncContactsResult> {
     }
   });
 
-  let deletedCount = 0;
+  let deletedCount = renamePlan?.deleteContactIds.length ?? 0;
   const canPrune = permission.accessPrivileges !== 'limited';
 
   if (canPrune && deviceIds.size > 0) {

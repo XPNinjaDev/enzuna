@@ -2,6 +2,7 @@ import { phonesMatch } from '@/lib/backup/relink';
 
 export type DeviceRenameContact = {
   id: string;
+  name: string;
   phones: string[];
   emails: string[];
 };
@@ -9,6 +10,7 @@ export type DeviceRenameContact = {
 export type LocalRenameContact = {
   contactId: string;
   deviceContactId: string;
+  name: string;
   phones: string[];
   emails: string[];
   hasProfile: boolean;
@@ -32,6 +34,26 @@ function hasReachableAddress(contact: { phones: string[]; emails: string[] }): b
 
 function sharesPhone(left: string[], right: string[]): boolean {
   return left.some((phone) => right.some((other) => phonesMatch(phone, other)));
+}
+
+function nameTokens(name: string): string[] {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((token) => token.length >= 3);
+}
+
+/** A renamed card keeps at least one word of 3+ letters from the old name. */
+function namesLookLikeRename(shellName: string, successorName: string): boolean {
+  const shell = new Set(nameTokens(shellName));
+  const successor = new Set(nameTokens(successorName));
+  if (shell.size === 0 || successor.size === 0) return false;
+  for (const token of shell) {
+    if (successor.has(token)) return true;
+  }
+  return false;
 }
 
 /**
@@ -64,6 +86,44 @@ function detectRenameHandoffs(
   return handoffs;
 }
 
+/**
+ * After a bad sync the old row no longer has the phone, so the move cannot be
+ * traced by number. The leftover is an address-book card with no phone and no
+ * email, plus exactly one numbered card that still shares a name word.
+ * Several possible matches are left untouched.
+ */
+function detectStaleRenameHandoffs(
+  local: LocalRenameContact[],
+  device: DeviceRenameContact[],
+  usedShells: Set<string>,
+  usedSuccessors: Set<string>,
+): RenameHandoff[] {
+  const deviceById = new Map(device.map((contact) => [contact.id, contact]));
+  const pairs: RenameHandoff[] = [];
+
+  for (const row of local) {
+    if (usedShells.has(row.deviceContactId) || hasReachableAddress(row)) continue;
+    const shell = deviceById.get(row.deviceContactId);
+    if (!shell || hasReachableAddress(shell)) continue;
+    const shellName = shell.name.trim() || row.name.trim();
+    if (!shellName) continue;
+
+    const successors = device.filter((contact) => {
+      if (contact.id === shell.id || usedSuccessors.has(contact.id)) return false;
+      if (contact.phones.length === 0) return false;
+      return namesLookLikeRename(shellName, contact.name);
+    });
+    if (successors.length !== 1) continue;
+    pairs.push({ shellId: shell.id, successorId: successors[0]!.id });
+  }
+
+  const claimed = new Map<string, number>();
+  for (const pair of pairs) {
+    claimed.set(pair.successorId, (claimed.get(pair.successorId) ?? 0) + 1);
+  }
+  return pairs.filter((pair) => claimed.get(pair.successorId) === 1);
+}
+
 function reconcileHandoffs(
   stored: RenameHandoff[],
   detected: RenameHandoff[],
@@ -90,7 +150,17 @@ export function planRenameHandoff(
   device: DeviceRenameContact[],
   stored: RenameHandoff[] = [],
 ): RenameHandoffPlan {
-  const handoffs = reconcileHandoffs(stored, detectRenameHandoffs(local, device), device);
+  const detected = detectRenameHandoffs(local, device);
+  const usedShells = new Set(detected.map((handoff) => handoff.shellId));
+  const usedSuccessors = new Set(detected.map((handoff) => handoff.successorId));
+  const handoffs = reconcileHandoffs(
+    stored,
+    [
+      ...detected,
+      ...detectStaleRenameHandoffs(local, device, usedShells, usedSuccessors),
+    ],
+    device,
+  );
   const deleteContactIds: string[] = [];
   const relink: { contactId: string; deviceContactId: string }[] = [];
 

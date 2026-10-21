@@ -6,11 +6,20 @@ function local(
   overrides: Partial<LocalRenameContact> & Pick<LocalRenameContact, 'contactId' | 'deviceContactId'>,
 ): LocalRenameContact {
   return {
+    name: '',
     phones: [],
     emails: [],
     hasProfile: false,
     ...overrides,
   };
+}
+
+function device(
+  id: string,
+  phones: string[],
+  name = '',
+): { id: string; name: string; phones: string[]; emails: string[] } {
+  return { id, name, phones, emails: [] };
 }
 
 const martaLocal = local({
@@ -21,8 +30,8 @@ const martaLocal = local({
 });
 
 const renamedDevice = [
-  { id: 'old-marta', phones: [], emails: [] },
-  { id: 'new-marta', phones: ['+31 6 48183193'], emails: [] },
+  device('old-marta', []),
+  device('new-marta', ['+31 6 48183193']),
 ];
 
 {
@@ -37,8 +46,8 @@ const renamedDevice = [
   const plan = planRenameHandoff(
     [local({ contactId: 'row-marta', deviceContactId: 'old-marta', phones: ['+31 6 48183193'] })],
     [
-      { id: 'old-marta', phones: ['+31 6 48183193'], emails: [] },
-      { id: 'new-marta', phones: ['+31 6 48183193'], emails: [] },
+      device('old-marta', ['+31 6 48183193']),
+      device('new-marta', ['+31 6 48183193']),
     ],
   );
   assert.deepEqual(plan.handoffs, []);
@@ -48,9 +57,9 @@ const renamedDevice = [
   const plan = planRenameHandoff(
     [martaLocal],
     [
-      { id: 'old-marta', phones: [], emails: [] },
-      { id: 'new-a', phones: ['+31 6 48183193'], emails: [] },
-      { id: 'new-b', phones: ['31648183193'], emails: [] },
+      device('old-marta', []),
+      device('new-a', ['+31 6 48183193']),
+      device('new-b', ['31648183193']),
     ],
   );
   assert.deepEqual(plan.handoffs, []);
@@ -60,8 +69,8 @@ const renamedDevice = [
   const plan = planRenameHandoff(
     [local({ contactId: 'row-sam', deviceContactId: 'sam', phones: [] })],
     [
-      { id: 'sam', phones: [], emails: [] },
-      { id: 'sam-smith', phones: ['5550100'], emails: [] },
+      device('sam', []),
+      device('sam-smith', ['5550100']),
     ],
   );
   assert.deepEqual(plan.handoffs, []);
@@ -80,7 +89,7 @@ const renamedDevice = [
 
 {
   const stored: RenameHandoff[] = [{ shellId: 'old-marta', successorId: 'new-marta' }];
-  const plan = planRenameHandoff([], [{ id: 'old-marta', phones: [], emails: [] }], stored);
+  const plan = planRenameHandoff([], [device('old-marta', [])], stored);
   assert.deepEqual(plan.handoffs, []);
 }
 
@@ -89,8 +98,8 @@ const renamedDevice = [
   const plan = planRenameHandoff(
     [],
     [
-      { id: 'old-marta', phones: ['+31 6 48183193'], emails: [] },
-      { id: 'new-marta', phones: [], emails: [] },
+      device('old-marta', ['+31 6 48183193']),
+      device('new-marta', []),
     ],
     stored,
   );
@@ -128,6 +137,61 @@ const renamedDevice = [
   );
   assert.deepEqual(plan.deleteContactIds, ['row-old']);
   assert.deepEqual(plan.relink, []);
+}
+
+{
+  const plan = planRenameHandoff(
+    [
+      local({
+        contactId: 'row-old',
+        deviceContactId: 'old-marta',
+        name: 'Marta',
+        hasProfile: true,
+      }),
+      local({
+        contactId: 'row-new',
+        deviceContactId: 'new-marta',
+        name: 'Marta Smith',
+        phones: ['+31 6 48183193'],
+      }),
+    ],
+    [device('old-marta', [], 'Marta'), device('new-marta', ['+31 6 48183193'], 'Marta Smith')],
+  );
+  assert.deepEqual(plan.handoffs, [{ shellId: 'old-marta', successorId: 'new-marta' }]);
+  assert.deepEqual(plan.deleteContactIds, ['row-new']);
+  assert.deepEqual(plan.relink, [{ contactId: 'row-old', deviceContactId: 'new-marta' }]);
+  assert.deepEqual(plan.skipDeviceIds, ['old-marta']);
+}
+
+{
+  const plan = planRenameHandoff(
+    [local({ contactId: 'row-sam', deviceContactId: 'sam', name: 'Sam' })],
+    [device('sam', [], 'Sam'), device('sam-smith', ['5550100'], 'Sam Smith'), device('sam-jones', ['5550199'], 'Sam Jones')],
+  );
+  assert.deepEqual(plan.handoffs, []);
+}
+
+{
+  const plan = planRenameHandoff(
+    [local({ contactId: 'row-bob', deviceContactId: 'bob', name: 'Bob' })],
+    [device('bob', [], 'Bob'), device('alice', ['5550101'], 'Alice')],
+  );
+  assert.deepEqual(plan.handoffs, []);
+}
+
+{
+  const plan = planRenameHandoff(
+    [
+      local({ contactId: 'row-sam', deviceContactId: 'sam', name: 'Sam' }),
+      local({ contactId: 'row-samuel', deviceContactId: 'samuel', name: 'Sam' }),
+    ],
+    [
+      device('sam', [], 'Sam'),
+      device('samuel', [], 'Sam'),
+      device('sam-smith', ['5550100'], 'Sam Smith'),
+    ],
+  );
+  assert.deepEqual(plan.handoffs, []);
 }
 
 console.log('rename handoff tests passed');

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type * as SQLite from 'expo-sqlite';
 
+import { syncContactsFromDevice } from '@/lib/database/contacts';
 import { getDatabase, verifyDatabaseHealth } from '@/lib/database';
 import { rescheduleAllNotifications } from '@/lib/notifications';
 
@@ -31,7 +32,11 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         setDb(database);
         setHealthy(ok);
         setReady(true);
-        rescheduleAllNotifications().catch(console.error);
+        syncContactsFromDevice()
+          .catch(console.error)
+          .finally(() => {
+            if (mounted) rescheduleAllNotifications().catch(console.error);
+          });
       }
     }
 
