@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/SectionCard';
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import { contactReplacementFor, subscribeContactReplacements } from '@/lib/contact-replacements';
 import {
   trackNoteAdded,
   trackPersonProfileOpened,
@@ -536,12 +537,29 @@ export default function PersonProfileScreen() {
   }, [navigation]);
 
   useEffect(() => {
+    if (!id) return;
+    const redirect = () => {
+      const target = contactReplacementFor(id);
+      if (!target || target === id) return;
+      router.replace({
+        pathname: '/person/[id]',
+        params: openFollowUpId ? { id: target, openFollowUp: openFollowUpId } : { id: target },
+      });
+    };
+    redirect();
+    return subscribeContactReplacements(redirect);
+  }, [id, openFollowUpId, router]);
+
+  useEffect(() => {
+    let cancelled = false;
     async function load() {
       if (!id) return;
       setLoading(true);
       try {
         const resolved = await resolveContactAndProfile(id);
+        if (cancelled) return;
         if (!resolved) {
+          if (contactReplacementFor(id)) return;
           setContact(null);
           setData(null);
           setProfileId(null);
@@ -559,6 +577,7 @@ export default function PersonProfileScreen() {
         setLoading(false);
 
         const relations = await getProfileRelations(resolved.profileId);
+        if (cancelled) return;
         setData((prev) => (prev ? { ...prev, ...relations } : prev));
         initRelationBaselines(relations, {
           followUp: followUpBaselinesRef,
@@ -570,10 +589,13 @@ export default function PersonProfileScreen() {
       } catch (error) {
         console.error(error);
       } finally {
-        setLoading(false);
+        if (!cancelled && !contactReplacementFor(id)) setLoading(false);
       }
     }
     load();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const loadContactLists = useCallback(async () => {

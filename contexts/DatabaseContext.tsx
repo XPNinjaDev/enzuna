@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { InteractionManager } from 'react-native';
 import type * as SQLite from 'expo-sqlite';
 
 import { syncContactsFromDevice } from '@/lib/database/contacts';
@@ -28,16 +29,10 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     async function init() {
       const database = await getDatabase();
       const ok = await verifyDatabaseHealth();
-      if (mounted) {
-        setDb(database);
-        setHealthy(ok);
-        setReady(true);
-        syncContactsFromDevice()
-          .catch(console.error)
-          .finally(() => {
-            if (mounted) rescheduleAllNotifications().catch(console.error);
-          });
-      }
+      if (!mounted) return;
+      setDb(database);
+      setHealthy(ok);
+      setReady(true);
     }
 
     init().catch(console.error);
@@ -46,6 +41,24 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    // Let the open screen read before sync takes the only SQLite connection.
+    const task = InteractionManager.runAfterInteractions(() => {
+      syncContactsFromDevice()
+        .catch(console.error)
+        .finally(() => {
+          if (cancelled) return;
+          rescheduleAllNotifications().catch(console.error);
+        });
+    });
+    return () => {
+      cancelled = true;
+      task.cancel();
+    };
+  }, [ready]);
 
   return (
     <DatabaseContext.Provider value={{ db, ready, healthy }}>

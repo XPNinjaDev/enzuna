@@ -46,11 +46,12 @@ export function BottomSheet({
   return (
     <Modal visible={visible} transparent animationType={animationType} onRequestClose={onClose}>
       <View
+        pointerEvents="box-none"
         style={[
           styles.backdrop,
           backdropPaddingBottom > 0 ? { paddingBottom: backdropPaddingBottom } : null,
         ]}>
-        <Pressable style={styles.backdropPressable} onPress={onClose} accessibilityRole="button" />
+        <Pressable style={styles.dismissArea} onPress={onClose} accessibilityRole="button" />
         <View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }, sheetStyle]}>
           {children}
         </View>
@@ -65,8 +66,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'flex-end',
   },
-  backdropPressable: {
-    ...StyleSheet.absoluteFillObject,
+  dismissArea: {
+    flex: 1,
   },
   sheet: {
     backgroundColor: theme.colors.surface,

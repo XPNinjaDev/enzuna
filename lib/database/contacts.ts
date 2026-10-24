@@ -5,9 +5,16 @@ import { getDatabase } from '@/lib/database';
 import { UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
 import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
 import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
+import { publishContactReplacements } from '@/lib/contact-replacements';
+import {
+  CONTACT_SYNC_BATCH_SIZE,
+  chunkItems,
+  contactsSkippingShells,
+} from '@/lib/database/sync-batches';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { createId } from '@/lib/utils/id';
 import {
+  contactReplacementsFromPlan,
   planRenameHandoff,
   type DeviceRenameContact,
   type LocalRenameContact,
@@ -412,6 +419,12 @@ async function applyRenameHandoffPlan(
   });
 }
 
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 let syncInFlight: Promise<SyncContactsResult> | null = null;
 
 export function syncContactsFromDevice(): Promise<SyncContactsResult> {
@@ -452,15 +465,17 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   await applyContactRelinkFromDeviceData(db, relinkTargets);
 
   const fullAddressBook = permission.accessPrivileges !== 'limited';
-  const renamePlan = fullAddressBook
-    ? planRenameHandoff(
-        await loadLocalRenameContacts(db),
-        deviceRenameContacts(data),
-        await loadRenameHandoffs(db),
-      )
-    : null;
+  let renamePlan: ReturnType<typeof planRenameHandoff> | null = null;
+  if (fullAddressBook) {
+    const localRenameContacts = await loadLocalRenameContacts(db);
+    const storedHandoffs = await loadRenameHandoffs(db);
+    const deviceContacts = deviceRenameContacts(data);
+    await yieldToUi();
+    renamePlan = planRenameHandoff(localRenameContacts, deviceContacts, storedHandoffs);
+  }
   if (renamePlan) {
     await applyRenameHandoffPlan(db, renamePlan);
+    publishContactReplacements(contactReplacementsFromPlan(renamePlan));
     if (renamePlan.deleteContactIds.length > 0) invalidateTodayFeed();
   }
   const skipDeviceIds = new Set(renamePlan?.skipDeviceIds ?? []);
@@ -477,15 +492,22 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
     ]),
   );
 
-  await db.withTransactionAsync(async () => {
-    for (const contact of data) {
-      if (contact.id && skipDeviceIds.has(contact.id)) continue;
-      const params = await contactUpsertParams(db, contact, localByDeviceId);
-      if (!params) continue;
-      await db.runAsync(UPSERT_CONTACT_SQL, ...params);
-      syncedCount += 1;
-    }
-  });
+  const upsertBatches = chunkItems(
+    contactsSkippingShells(data, skipDeviceIds),
+    CONTACT_SYNC_BATCH_SIZE,
+  );
+  for (let batchIndex = 0; batchIndex < upsertBatches.length; batchIndex += 1) {
+    const batch = upsertBatches[batchIndex];
+    await db.withTransactionAsync(async () => {
+      for (const contact of batch) {
+        const params = await contactUpsertParams(db, contact, localByDeviceId);
+        if (!params) continue;
+        await db.runAsync(UPSERT_CONTACT_SQL, ...params);
+        syncedCount += 1;
+      }
+    });
+    if (batchIndex < upsertBatches.length - 1) await yieldToUi();
+  }
 
   let deletedCount = renamePlan?.deleteContactIds.length ?? 0;
   const canPrune = permission.accessPrivileges !== 'limited';
@@ -514,15 +536,18 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
       deviceIds,
     );
 
-    if (staleIds.length > 0) {
+    const pruneBatches = chunkItems(staleIds, CONTACT_SYNC_BATCH_SIZE);
+    for (let batchIndex = 0; batchIndex < pruneBatches.length; batchIndex += 1) {
+      const batch = pruneBatches[batchIndex];
       await db.withTransactionAsync(async () => {
-        for (const staleId of staleIds) {
+        for (const staleId of batch) {
           await db.runAsync('DELETE FROM contacts WHERE device_contact_id = ?', staleId);
-          deletedCount += 1;
         }
       });
-      invalidateTodayFeed();
+      deletedCount += batch.length;
+      if (batchIndex < pruneBatches.length - 1) await yieldToUi();
     }
+    if (staleIds.length > 0) invalidateTodayFeed();
   }
 
   return { permissionDenied: false, syncedCount, deletedCount };

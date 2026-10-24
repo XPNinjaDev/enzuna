@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 
-import { planRenameHandoff, type LocalRenameContact, type RenameHandoff } from './rename-handoff';
+import {
+  contactReplacementsFromPlan,
+  planRenameHandoff,
+  type LocalRenameContact,
+  type RenameHandoff,
+} from './rename-handoff';
 
 function local(
   overrides: Partial<LocalRenameContact> & Pick<LocalRenameContact, 'contactId' | 'deviceContactId'>,
@@ -40,6 +45,7 @@ const renamedDevice = [
   assert.deepEqual(plan.skipDeviceIds, ['old-marta']);
   assert.deepEqual(plan.deleteContactIds, []);
   assert.deepEqual(plan.relink, [{ contactId: 'row-marta', deviceContactId: 'new-marta' }]);
+  assert.deepEqual(contactReplacementsFromPlan(plan), []);
 }
 
 {
@@ -121,6 +127,7 @@ const renamedDevice = [
   assert.deepEqual(plan.deleteContactIds, ['row-new']);
   assert.deepEqual(plan.relink, [{ contactId: 'row-marta', deviceContactId: 'new-marta' }]);
   assert.deepEqual(plan.membershipMoves, [{ fromContactId: 'row-new', toContactId: 'row-marta' }]);
+  assert.deepEqual(contactReplacementsFromPlan(plan), [{ fromId: 'row-new', toId: 'row-marta' }]);
 }
 
 {
@@ -139,6 +146,7 @@ const renamedDevice = [
   assert.deepEqual(plan.deleteContactIds, ['row-old']);
   assert.deepEqual(plan.relink, []);
   assert.deepEqual(plan.membershipMoves, [{ fromContactId: 'row-old', toContactId: 'row-new' }]);
+  assert.deepEqual(contactReplacementsFromPlan(plan), [{ fromId: 'row-old', toId: 'row-new' }]);
 }
 
 {

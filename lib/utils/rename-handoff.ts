@@ -200,3 +200,17 @@ export function planRenameHandoff(
     membershipMoves,
   };
 }
+
+export type ContactReplacement = {
+  fromId: string;
+  toId: string;
+};
+
+/** Deleted contact ids mapped to the row that kept their notes and list memberships. */
+export function contactReplacementsFromPlan(plan: RenameHandoffPlan): ContactReplacement[] {
+  const deleted = new Set(plan.deleteContactIds);
+  return plan.membershipMoves.flatMap((move) => {
+    if (!deleted.has(move.fromContactId) || move.fromContactId === move.toContactId) return [];
+    return [{ fromId: move.fromContactId, toId: move.toContactId }];
+  });
+}
