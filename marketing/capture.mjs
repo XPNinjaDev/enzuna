@@ -36,6 +36,8 @@ const RELEASE_SCREENS = [
   ['screen-release-today-due', 'change-today-due.png'],
   ['screen-release-notebook-backup', 'change-notebook-backup.png'],
   ['screen-release-lists', 'change-lists.png'],
+  ['screen-release-walkthrough', 'change-walkthrough.png'],
+  ['screen-release-intro', 'change-onboarding-intro.png'],
 ];
 
 /** Google Play listing — 1080×1920 (360×640 viewport @ 3×). See marketing/play-store/README.md */

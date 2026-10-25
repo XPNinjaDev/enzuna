@@ -24,8 +24,14 @@ const packageJsonPath = path.join(projectDir, 'package.json');
 const settingsPath = path.join(projectDir, 'app/(tabs)/settings.tsx');
 
 const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
-const [major, minor, patch] = appJson.expo.version.split('.').map(Number);
-const newVersion = `${major}.${minor}.${patch + 1}`;
+const parts = appJson.expo.version.split('.').map(Number);
+if (parts.some((part) => !Number.isInteger(part))) {
+  throw new Error(`Unsupported app version: ${appJson.expo.version}`);
+}
+const newVersion =
+  parts.length === 2
+    ? `${parts[0]}.${parts[1] + 1}`
+    : `${parts[0]}.${parts[1]}.${parts[2] + 1}`;
 const newVersionCode = appJson.expo.android.versionCode + 1;
 
 appJson.expo.version = newVersion;
@@ -38,7 +44,7 @@ fs.writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
 
 let settings = fs.readFileSync(settingsPath, 'utf8');
 settings = settings.replace(
-  /Enzuna · v\d+\.\d+\.\d+/,
+  /Enzuna · v\d+\.\d+(?:\.\d+)?/,
   `Enzuna · v${newVersion}`,
 );
 fs.writeFileSync(settingsPath, settings);
