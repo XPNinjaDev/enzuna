@@ -134,23 +134,31 @@ function AnimatedCollapsible({
 function useCollapsibleSection(
   defaultOpen: boolean,
   scrollAlign: 'auto' | 'bottom' = 'auto',
+  controlledOpen?: boolean,
+  onOpenChange?: (open: boolean) => void,
 ) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? internalOpen;
   const containerRef = useRef<View>(null);
   const keyboardScroll = useKeyboardScroll();
   const shouldScrollRef = useRef(false);
+  const previousOpenRef = useRef(open);
+
+  useEffect(() => {
+    if (open && !previousOpenRef.current) {
+      shouldScrollRef.current = true;
+    }
+    previousOpenRef.current = open;
+  }, [open]);
 
   const toggleOpen = useCallback(() => {
-    setOpen((current) => {
-      const next = !current;
-      if (next) {
-        shouldScrollRef.current = true;
-      } else {
-        shouldScrollRef.current = false;
-      }
-      return next;
-    });
-  }, []);
+    const next = !open;
+    shouldScrollRef.current = next;
+    if (controlledOpen === undefined) {
+      setInternalOpen(next);
+    }
+    onOpenChange?.(next);
+  }, [controlledOpen, onOpenChange, open]);
 
   const handleExpandStart = useCallback(
     (contentHeight: number) => {
@@ -172,12 +180,21 @@ type SectionCardProps = {
   title: string;
   subtitle?: string;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
 };
 
-export function SectionCard({ title, subtitle, defaultOpen = false, children }: SectionCardProps) {
+export function SectionCard({
+  title,
+  subtitle,
+  defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange,
+  children,
+}: SectionCardProps) {
   const { open, toggleOpen, containerRef, handleExpandStart } =
-    useCollapsibleSection(defaultOpen);
+    useCollapsibleSection(defaultOpen, 'auto', controlledOpen, onOpenChange);
 
   return (
     <View ref={containerRef} style={styles.card}>

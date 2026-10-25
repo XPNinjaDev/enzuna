@@ -9,6 +9,11 @@ const corsHeaders = {
 const CUSTOM_EVENTS = [
   'onboarding_step_viewed',
   'onboarding_completed',
+  'walkthrough_choice',
+  'walkthrough_checklist_shown',
+  'walkthrough_task_completed',
+  'walkthrough_skipped',
+  'walkthrough_finished',
   'contacts_permission_granted',
   'contacts_permission_denied',
   'contact_sync_completed',

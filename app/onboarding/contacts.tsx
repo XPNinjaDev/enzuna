@@ -16,7 +16,7 @@ import { completeOnboarding } from '@/lib/onboarding';
 function ProgressDots({ step }: { step: number }) {
   return (
     <View style={styles.dots}>
-      {[0, 1, 2].map((index) => (
+      {[0, 1, 2, 3].map((index) => (
         <View
           key={index}
           style={[styles.dot, index === step ? styles.dotActive : styles.dotInactive]}

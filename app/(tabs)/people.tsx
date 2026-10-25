@@ -33,6 +33,8 @@ import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import { getTodayCheckInContactIds } from '@/lib/database/today';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
+import { getWalkthroughState, selectWalkthroughContact } from '@/lib/storage';
+import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 const SYNC_THROTTLE_MS = 30_000;
 
 export default function PeopleScreen() {
@@ -49,6 +51,7 @@ export default function PeopleScreen() {
   const [syncing, setSyncing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [checkInContactIds, setCheckInContactIds] = useState<Set<string>>(() => new Set());
+  const [walkthroughHintVisible, setWalkthroughHintVisible] = useState(false);
   const hasCachedData = useRef(false);
   const isFirstSortEffect = useRef(true);
   const lastSyncedAtRef = useRef(0);
@@ -127,6 +130,11 @@ export default function PeopleScreen() {
   useFocusEffect(
     useCallback(() => {
       loadCheckInContactIds();
+      getWalkthroughState()
+        .then((state) => {
+          setWalkthroughHintVisible(state.status === 'pending' && !state.peopleHintSeen);
+        })
+        .catch(console.error);
       refreshLists()
         .then(() => refreshList(sort, activeListIdRef.current))
         .catch(console.error);
@@ -180,6 +188,19 @@ export default function PeopleScreen() {
     setActiveListId(listId);
   }
 
+  async function openPerson(contactId: string) {
+    try {
+      const walkthrough = await getWalkthroughState();
+      if (walkthrough.status === 'pending' && !walkthrough.contactId) {
+        await selectWalkthroughContact(contactId);
+        setWalkthroughHintVisible(false);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+    router.push({ pathname: '/person/[id]', params: { id: contactId } });
+  }
+
   const subtitle = syncing
     ? `Syncing contacts… (${filtered.length} shown)`
     : activeList
@@ -191,6 +212,13 @@ export default function PeopleScreen() {
   return (
     <Screen edges={['top']}>
       <ScreenHeader title="People" subtitle={subtitle} />
+
+      {walkthroughHintVisible ? (
+        <View style={styles.walkthroughHint}>
+          <Text style={styles.walkthroughHintLead}>Start with one person. </Text>
+          <Text style={styles.walkthroughHintText}>{WALKTHROUGH_COPY.peopleHint}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.searchWrap}>
         <View style={styles.searchBar}>
@@ -297,7 +325,9 @@ export default function PeopleScreen() {
             <PeopleListRow
               person={item}
               showCheckIn={checkInContactIds.has(item.id)}
-              onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.id } })}
+              onPress={() => {
+                void openPerson(item.id);
+              }}
             />
           )}
         />
@@ -346,6 +376,27 @@ export default function PeopleScreen() {
 }
 
 const styles = StyleSheet.create({
+  walkthroughHint: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: theme.spacing[4],
+    marginBottom: theme.spacing[3],
+    padding: theme.spacing[3],
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.accentSoft,
+  },
+  walkthroughHintLead: {
+    fontSize: theme.font.sizes.subhead,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.accent,
+    lineHeight: 20,
+  },
+  walkthroughHintText: {
+    flexShrink: 1,
+    fontSize: theme.font.sizes.subhead,
+    color: theme.colors.text.secondary,
+    lineHeight: 20,
+  },
   searchWrap: {
     paddingHorizontal: theme.spacing[4],
     marginBottom: theme.spacing[3],

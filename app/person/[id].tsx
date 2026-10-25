@@ -24,6 +24,7 @@ import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { ContactListsSheet } from '@/components/people/ContactListsSheet';
 import { ProfileListChips } from '@/components/people/ProfileListChips';
+import { ProfileSetupChecklist } from '@/components/profile/ProfileSetupChecklist';
 import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
@@ -47,6 +48,10 @@ import {
   trackNoteAdded,
   trackPersonProfileOpened,
   trackReminderCreated,
+  trackWalkthroughChecklistShown,
+  trackWalkthroughFinished,
+  trackWalkthroughSkipped,
+  trackWalkthroughTaskCompleted,
 } from '@/lib/analytics/events';
 import {
   birthdayAutosavePatch,
@@ -104,6 +109,18 @@ import type { PreferenceCategory, RelatedPersonRelationship } from '@/lib/databa
 import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
 import { getListsForContact, type ContactListSummary } from '@/lib/database/contact-lists';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
+import {
+  areRequiredSetupTasksComplete,
+  isFollowUpTaskComplete,
+  isLastMetTaskComplete,
+  isNoteTaskComplete,
+  setupChecklistName,
+} from '@/lib/profile/setup-checklist';
+import {
+  completeWalkthrough,
+  getWalkthroughState,
+  skipWalkthrough,
+} from '@/lib/storage';
 
 const RELATIONSHIP_OPTIONS: { value: RelatedPersonRelationship; label: string }[] = [
   { value: 'partner', label: 'Partner' },
@@ -404,7 +421,14 @@ export default function PersonProfileScreen() {
   const [openedPastFollowUpId, setOpenedPastFollowUpId] = useState<string | null>(
     () => openFollowUpId ?? null,
   );
+  const [walkthroughPhase, setWalkthroughPhase] = useState<'hidden' | 'tasks' | 'success'>(
+    'hidden',
+  );
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [followUpsOpen, setFollowUpsOpen] = useState(Boolean(openFollowUpId));
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  const checklistRef = useRef<View>(null);
+  const lastMetRef = useRef<View>(null);
   const router = useRouter();
   const followUpBaselinesRef = useRef<Map<string, FollowUpSnapshot>>(new Map());
   const relatedBaselinesRef = useRef<Map<string, RelatedPersonSnapshot>>(new Map());
@@ -452,14 +476,25 @@ export default function PersonProfileScreen() {
   const flushingEditsRef = useRef<Promise<void> | null>(null);
   const profileTrackedRef = useRef(false);
   const scrolledToOpenFollowUpRef = useRef<string | null>(null);
+  const checklistTrackedRef = useRef(false);
+  const walkthroughCompletionBaselineRef = useRef<{
+    note: boolean;
+    lastMet: boolean;
+    followUp: boolean;
+  } | null>(null);
 
   useEffect(() => {
     profileTrackedRef.current = false;
     scrolledToOpenFollowUpRef.current = null;
-  }, [id]);
+    checklistTrackedRef.current = false;
+    walkthroughCompletionBaselineRef.current = null;
+    setOverviewOpen(false);
+    setFollowUpsOpen(Boolean(openFollowUpId));
+  }, [id, openFollowUpId]);
 
   useEffect(() => {
     setOpenedPastFollowUpId(openFollowUpId ?? null);
+    if (openFollowUpId) setFollowUpsOpen(true);
   }, [id, openFollowUpId]);
 
   useEffect(() => {
@@ -483,6 +518,44 @@ export default function PersonProfileScreen() {
   }, [loading, contact, profileId]);
 
   useEffect(() => {
+    if (!contact) return;
+    let cancelled = false;
+    getWalkthroughState()
+      .then((state) => {
+        if (cancelled) return;
+        const active = state.status === 'pending' && state.contactId === contact.id;
+        setWalkthroughPhase(active ? 'tasks' : 'hidden');
+        if (active && !checklistTrackedRef.current) {
+          checklistTrackedRef.current = true;
+          trackWalkthroughChecklistShown();
+        }
+      })
+      .catch(console.error);
+    return () => {
+      cancelled = true;
+    };
+  }, [contact]);
+
+  useEffect(() => {
+    if (walkthroughPhase === 'hidden' || !data) {
+      walkthroughCompletionBaselineRef.current = null;
+      return;
+    }
+    const completion = {
+      note: isNoteTaskComplete(data.profile),
+      lastMet: isLastMetTaskComplete(data.profile),
+      followUp: isFollowUpTaskComplete(data.followUps),
+    };
+    const previous = walkthroughCompletionBaselineRef.current;
+    if (previous) {
+      if (!previous.note && completion.note) trackWalkthroughTaskCompleted('note');
+      if (!previous.lastMet && completion.lastMet) trackWalkthroughTaskCompleted('last_met');
+      if (!previous.followUp && completion.followUp) trackWalkthroughTaskCompleted('follow_up');
+    }
+    walkthroughCompletionBaselineRef.current = completion;
+  }, [data, walkthroughPhase]);
+
+  useEffect(() => {
     dataRef.current = data;
   }, [data]);
 
@@ -501,6 +574,15 @@ export default function PersonProfileScreen() {
   useEffect(() => {
     unsavedPreferenceIdsRef.current = unsavedPreferenceIds;
   }, [unsavedPreferenceIds]);
+
+  const scrollToChecklist = useCallback(() => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToElement(checklistRef.current, { animated: true });
+    });
+    setTimeout(() => {
+      scrollRef.current?.scrollToElement(checklistRef.current, { animated: true });
+    }, 120);
+  }, []);
 
   const syncContactBaseline = (row: ContactRow) => {
     contactDetailsBaselineRef.current = contactDetailsBaseline(row);
@@ -1212,6 +1294,7 @@ export default function PersonProfileScreen() {
     await logMetToday(profileId);
     await reloadProfileData();
     rescheduleNotificationsInBackground();
+    if (walkthroughPhase === 'tasks') scrollToChecklist();
   };
 
   const handleContactedToday = async () => {
@@ -1226,6 +1309,7 @@ export default function PersonProfileScreen() {
     updateData((prev) => ({ ...prev, profile: { ...prev.profile, lastMetDate: isoDate } }));
     await updateProfileFields(profileId, { lastMetDate: isoDate });
     rescheduleNotificationsInBackground();
+    if (isoDate && walkthroughPhase === 'tasks') scrollToChecklist();
   };
 
   const saveLastContactedDate = async (isoDate: string | null) => {
@@ -1273,9 +1357,69 @@ export default function PersonProfileScreen() {
       setNoteDraft('');
       setNoteModalOpen(false);
       await reloadProfileData();
+      if (walkthroughPhase === 'tasks') scrollToChecklist();
     } finally {
       setSavingNote(false);
     }
+  };
+
+  const handleAddFollowUp = async () => {
+    if (!profileId) return;
+    await discardEmptyUnsavedFollowUps();
+    const newId = await addFollowUp(profileId);
+    trackReminderCreated('followup');
+    updateData((prev) => ({
+      ...prev,
+      followUps: [
+        ...prev.followUps,
+        {
+          id: newId,
+          profileId,
+          description: '',
+          dueDate: null,
+          reminderScheduled: true,
+          completed: false,
+          completedAt: null,
+          recurrence: null,
+          sortOrder: prev.followUps.length,
+        },
+      ],
+    }));
+    setUnsavedFollowUpIds((current) => {
+      const next = new Set(current).add(newId);
+      unsavedFollowUpIdsRef.current = next;
+      return next;
+    });
+    setFocusFollowUpId(newId);
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+  };
+
+  const openLastMetTask = () => {
+    setOverviewOpen(true);
+    setTimeout(() => {
+      scrollRef.current?.scrollToElement(lastMetRef.current, { animated: true });
+    }, 320);
+  };
+
+  const openFollowUpTask = () => {
+    setFollowUpsOpen(true);
+    setTimeout(() => {
+      void handleAddFollowUp();
+    }, 80);
+  };
+
+  const handleSkipWalkthrough = async () => {
+    await skipWalkthrough();
+    trackWalkthroughSkipped();
+    setWalkthroughPhase('hidden');
+  };
+
+  const handleFinishWalkthrough = async () => {
+    await completeWalkthrough();
+    trackWalkthroughFinished();
+    router.replace('/(tabs)');
   };
 
   const autosaveDeps: PersonAutosaveDeps = {
@@ -1355,6 +1499,11 @@ export default function PersonProfileScreen() {
     contact.birthdayMonth,
     contact.birthdayYear,
   );
+  const noteTaskCompleted = isNoteTaskComplete(profile);
+  const lastMetTaskCompleted = isLastMetTaskComplete(profile);
+  const followUpTaskCompleted = isFollowUpTaskComplete(followUps);
+  const requiredSetupTasksCompleted = areRequiredSetupTasksComplete(profile);
+  const checklistName = setupChecklistName(contact.firstName, contact.displayName);
 
   const renderFollowUpCard = (item: FollowUp, options?: { onCollapse?: () => void }) => {
     const isNew = unsavedFollowUpIds.has(item.id);
@@ -1516,6 +1665,32 @@ export default function PersonProfileScreen() {
           />
         </View>
 
+        {walkthroughPhase !== 'hidden' ? (
+          <ProfileSetupChecklist
+            ref={checklistRef}
+            name={checklistName}
+            phase={walkthroughPhase}
+            noteCompleted={noteTaskCompleted}
+            lastMetCompleted={lastMetTaskCompleted}
+            followUpCompleted={followUpTaskCompleted}
+            onNote={() => setNoteModalOpen(true)}
+            onLastMet={openLastMetTask}
+            onFollowUp={openFollowUpTask}
+            onSkip={() => {
+              void handleSkipWalkthrough();
+            }}
+            onDone={() => {
+              if (requiredSetupTasksCompleted) {
+                setWalkthroughPhase('success');
+                scrollToChecklist();
+              }
+            }}
+            onGoHome={() => {
+              void handleFinishWalkthrough();
+            }}
+          />
+        ) : null}
+
         <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality, location">
           {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
           <ContactFieldsEditor
@@ -1576,7 +1751,11 @@ export default function PersonProfileScreen() {
           </FieldLabel>
         </SectionCard>
 
-        <SectionCard title="Overview" subtitle="How you met, notes, last catch-up">
+        <SectionCard
+          title="Overview"
+          subtitle="How you met, notes, last catch-up"
+          open={overviewOpen}
+          onOpenChange={setOverviewOpen}>
           <View style={styles.reminderToggleRow}>
             <View style={styles.reminderToggleCopy}>
               <Text style={styles.reminderToggleTitle}>Reach-out reminders</Text>
@@ -1634,18 +1813,20 @@ export default function PersonProfileScreen() {
               placeholder="Pick last contacted date"
             />
           </FieldLabel>
-          <FieldLabel label="Last met">
-            <DatePickerField
-              value={profile.lastMetDate}
-              onChange={(iso) => {
-                void personAutosave.onLastMetChange(iso);
-              }}
-              onClear={() => {
-                void personAutosave.onLastMetChange(null);
-              }}
-              placeholder="Pick last met date"
-            />
-          </FieldLabel>
+          <View ref={lastMetRef}>
+            <FieldLabel label="Last met">
+              <DatePickerField
+                value={profile.lastMetDate}
+                onChange={(iso) => {
+                  void personAutosave.onLastMetChange(iso);
+                }}
+                onClear={() => {
+                  void personAutosave.onLastMetChange(null);
+                }}
+                placeholder="Pick last met date"
+              />
+            </FieldLabel>
+          </View>
           <FieldLabel label="Last met note">
             <InlineInput
               value={profile.lastMetNote ?? ''}
@@ -1870,7 +2051,8 @@ export default function PersonProfileScreen() {
         <SectionCard
           title="Follow-ups"
           subtitle="To-dos with reminders"
-          defaultOpen={Boolean(openFollowUpId)}>
+          open={followUpsOpen}
+          onOpenChange={setFollowUpsOpen}>
           {activeFollowUps.map((item) => renderFollowUpCard(item))}
           {pastFollowUps.length > 0 ? (
             <CollapsibleSubSection
@@ -1907,40 +2089,11 @@ export default function PersonProfileScreen() {
             </CollapsibleSubSection>
           ) : null}
           <DashedAddButton
-              label="+ Add follow-up"
-              onPress={async () => {
-                if (!profileId) return;
-                await discardEmptyUnsavedFollowUps();
-                const newId = await addFollowUp(profileId);
-                trackReminderCreated('followup');
-                updateData((prev) => ({
-                  ...prev,
-                  followUps: [
-                    ...prev.followUps,
-                    {
-                      id: newId,
-                      profileId,
-                      description: '',
-                      dueDate: null,
-                      reminderScheduled: true,
-                      completed: false,
-                      completedAt: null,
-                      recurrence: null,
-                      sortOrder: prev.followUps.length,
-                    },
-                  ],
-                }));
-                setUnsavedFollowUpIds((current) => {
-                  const next = new Set(current).add(newId);
-                  unsavedFollowUpIdsRef.current = next;
-                  return next;
-                });
-                setFocusFollowUpId(newId);
-                requestAnimationFrame(() => {
-                  scrollRef.current?.scrollToEnd({ animated: true });
-                });
-              }}
-            />
+            label="+ Add follow-up"
+            onPress={() => {
+              void handleAddFollowUp();
+            }}
+          />
         </SectionCard>
       </KeyboardAwareScrollView>
 

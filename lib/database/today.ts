@@ -8,6 +8,10 @@ import {
   monthsSince,
   todayIsoDate,
 } from '@/lib/utils/dates';
+import {
+  hasMeaningfulDetailCounts,
+  type MeaningfulDetailCounts,
+} from '@/lib/walkthrough/meaningful-details';
 
 type ContactNameFields = {
   firstName: string | null;
@@ -51,6 +55,42 @@ export type TodayFeed = {
   completedFollowUps: TodayFollowUp[];
   checkIns: TodayCheckIn[];
 };
+
+export async function hasMeaningfulRelationshipDetails(): Promise<boolean> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{
+    profiles: number;
+    related_people: number;
+    life_events: number;
+    preferences: number;
+    follow_ups: number;
+  }>(
+    `SELECT
+       (SELECT COUNT(*) FROM person_profiles
+         WHERE first_met_date IS NOT NULL
+            OR last_met_date IS NOT NULL
+            OR last_contacted_date IS NOT NULL
+            OR length(trim(COALESCE(how_we_met, ''))) > 0
+            OR length(trim(COALESCE(last_met_note, ''))) > 0
+            OR length(trim(COALESCE(freeform_notes, ''))) > 0
+       ) AS profiles,
+       (SELECT COUNT(*) FROM related_people) AS related_people,
+       (SELECT COUNT(*) FROM life_events) AS life_events,
+       (SELECT COUNT(*) FROM preferences WHERE length(trim(value)) > 0) AS preferences,
+       (SELECT COUNT(*) FROM follow_ups
+         WHERE length(trim(description)) > 0 OR due_date IS NOT NULL
+       ) AS follow_ups`,
+  );
+  if (!row) return false;
+  const counts: MeaningfulDetailCounts = {
+    profiles: row.profiles,
+    relatedPeople: row.related_people,
+    lifeEvents: row.life_events,
+    preferences: row.preferences,
+    followUps: row.follow_ups,
+  };
+  return hasMeaningfulDetailCounts(counts);
+}
 
 type ContactNameRow = {
   first_name: string | null;

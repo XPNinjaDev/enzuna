@@ -14,6 +14,7 @@ import {
   rescheduleAllNotifications,
   subscribeToNotificationResponses,
 } from '@/lib/notifications';
+import { clearCompletionDestination, pendingCompletionDestination } from '@/lib/onboarding';
 import { isOnboardingComplete } from '@/lib/storage';
 
 export { ErrorBoundary } from 'expo-router';
@@ -64,8 +65,10 @@ function RootLayout() {
         return;
       }
 
-      if (done && inOnboarding) {
-        router.replace('/(tabs)');
+      if (!inOnboarding) {
+        clearCompletionDestination();
+      } else if (done) {
+        router.replace(pendingCompletionDestination() ?? '/(tabs)');
       }
     }
 

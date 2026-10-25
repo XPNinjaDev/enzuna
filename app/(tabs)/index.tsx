@@ -39,6 +39,7 @@ import {
 } from '@/lib/database/profiles';
 import {
   getTodayFeed,
+  hasMeaningfulRelationshipDetails,
   type TodayAnniversary,
   type TodayBirthday,
   type TodayCheckIn,
@@ -46,6 +47,7 @@ import {
   type TodayFollowUp,
 } from '@/lib/database/today';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
+import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
@@ -381,6 +383,7 @@ export default function TodayScreen() {
   const [checkInMonths, setCheckInMonths] = useState(3);
   const [laterSheetItem, setLaterSheetItem] = useState<TodayCheckIn | null>(null);
   const [followUpLaterSheetItem, setFollowUpLaterSheetItem] = useState<TodayFollowUp | null>(null);
+  const [hasMeaningfulDetails, setHasMeaningfulDetails] = useState(false);
   const hasLoadedOnceRef = useRef(false);
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
@@ -388,8 +391,12 @@ export default function TodayScreen() {
     }
     setError(null);
     try {
-      const next = await getTodayFeed();
+      const [next, hasDetails] = await Promise.all([
+        getTodayFeed(),
+        hasMeaningfulRelationshipDetails(),
+      ]);
       setFeed(next);
+      setHasMeaningfulDetails(hasDetails);
     } catch (err) {
       console.error(err);
       setError('Could not load your Today feed.');
@@ -619,8 +626,22 @@ export default function TodayScreen() {
           }>
           {isEmpty ? (
             <Card>
-              <Text style={styles.emptyTitle}>Nothing due today</Text>
-              <PlaceholderText>You're all caught up. Enjoy the calm.</PlaceholderText>
+              <Text style={styles.emptyTitle}>
+                {hasMeaningfulDetails ? 'Nothing due today' : WALKTHROUGH_COPY.firstEmptyTitle}
+              </Text>
+              <PlaceholderText>
+                {hasMeaningfulDetails
+                  ? "You're all caught up."
+                  : WALKTHROUGH_COPY.firstEmptyBody}
+              </PlaceholderText>
+              {!hasMeaningfulDetails ? (
+                <Pressable
+                  onPress={() => router.push('/(tabs)/people')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
+                  <Text style={styles.retryLabel}>Pick someone</Text>
+                </Pressable>
+              ) : null}
             </Card>
           ) : (
             <>

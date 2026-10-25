@@ -14,6 +14,8 @@ const SCREENS = [
   ['screen-onboarding-welcome', '06-onboarding-welcome.png'],
   ['screen-onboarding-notifications', '07-onboarding-notifications.png'],
   ['screen-settings', '08-settings.png'],
+  ['screen-profile-followup', '09-profile-followup.png'],
+  ['screen-profile-followup-done', '10-profile-followup-done.png'],
 ];
 
 /** Feature-specific screens for release newsletters (one per change). Default crop: .release-shot */
@@ -29,6 +31,11 @@ const RELEASE_SCREENS = [
   ['screen-release-past-followups', 'change-past-followups.png'],
   ['screen-release-birthday-picker', 'change-birthday-picker.png'],
   ['screen-release-feedback-photos', 'change-feedback-photos.png'],
+  ['screen-release-followup-dates', 'change-followup-dates.png'],
+  ['screen-release-followup-reopen', 'change-followup-reopen.png'],
+  ['screen-release-today-due', 'change-today-due.png'],
+  ['screen-release-notebook-backup', 'change-notebook-backup.png'],
+  ['screen-release-lists', 'change-lists.png'],
 ];
 
 /** Google Play listing — 1080×1920 (360×640 viewport @ 3×). See marketing/play-store/README.md */

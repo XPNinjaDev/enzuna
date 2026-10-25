@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
@@ -11,7 +12,7 @@ import { isExpoGo, requestNotificationPermission } from '@/lib/notifications';
 function ProgressDots({ step }: { step: number }) {
   return (
     <View style={styles.dots}>
-      {[0, 1, 2].map((index) => (
+      {[0, 1, 2, 3].map((index) => (
         <View
           key={index}
           style={[styles.dot, index === step ? styles.dotActive : styles.dotInactive]}
@@ -22,12 +23,13 @@ function ProgressDots({ step }: { step: number }) {
 }
 
 export default function NotificationsOnboardingScreen() {
+  const router = useRouter();
   const inExpoGo = isExpoGo();
   useTrackOnboardingStep('notifications');
 
   async function handleAllow() {
     await requestNotificationPermission();
-    await completeOnboarding();
+    router.push('/onboarding/intro');
   }
 
   return (
@@ -54,14 +56,14 @@ export default function NotificationsOnboardingScreen() {
       <View style={styles.actions}>
         <Text style={styles.hint}>
           {inExpoGo
-            ? 'In Expo Go, use the Today tab for reminders. Push notifications need a dev build.'
+            ? 'In Expo Go, use the Home tab for reminders. Push notifications need a dev build.'
             : "You're in control. Skip this if you'd rather check on your own."}
         </Text>
         <QuickActionButton
           label={inExpoGo ? 'Continue' : 'Allow notifications'}
           onPress={handleAllow}
         />
-        <Pressable onPress={() => completeOnboarding()}>
+        <Pressable onPress={() => router.push('/onboarding/intro')}>
           <Text style={styles.secondaryAction}>Not now</Text>
         </Pressable>
       </View>

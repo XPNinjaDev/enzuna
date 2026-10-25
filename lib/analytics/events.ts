@@ -1,6 +1,8 @@
 import { trackEvent } from '@/lib/analytics/track';
 
-export type OnboardingStep = 'welcome' | 'contacts' | 'notifications';
+export type OnboardingStep = 'welcome' | 'contacts' | 'notifications' | 'intro';
+export type WalkthroughChoice = 'people' | 'home';
+export type WalkthroughTask = 'note' | 'last_met' | 'follow_up';
 
 export type ContactCountBucket = '1–10' | '11–100' | '100+';
 
@@ -18,6 +20,26 @@ export function trackOnboardingStepViewed(step: OnboardingStep): void {
 
 export function trackOnboardingCompleted(): void {
   trackEvent('onboarding_completed');
+}
+
+export function trackWalkthroughChoice(choice: WalkthroughChoice): void {
+  trackEvent('walkthrough_choice', { choice });
+}
+
+export function trackWalkthroughChecklistShown(): void {
+  trackEvent('walkthrough_checklist_shown');
+}
+
+export function trackWalkthroughTaskCompleted(task: WalkthroughTask): void {
+  trackEvent('walkthrough_task_completed', { task });
+}
+
+export function trackWalkthroughSkipped(): void {
+  trackEvent('walkthrough_skipped');
+}
+
+export function trackWalkthroughFinished(): void {
+  trackEvent('walkthrough_finished');
 }
 
 export function trackContactsPermissionGranted(): void {

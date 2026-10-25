@@ -18,7 +18,7 @@ Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (
 
 | File | Screen | Best for |
 |------|--------|----------|
-| `01-today.png` | Today feed | Hero, “gentle nudges” section |
+| `01-today.png` | Home tab, Today feed | Hero, “gentle nudges” section |
 | `02-people.png` | People list | Contacts sync, browse/search |
 | `03-profile.png` | Alex Morgan profile | Rich contact detail |
 | `04-profile-family.png` | Family & people | Kids, partner, pets |
@@ -26,6 +26,8 @@ Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (
 | `06-onboarding-welcome.png` | Welcome onboarding | App positioning, first impression |
 | `07-onboarding-notifications.png` | Notifications onboarding | Reminders feature |
 | `08-settings.png` | Settings | Privacy, device-only messaging |
+| `09-profile-followup.png` | Follow-up opened from Today | Review and complete the selected to-do |
+| `10-profile-followup-done.png` | Completed follow-up | Past follow ups and Undo state |
 
 ## Release newsletter screens (v1.0.15+)
 
@@ -47,6 +49,11 @@ See `.cursor/rules/release-mockups.mdc` and `enzuna-web/.cursor/rules/release-ne
 | `change-past-followups.png` | `app/(tabs)/index.tsx` — Past follow ups on Today |
 | `change-birthday-picker.png` | `components/ui/BirthdayPickerField.tsx` |
 | `change-feedback-photos.png` | `app/feedback.tsx` — Photo attachments |
+| `change-followup-dates.png` | `app/person/[id].tsx` — Past follow ups with completion dates |
+| `change-followup-reopen.png` | `app/person/[id].tsx` — Opened completed follow-up |
+| `change-today-due.png` | `app/(tabs)/index.tsx` — Follow-ups due today or overdue |
+| `change-notebook-backup.png` | `app/(tabs)/settings.tsx` — Export and import notebook |
+| `change-lists.png` | `app/(tabs)/people.tsx` — PeopleFilterBar, Family selected |
 
 ## Marketing composites (1200×630 or 2400×1400)
 

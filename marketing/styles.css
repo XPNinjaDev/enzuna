@@ -222,6 +222,45 @@ body {
   padding-bottom: 88px;
 }
 
+.people-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  margin-bottom: 12px;
+}
+
+.people-filter-scroll {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.people-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.people-filter-chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+.people-filter-chip.dashed {
+  border-style: dashed;
+}
+
 .people-list {
   margin-top: 4px;
 }
@@ -396,6 +435,33 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-secondary);
+}
+
+.list-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 76px;
+  margin-top: 4px;
+}
+
+.list-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 120px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.repeat-row {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text-tertiary);
 }
 
 .profile-scroll {
@@ -1278,6 +1344,95 @@ body {
 .completed-row .row-name.muted,
 .completed-row .row-meta {
   color: var(--text-secondary);
+}
+
+.sub-card.completed {
+  background: #E8EFE9;
+  border-color: #3F6A55;
+}
+
+.follow-up-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.follow-up-card-header .spacer {
+  flex: 1;
+}
+
+.follow-up-close {
+  width: 20px;
+  height: 20px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.backup-copy {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.data-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.data-link.bordered {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+}
+
+.data-chevron {
+  color: var(--text-tertiary);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.lists-shot {
+  background: var(--background);
+  border-radius: 16px;
+  padding-top: 16px;
+  overflow: hidden;
+}
+
+.lists-count {
+  padding: 0 20px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.lists-filter {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.lists-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px 8px;
+}
+
+.lists-sort {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.lists-manage {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .birthday-sheet {
