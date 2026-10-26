@@ -295,6 +295,56 @@ function overviewBaseline(profile: FullProfile['profile']): OverviewBaseline {
   };
 }
 
+/** Keep a space the user just typed when the saved copy only differs by surrounding whitespace. */
+function keepTypingText(live: string | null | undefined, saved: string | null | undefined): string | null {
+  const liveText = live ?? '';
+  const savedText = saved ?? '';
+  if (liveText.trim() === savedText.trim()) {
+    if (liveText.length === 0) return savedText.length === 0 ? null : savedText;
+    return liveText;
+  }
+  return savedText.length === 0 ? null : savedText;
+}
+
+function keepTypingField(live: string, saved: string): string {
+  return keepTypingText(live, saved) ?? saved;
+}
+
+function contactKeepingInProgressText(live: ContactRow, saved: ContactRow): ContactRow {
+  const phones =
+    live.phones.length === saved.phones.length
+      ? saved.phones.map((phone, index) => {
+          const current = live.phones[index];
+          return {
+            ...phone,
+            label: keepTypingField(current?.label ?? '', phone.label),
+            number: keepTypingField(current?.number ?? '', phone.number),
+          };
+        })
+      : saved.phones;
+  const emails =
+    live.emails.length === saved.emails.length
+      ? saved.emails.map((email, index) => {
+          const current = live.emails[index];
+          return {
+            ...email,
+            label: keepTypingField(current?.label ?? '', email.label),
+            email: keepTypingField(current?.email ?? '', email.email),
+          };
+        })
+      : saved.emails;
+
+  return {
+    ...saved,
+    jobTitle: keepTypingText(live.jobTitle, saved.jobTitle),
+    company: keepTypingText(live.company, saved.company),
+    phones,
+    emails,
+    phone: phones[0]?.number ?? saved.phone,
+    email: emails[0]?.email ?? saved.email,
+  };
+}
+
 function displayedPhoneCount(contact: ContactRow): number {
   if (contact.phones.length > 0) return contact.phones.length;
   return contact.phone?.trim() ? 1 : 0;
@@ -812,13 +862,12 @@ export default function PersonProfileScreen() {
     );
 
     contactRevisionRef.current += 1;
-    if (
-      saved &&
-      contactSaveShouldReplaceState(contactRef.current ?? current, contactEditEpochRef.current, epoch)
-    ) {
-      contactRef.current = saved;
-      setContact(saved);
-      syncContactBaseline(saved);
+    const live = contactRef.current ?? current;
+    if (saved && contactSaveShouldReplaceState(live, contactEditEpochRef.current, epoch)) {
+      const next = contactKeepingInProgressText(live, saved);
+      contactRef.current = next;
+      setContact(next);
+      syncContactBaseline(next);
       contactSavedEpochRef.current = epoch;
     }
 
@@ -853,13 +902,15 @@ export default function PersonProfileScreen() {
       saveContactFields(current.id, patch),
     );
     contactRevisionRef.current += 1;
+    const liveAfterBirthday = contactRef.current ?? next;
     if (
       saved &&
-      contactSaveShouldReplaceState(contactRef.current ?? next, contactEditEpochRef.current, epoch)
+      contactSaveShouldReplaceState(liveAfterBirthday, contactEditEpochRef.current, epoch)
     ) {
-      contactRef.current = saved;
-      setContact(saved);
-      syncContactBaseline(saved);
+      const kept = contactKeepingInProgressText(liveAfterBirthday, saved);
+      contactRef.current = kept;
+      setContact(kept);
+      syncContactBaseline(kept);
       contactSavedEpochRef.current = epoch;
     }
     if (!push.pushed) {
@@ -1005,25 +1056,12 @@ export default function PersonProfileScreen() {
     if (!isNew && baseline && pref.value === baseline.value) return;
 
     await updatePreference(prefId, trimmed);
-    const savedPref = { ...pref, value: trimmed };
-    preferenceBaselinesRef.current.set(prefId, preferenceSnapshot(savedPref));
+    preferenceBaselinesRef.current.set(prefId, preferenceSnapshot(pref));
     setUnsavedPreferenceIds((current) => {
       const next = new Set(current);
       next.delete(prefId);
       return next;
     });
-    if (trimmed !== pref.value) {
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              preferences: prev.preferences.map((p) =>
-                p.id === prefId ? { ...p, value: trimmed } : p,
-              ),
-            }
-          : prev,
-      );
-    }
   };
 
   const removeFollowUpLocally = (itemId: string) => {

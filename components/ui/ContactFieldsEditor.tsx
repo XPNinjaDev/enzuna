@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
@@ -44,6 +44,8 @@ function PhoneListEditor({
   onPersist: (next?: ContactRow) => void;
 }) {
   const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
+  const touchRowRef = useRef<number | null>(null);
+  const focusedRowRef = useRef<number | null>(null);
 
   const withPhones = (phones: StoredPhone[]): ContactRow => ({
     ...contact,
@@ -60,36 +62,61 @@ function PhoneListEditor({
     );
   };
 
-  const persistAfterBlur = () => {
-    const cleaned = items.filter(
-      (item, index) => index < committedCount || item.number.trim().length > 0,
-    );
-    if (cleaned.length !== items.length) {
-      onChange(cleaned);
-      onPersist(withPhones(cleaned));
-      return;
-    }
-    onPersist();
+  const persistAfterBlur = (index: number) => {
+    if (focusedRowRef.current === index) focusedRowRef.current = null;
+    const snapshot = items;
+    requestAnimationFrame(() => {
+      const staying = focusedRowRef.current === index || touchRowRef.current === index;
+      touchRowRef.current = null;
+      if (staying) {
+        onPersist();
+        return;
+      }
+      const cleaned = snapshot.filter(
+        (item, itemIndex) => itemIndex < committedCount || item.number.trim().length > 0,
+      );
+      if (cleaned.length !== snapshot.length) {
+        onChange(cleaned);
+        onPersist(withPhones(cleaned));
+        return;
+      }
+      onPersist();
+    });
   };
 
   return (
     <View style={styles.multiBlock}>
       {items.map((item, index) => (
-        <View key={`phone-${index}`} style={styles.multiRow}>
+        <View
+          key={`phone-${index}`}
+          style={styles.multiRow}
+          onTouchStart={() => {
+            touchRowRef.current = index;
+          }}>
           <View style={styles.multiInputs}>
             <InlineInput
               value={item.label}
               onChangeText={(text) => updateItem(index, 'label', text)}
-              onBlur={persistAfterBlur}
+              onBlur={() => persistAfterBlur(index)}
+              onPressIn={() => {
+                touchRowRef.current = index;
+              }}
+              onFocus={() => {
+                focusedRowRef.current = index;
+              }}
               placeholder="Label"
               style={styles.labelInput}
             />
             <InlineInput
               value={item.number}
               onChangeText={(text) => updateItem(index, 'value', text)}
-              onBlur={persistAfterBlur}
+              onBlur={() => persistAfterBlur(index)}
+              onPressIn={() => {
+                touchRowRef.current = index;
+              }}
               autoFocus={focusNewIndex === index}
               onFocus={() => {
+                focusedRowRef.current = index;
                 if (focusNewIndex === index) setFocusNewIndex(null);
               }}
               placeholder="Phone number"
@@ -132,6 +159,8 @@ function EmailListEditor({
   onPersist: (next?: ContactRow) => void;
 }) {
   const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
+  const touchRowRef = useRef<number | null>(null);
+  const focusedRowRef = useRef<number | null>(null);
 
   const withEmails = (emails: StoredEmail[]): ContactRow => ({
     ...contact,
@@ -148,36 +177,61 @@ function EmailListEditor({
     );
   };
 
-  const persistAfterBlur = () => {
-    const cleaned = items.filter(
-      (item, index) => index < committedCount || item.email.trim().length > 0,
-    );
-    if (cleaned.length !== items.length) {
-      onChange(cleaned);
-      onPersist(withEmails(cleaned));
-      return;
-    }
-    onPersist();
+  const persistAfterBlur = (index: number) => {
+    if (focusedRowRef.current === index) focusedRowRef.current = null;
+    const snapshot = items;
+    requestAnimationFrame(() => {
+      const staying = focusedRowRef.current === index || touchRowRef.current === index;
+      touchRowRef.current = null;
+      if (staying) {
+        onPersist();
+        return;
+      }
+      const cleaned = snapshot.filter(
+        (item, itemIndex) => itemIndex < committedCount || item.email.trim().length > 0,
+      );
+      if (cleaned.length !== snapshot.length) {
+        onChange(cleaned);
+        onPersist(withEmails(cleaned));
+        return;
+      }
+      onPersist();
+    });
   };
 
   return (
     <View style={styles.multiBlock}>
       {items.map((item, index) => (
-        <View key={`email-${index}`} style={styles.multiRow}>
+        <View
+          key={`email-${index}`}
+          style={styles.multiRow}
+          onTouchStart={() => {
+            touchRowRef.current = index;
+          }}>
           <View style={styles.multiInputs}>
             <InlineInput
               value={item.label}
               onChangeText={(text) => updateItem(index, 'label', text)}
-              onBlur={persistAfterBlur}
+              onBlur={() => persistAfterBlur(index)}
+              onPressIn={() => {
+                touchRowRef.current = index;
+              }}
+              onFocus={() => {
+                focusedRowRef.current = index;
+              }}
               placeholder="Label"
               style={styles.labelInput}
             />
             <InlineInput
               value={item.email}
               onChangeText={(text) => updateItem(index, 'value', text)}
-              onBlur={persistAfterBlur}
+              onBlur={() => persistAfterBlur(index)}
+              onPressIn={() => {
+                touchRowRef.current = index;
+              }}
               autoFocus={focusNewIndex === index}
               onFocus={() => {
+                focusedRowRef.current = index;
                 if (focusNewIndex === index) setFocusNewIndex(null);
               }}
               placeholder="Email address"

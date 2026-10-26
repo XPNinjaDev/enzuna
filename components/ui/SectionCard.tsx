@@ -269,6 +269,7 @@ export function InlineInput({
   onChangeText,
   onBlur,
   onFocus,
+  onPressIn,
   autoFocus,
   placeholder,
   multiline,
@@ -278,6 +279,7 @@ export function InlineInput({
   onChangeText: (text: string) => void;
   onBlur?: () => void;
   onFocus?: () => void;
+  onPressIn?: () => void;
   autoFocus?: boolean;
   placeholder?: string;
   multiline?: boolean;
@@ -292,6 +294,7 @@ export function InlineInput({
       value={value}
       onChangeText={onChangeText}
       onBlur={onBlur}
+      onPressIn={onPressIn}
       autoFocus={autoFocus}
       onFocus={() => {
         keyboardScroll?.scrollToFocusedInput(inputRef.current);
