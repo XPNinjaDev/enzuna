@@ -6,6 +6,31 @@ import { MIGRATIONS, SCHEMA_VERSION } from './schema';
 
 const DATABASE_NAME = 'personal-crm.db';
 
+let databaseChain: Promise<void> = Promise.resolve();
+
+/**
+ * One queue on the primary connection. Writes use withTransactionAsync here,
+ * and People reads wait behind the current batch instead of a second connection.
+ * A second connection's exclusive lock made People fail with "database is locked".
+ */
+export function enqueueDatabase<T>(task: () => Promise<T>): Promise<T> {
+  const run = databaseChain.then(task);
+  databaseChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+export function runInTransaction(
+  db: SQLite.SQLiteDatabase,
+  task: (txn: SQLite.SQLiteDatabase) => Promise<void>,
+): Promise<void> {
+  return enqueueDatabase(async () => {
+    await db.withTransactionAsync(() => task(db));
+  });
+}
+
 let databasePromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {

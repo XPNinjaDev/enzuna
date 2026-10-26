@@ -1,7 +1,7 @@
 import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
 import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
 import { deviceContactToRelinkTarget, deviceDisplayName, type RelinkDeviceContact } from '@/lib/backup/relink';
-import { getDatabase } from '@/lib/database';
+import { getDatabase, enqueueDatabase, runInTransaction } from '@/lib/database';
 import { UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
 import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
 import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
@@ -389,9 +389,9 @@ async function applyRenameHandoffPlan(
   db: Awaited<ReturnType<typeof getDatabase>>,
   plan: ReturnType<typeof planRenameHandoff>,
 ): Promise<void> {
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(db, async (txn) => {
     for (const move of plan.membershipMoves) {
-      await db.runAsync(
+      await txn.runAsync(
         `INSERT OR IGNORE INTO contact_list_members (list_id, contact_id, created_at)
          SELECT list_id, ?, created_at
          FROM contact_list_members
@@ -400,17 +400,47 @@ async function applyRenameHandoffPlan(
         move.fromContactId,
       );
     }
+    for (const copy of plan.phoneCopies) {
+      await txn.runAsync(
+        `UPDATE contacts SET
+           display_name = (SELECT display_name FROM contacts WHERE id = ?),
+           first_name = (SELECT first_name FROM contacts WHERE id = ?),
+           middle_name = (SELECT middle_name FROM contacts WHERE id = ?),
+           last_name = (SELECT last_name FROM contacts WHERE id = ?),
+           phone = (SELECT phone FROM contacts WHERE id = ?),
+           email = (SELECT email FROM contacts WHERE id = ?),
+           phones_json = (SELECT phones_json FROM contacts WHERE id = ?),
+           emails_json = (SELECT emails_json FROM contacts WHERE id = ?)
+         WHERE id = ?`,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.fromContactId,
+        copy.toContactId,
+      );
+    }
+    for (const kept of plan.keptNames) {
+      await txn.runAsync(
+        'UPDATE contacts SET display_name = ? WHERE id = ?',
+        kept.displayName,
+        kept.contactId,
+      );
+    }
     for (const contactId of plan.deleteContactIds) {
-      await db.runAsync('DELETE FROM contacts WHERE id = ?', contactId);
+      await txn.runAsync('DELETE FROM contacts WHERE id = ?', contactId);
     }
     for (const update of plan.relink) {
-      await db.runAsync(
+      await txn.runAsync(
         'UPDATE contacts SET device_contact_id = ? WHERE id = ?',
         update.deviceContactId,
         update.contactId,
       );
     }
-    await db.runAsync(
+    await txn.runAsync(
       `INSERT INTO app_settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       RENAME_HANDOFFS_KEY,
@@ -498,11 +528,11 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   );
   for (let batchIndex = 0; batchIndex < upsertBatches.length; batchIndex += 1) {
     const batch = upsertBatches[batchIndex];
-    await db.withTransactionAsync(async () => {
+    await runInTransaction(db, async (txn) => {
       for (const contact of batch) {
         const params = await contactUpsertParams(db, contact, localByDeviceId);
         if (!params) continue;
-        await db.runAsync(UPSERT_CONTACT_SQL, ...params);
+        await txn.runAsync(UPSERT_CONTACT_SQL, ...params);
         syncedCount += 1;
       }
     });
@@ -539,9 +569,9 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
     const pruneBatches = chunkItems(staleIds, CONTACT_SYNC_BATCH_SIZE);
     for (let batchIndex = 0; batchIndex < pruneBatches.length; batchIndex += 1) {
       const batch = pruneBatches[batchIndex];
-      await db.withTransactionAsync(async () => {
+      await runInTransaction(db, async (txn) => {
         for (const staleId of batch) {
-          await db.runAsync('DELETE FROM contacts WHERE device_contact_id = ?', staleId);
+          await txn.runAsync('DELETE FROM contacts WHERE device_contact_id = ?', staleId);
         }
       });
       deletedCount += batch.length;
@@ -749,44 +779,56 @@ export async function presentDeviceContactEditor(deviceContactId: string): Promi
   }
 }
 
-export async function getPeopleList(sort: SortMode, listId?: string | null): Promise<PeopleListItem[]> {
-  const db = await getDatabase();
-
-  let orderBy = 'c.display_name COLLATE NOCASE ASC';
-  if (sort === 'last_met') {
-    orderBy = `CASE WHEN MAX(p.last_met_date, p.last_contacted_date) IS NULL THEN 1 ELSE 0 END, MAX(p.last_met_date, p.last_contacted_date) DESC`;
-  } else if (sort === 'recent') {
-    orderBy = `${PEOPLE_RECENCY_SQL} DESC`;
-  }
-
-  const rows = await db.getAllAsync<
-    DbContact & {
-      profile_id: string | null;
-      last_met_date: string | null;
-      last_contacted_date: string | null;
-      profile_updated_at: string | null;
-    }
-  >(
-    `SELECT c.*, p.id as profile_id, p.last_met_date, p.last_contacted_date, p.updated_at as profile_updated_at
-     FROM contacts c
-     LEFT JOIN person_profiles p ON p.contact_id = c.id
-     ORDER BY ${orderBy}`,
+function personHasPhoneOrEmail(person: PeopleListItem): boolean {
+  if (person.phone?.trim()) return true;
+  if (person.email?.trim()) return true;
+  return (
+    person.phones.some((phone) => phone.number.trim().length > 0) ||
+    person.emails.some((email) => email.email.trim().length > 0)
   );
+}
 
-  const mapped: PeopleListItem[] = rows.map((row) => ({
-    ...mapContact(row),
-    profileId: row.profile_id,
-    lastMetDate: row.last_met_date,
-    lastContactedDate: row.last_contacted_date,
-    profileUpdatedAt: row.profile_updated_at,
-    sourceContactIds: [row.id],
-  }));
+export async function getPeopleList(sort: SortMode, listId?: string | null): Promise<PeopleListItem[]> {
+  return enqueueDatabase(async () => {
+    const db = await getDatabase();
 
-  // Collapse duplicate device contacts (common on Android, where every account
-  // contributes a separate contact) into one entry per person before display.
-  const grouped = groupDuplicatePeople(mapped);
-  const visible = listId ? await filterGroupedPeopleByList(db, grouped, listId) : grouped;
-  return sortPeople(visible, sort);
+    let orderBy = 'c.display_name COLLATE NOCASE ASC';
+    if (sort === 'last_met') {
+      orderBy = `CASE WHEN MAX(p.last_met_date, p.last_contacted_date) IS NULL THEN 1 ELSE 0 END, MAX(p.last_met_date, p.last_contacted_date) DESC`;
+    } else if (sort === 'recent') {
+      orderBy = `${PEOPLE_RECENCY_SQL} DESC`;
+    }
+
+    const rows = await db.getAllAsync<
+      DbContact & {
+        profile_id: string | null;
+        last_met_date: string | null;
+        last_contacted_date: string | null;
+        profile_updated_at: string | null;
+      }
+    >(
+      `SELECT c.*, p.id as profile_id, p.last_met_date, p.last_contacted_date, p.updated_at as profile_updated_at
+       FROM contacts c
+       LEFT JOIN person_profiles p ON p.contact_id = c.id
+       ORDER BY ${orderBy}`,
+    );
+
+    const mapped: PeopleListItem[] = rows.map((row) => ({
+      ...mapContact(row),
+      profileId: row.profile_id,
+      lastMetDate: row.last_met_date,
+      lastContactedDate: row.last_contacted_date,
+      profileUpdatedAt: row.profile_updated_at,
+      sourceContactIds: [row.id],
+    }));
+
+    // Collapse duplicate device contacts (common on Android, where every account
+    // contributes a separate contact) into one entry per person before display.
+    const grouped = groupDuplicatePeople(mapped);
+    const reachable = grouped.filter(personHasPhoneOrEmail);
+    const visible = listId ? await filterGroupedPeopleByList(db, reachable, listId) : reachable;
+    return sortPeople(visible, sort);
+  });
 }
 
 async function filterGroupedPeopleByList(
@@ -816,6 +858,7 @@ export async function getContactById(contactId: string): Promise<ContactRow | nu
 export async function resolveContactAndProfile(
   contactId: string,
 ): Promise<{ contact: ContactRow; profileId: string; profile: PersonProfile } | null> {
+  return enqueueDatabase(async () => {
   const db = await getDatabase();
   const row = await db.getFirstAsync<
     DbContact & {
@@ -920,6 +963,7 @@ export async function resolveContactAndProfile(
       updated_at: row.profile_updated_at ?? new Date().toISOString(),
     }),
   };
+  });
 }
 
 export async function ensureProfileForContact(contactId: string): Promise<string> {

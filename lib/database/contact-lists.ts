@@ -1,4 +1,4 @@
-import { getDatabase } from '@/lib/database';
+import { getDatabase, runInTransaction } from '@/lib/database';
 import {
   listNameError,
   normalizeListName,
@@ -88,18 +88,18 @@ export async function createContactList(
   const id = createId();
   const normalized = normalizeListName(name);
   const uniqueContactIds = [...new Set(contactIds)];
-  await db.withTransactionAsync(async () => {
-    const next = await db.getFirstAsync<{ sort_order: number }>(
+  await runInTransaction(db, async (txn) => {
+    const next = await txn.getFirstAsync<{ sort_order: number }>(
       'SELECT COALESCE(MAX(sort_order), -1) + 1 AS sort_order FROM contact_lists',
     );
-    await db.runAsync(
+    await txn.runAsync(
       'INSERT INTO contact_lists (id, name, sort_order) VALUES (?, ?, ?)',
       id,
       normalized,
       next?.sort_order ?? 0,
     );
     for (const contactId of uniqueContactIds) {
-      await db.runAsync(
+      await txn.runAsync(
         'INSERT OR IGNORE INTO contact_list_members (list_id, contact_id) VALUES (?, ?)',
         id,
         contactId,
@@ -111,9 +111,9 @@ export async function createContactList(
 
 export async function reorderContactLists(orderedIds: readonly string[]): Promise<void> {
   const db = await getDatabase();
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(db, async (txn) => {
     for (let index = 0; index < orderedIds.length; index += 1) {
-      await db.runAsync(
+      await txn.runAsync(
         `UPDATE contact_lists
          SET sort_order = ?, updated_at = datetime('now')
          WHERE id = ?`,
@@ -135,10 +135,10 @@ export async function replaceContactListMemberships(
 ): Promise<void> {
   const db = await getDatabase();
   const uniqueListIds = [...new Set(listIds)];
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM contact_list_members WHERE contact_id = ?', contactId);
+  await runInTransaction(db, async (txn) => {
+    await txn.runAsync('DELETE FROM contact_list_members WHERE contact_id = ?', contactId);
     for (const listId of uniqueListIds) {
-      await db.runAsync(
+      await txn.runAsync(
         'INSERT OR IGNORE INTO contact_list_members (list_id, contact_id) VALUES (?, ?)',
         listId,
         contactId,
@@ -153,9 +153,9 @@ export async function addContactsToList(
 ): Promise<number> {
   const db = await getDatabase();
   let added = 0;
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(db, async (txn) => {
     for (const contactId of new Set(contactIds)) {
-      const result = await db.runAsync(
+      const result = await txn.runAsync(
         'INSERT OR IGNORE INTO contact_list_members (list_id, contact_id) VALUES (?, ?)',
         listId,
         contactId,
@@ -177,8 +177,8 @@ export async function saveContactListEdits(
   if (error) return { ok: false, error };
   const db = await getDatabase();
   const normalized = normalizeListName(name);
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(db, async (txn) => {
+    await txn.runAsync(
       `UPDATE contact_lists
        SET name = ?, updated_at = datetime('now')
        WHERE id = ?`,
@@ -186,7 +186,7 @@ export async function saveContactListEdits(
       listId,
     );
     for (const contactId of new Set(removeContactIds)) {
-      await db.runAsync(
+      await txn.runAsync(
         'DELETE FROM contact_list_members WHERE list_id = ? AND contact_id = ?',
         listId,
         contactId,

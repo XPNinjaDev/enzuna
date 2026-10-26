@@ -1,7 +1,8 @@
 import type * as SQLite from 'expo-sqlite';
 
-import { getDatabase } from '@/lib/database';
+import { getDatabase, runInTransaction } from '@/lib/database';
 import { SCHEMA_VERSION } from '@/lib/database/schema';
+import { CONTACT_SYNC_BATCH_SIZE, chunkItems } from '@/lib/database/sync-batches';
 
 import {
   deviceContactToRelinkTarget,
@@ -88,24 +89,24 @@ export async function replaceDatabaseFromBackup(backup: EnzunaBackup): Promise<v
 
   const db = await getDatabase();
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM contact_list_members');
-    await db.runAsync('DELETE FROM contact_lists');
-    await db.runAsync('DELETE FROM today_dismissals');
-    await db.runAsync('DELETE FROM app_settings');
-    await db.runAsync('DELETE FROM follow_ups');
-    await db.runAsync('DELETE FROM preferences');
-    await db.runAsync('DELETE FROM related_people');
-    await db.runAsync('DELETE FROM life_events');
-    await db.runAsync('DELETE FROM person_profiles');
-    await db.runAsync('DELETE FROM contacts');
+  await runInTransaction(db, async (txn) => {
+    await txn.runAsync('DELETE FROM contact_list_members');
+    await txn.runAsync('DELETE FROM contact_lists');
+    await txn.runAsync('DELETE FROM today_dismissals');
+    await txn.runAsync('DELETE FROM app_settings');
+    await txn.runAsync('DELETE FROM follow_ups');
+    await txn.runAsync('DELETE FROM preferences');
+    await txn.runAsync('DELETE FROM related_people');
+    await txn.runAsync('DELETE FROM life_events');
+    await txn.runAsync('DELETE FROM person_profiles');
+    await txn.runAsync('DELETE FROM contacts');
 
     for (const table of INSERT_ORDER) {
-      await insertRows(db, table, backup.tables[table]);
+      await insertRows(txn, table, backup.tables[table]);
     }
 
     for (const [key, value] of DEFAULT_APP_SETTINGS) {
-      await db.runAsync('INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)', key, value);
+      await txn.runAsync('INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)', key, value);
     }
   });
 }
@@ -139,30 +140,50 @@ async function applyRelinkUpdates(db: SQLite.SQLiteDatabase, updates: RelinkUpda
   if (updates.length === 0) return;
 
   const changing = updates.filter((update) => !update.deviceContactId.startsWith('relink-tmp-'));
+  if (changing.length === 0) return;
 
-  await db.withTransactionAsync(async () => {
-    for (const update of changing) {
-      await db.runAsync(
-        `UPDATE contacts
-         SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
-         WHERE id = ?`,
-        `relink-tmp-${update.contactId}`,
-        update.photoUri,
-        update.contactId,
-      );
+  const batches = chunkItems(changing, CONTACT_SYNC_BATCH_SIZE);
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+    const batch = batches[batchIndex]!;
+    await runInTransaction(db, async (txn) => {
+      for (const update of batch) {
+        await txn.runAsync(
+          `UPDATE contacts
+           SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
+           WHERE id = ?`,
+          `relink-tmp-${update.contactId}`,
+          update.photoUri,
+          update.contactId,
+        );
+      }
+    });
+    if (batchIndex < batches.length - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     }
+  }
 
-    for (const update of changing) {
-      await db.runAsync(
-        `UPDATE contacts
-         SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
-         WHERE id = ?`,
-        update.deviceContactId,
-        update.photoUri,
-        update.contactId,
-      );
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+    const batch = batches[batchIndex]!;
+    await runInTransaction(db, async (txn) => {
+      for (const update of batch) {
+        await txn.runAsync(
+          `UPDATE contacts
+           SET device_contact_id = ?, photo_uri = ?, updated_at = datetime('now')
+           WHERE id = ?`,
+          update.deviceContactId,
+          update.photoUri,
+          update.contactId,
+        );
+      }
+    });
+    if (batchIndex < batches.length - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     }
-  });
+  }
 }
 
 export async function applyContactRelinkFromDeviceData(
