@@ -2,7 +2,11 @@ import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
 import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
 import { deviceContactToRelinkTarget, deviceDisplayName, type RelinkDeviceContact } from '@/lib/backup/relink';
 import { getDatabase, enqueueDatabase, runInTransaction } from '@/lib/database';
-import { resolveContactUpsertId, UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
+import {
+  resolveContactUpsertId,
+  storedContactMatchesUpsert,
+  UPSERT_CONTACT_SQL,
+} from '@/lib/database/contact-upsert-sql';
 import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
 import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
 import { publishContactReplacements } from '@/lib/contact-replacements';
@@ -520,6 +524,7 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
     fields,
     sort: ContactsModule.SortTypes.FirstName,
   });
+  await yieldToUi();
 
   const db = await getDatabase();
   const deviceIds = new Set<string>();
@@ -553,34 +558,92 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const storedOrganization = await db.getAllAsync<{
     id: string;
     device_contact_id: string;
+    display_name: string;
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
+    phone: string | null;
+    email: string | null;
+    phones_json: string | null;
+    emails_json: string | null;
     company: string | null;
     job_title: string | null;
-  }>('SELECT id, device_contact_id, company, job_title FROM contacts');
+    department: string | null;
+    nickname: string | null;
+    addresses_json: string | null;
+    urls_json: string | null;
+    photo_uri: string | null;
+    birthday_day: number | null;
+    birthday_month: number | null;
+    birthday_year: number | null;
+  }>(
+    `SELECT id, device_contact_id, display_name, first_name, middle_name, last_name,
+            phone, email, phones_json, emails_json, company, job_title, department, nickname,
+            addresses_json, urls_json, photo_uri, birthday_day, birthday_month, birthday_year
+     FROM contacts`,
+  );
   const localByDeviceId = new Map(
     storedOrganization.map((row) => [
       row.device_contact_id,
       { id: row.id, company: row.company, jobTitle: row.job_title },
     ]),
   );
+  const storedByDeviceId = new Map(
+    storedOrganization.map((row) => [
+      row.device_contact_id,
+      [
+        row.id,
+        row.device_contact_id,
+        row.display_name,
+        row.first_name,
+        row.middle_name,
+        row.last_name,
+        row.phone,
+        row.email,
+        row.phones_json,
+        row.emails_json,
+        row.company,
+        row.job_title,
+        row.department,
+        row.nickname,
+        row.addresses_json,
+        row.urls_json,
+        row.photo_uri,
+        row.birthday_day,
+        row.birthday_month,
+        row.birthday_year,
+      ] as (string | number | null)[],
+    ]),
+  );
   const occupiedIds = new Set(storedOrganization.map((row) => row.id));
 
-  const upsertBatches = chunkItems(
-    contactsSkippingShells(data, skipDeviceIds),
-    INTERACTIVE_SYNC_BATCH_SIZE,
-  );
+  const candidates = contactsSkippingShells(data, skipDeviceIds);
+  const pendingWrites: { contactId: string | undefined; params: (string | number | null)[] }[] = [];
+  for (let index = 0; index < candidates.length; index += 1) {
+    const contact = candidates[index];
+    const params = await contactUpsertParams(db, contact, localByDeviceId, occupiedIds);
+    if (params) {
+      const deviceId = params[1] == null ? '' : String(params[1]);
+      const stored = deviceId ? storedByDeviceId.get(deviceId) : undefined;
+      if (!stored || !storedContactMatchesUpsert(params, stored)) {
+        pendingWrites.push({ contactId: contact.id, params });
+      }
+    }
+    if (index > 0 && index % 200 === 0) await yieldToUi();
+  }
+
+  const upsertBatches = chunkItems(pendingWrites, INTERACTIVE_SYNC_BATCH_SIZE);
   for (let batchIndex = 0; batchIndex < upsertBatches.length; batchIndex += 1) {
     const batch = upsertBatches[batchIndex];
     await runInTransaction(db, async (txn) => {
-      for (const contact of batch) {
-        const params = await contactUpsertParams(db, contact, localByDeviceId, occupiedIds);
-        if (!params) continue;
+      for (const write of batch) {
         try {
-          await txn.runAsync(UPSERT_CONTACT_SQL, ...params);
+          await txn.runAsync(UPSERT_CONTACT_SQL, ...write.params);
           syncedCount += 1;
         } catch (error) {
           // One bad row (e.g. leftover rename split) must not abort the whole batch
           // and leave People stuck on "Syncing…" with taps swallowed.
-          console.error('Contact upsert failed', contact.id, error);
+          console.error('Contact upsert failed', write.contactId, error);
         }
       }
     });

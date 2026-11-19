@@ -47,12 +47,17 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     // Let the open screen read before sync takes the only SQLite connection.
     const task = InteractionManager.runAfterInteractions(() => {
-      syncContactsFromDevice()
-        .catch(console.error)
-        .finally(() => {
-          if (cancelled) return;
-          rescheduleAllNotifications().catch(console.error);
-        });
+      // The open screen queues its read first. Sync starts on the next turn
+      // so that read is not stuck behind the address-book pass.
+      setTimeout(() => {
+        if (cancelled) return;
+        syncContactsFromDevice()
+          .catch(console.error)
+          .finally(() => {
+            if (cancelled) return;
+            rescheduleAllNotifications().catch(console.error);
+          });
+      }, 0);
     });
     return () => {
       cancelled = true;

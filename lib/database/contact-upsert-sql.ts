@@ -28,6 +28,23 @@ export function resolveContactUpsertId(
   return candidate;
 }
 
+/** Fields compared by the upsert, excluding photo_uri. Photo paths change on every read. */
+const STORED_PARAM_INDEXES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19] as const;
+
+export function storedContactMatchesUpsert(
+  params: readonly (string | number | null)[],
+  stored: readonly (string | number | null)[],
+): boolean {
+  for (const index of STORED_PARAM_INDEXES) {
+    const next = params[index] ?? null;
+    const current = stored[index] ?? null;
+    if (next == null && current == null) continue;
+    if (next == null || current == null) return false;
+    if (String(next) !== String(current)) return false;
+  }
+  return true;
+}
+
 /**
  * Insert or refresh a device contact.
  * `updated_at` moves only when a stored field actually changes. Photo URIs from

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-import { resolveContactUpsertId, UPSERT_CONTACT_SQL } from './contact-upsert-sql';
+import {
+  resolveContactUpsertId,
+  storedContactMatchesUpsert,
+  UPSERT_CONTACT_SQL,
+} from './contact-upsert-sql';
 
 const nodeRequire = createRequire(import.meta.url);
 const { DatabaseSync } = nodeRequire('node:sqlite') as {
@@ -15,6 +19,38 @@ const { DatabaseSync } = nodeRequire('node:sqlite') as {
     };
   };
 };
+
+test('storedContactMatchesUpsert ignores a photo path that changes on every read', () => {
+  const stored = [
+    '2500',
+    '2500',
+    'Ada Lovelace',
+    'Ada',
+    null,
+    'Lovelace',
+    '+1 555-0100',
+    'ada@example.com',
+    '[{"number":"+1 555-0100"}]',
+    '[{"email":"ada@example.com"}]',
+    'Analytical Engines',
+    'Mathematician',
+    null,
+    null,
+    null,
+    null,
+    'content://old-photo',
+    10,
+    12,
+    1815,
+  ];
+  const reread = [...stored];
+  reread[16] = 'content://new-cache-photo';
+  assert.equal(storedContactMatchesUpsert(reread, stored), true);
+
+  const renamed = [...stored];
+  renamed[2] = 'Ada King';
+  assert.equal(storedContactMatchesUpsert(renamed, stored), false);
+});
 
 test('resolveContactUpsertId keeps the local primary key after a device id relink', () => {
   assert.equal(resolveContactUpsertId('new-device', 'old-local'), 'old-local');
