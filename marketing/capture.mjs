@@ -36,6 +36,7 @@ const RELEASE_SCREENS = [
   ['screen-release-today-due', 'change-today-due.png'],
   ['screen-release-notebook-backup', 'change-notebook-backup.png'],
   ['screen-release-lists', 'change-lists.png'],
+  ['screen-release-sort', 'change-recently-updated.png'],
   ['screen-release-walkthrough', 'change-walkthrough.png'],
   ['screen-release-intro', 'change-onboarding-intro.png'],
 ];

@@ -1529,6 +1529,34 @@ body {
   padding: 8px 0 4px;
 }
 
+.sort-shot {
+  background: var(--surface);
+  border-top-left-radius: var(--radius-2xl);
+  border-top-right-radius: var(--radius-2xl);
+  padding: 20px 16px 24px;
+}
+
+.sort-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.sort-row {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.sort-row.selected {
+  color: var(--accent);
+  font-weight: 500;
+}
+
 .lists-shot {
   background: var(--background);
   border-radius: 16px;

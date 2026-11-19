@@ -54,6 +54,7 @@ See `.cursor/rules/release-mockups.mdc` and `enzuna-web/.cursor/rules/release-ne
 | `change-today-due.png` | `app/(tabs)/index.tsx` — Follow-ups due today or overdue |
 | `change-notebook-backup.png` | `app/(tabs)/settings.tsx` — Export and import notebook |
 | `change-lists.png` | `app/(tabs)/people.tsx` — PeopleFilterBar, Family selected |
+| `change-recently-updated.png` | `components/people/PeopleSortSheet.tsx` — Sort, Recently updated selected |
 | `change-walkthrough.png` | `components/profile/ProfileSetupChecklist.tsx` — Start with one person |
 | `change-onboarding-intro.png` | `app/onboarding/intro.tsx` — Pick one person or look around |
 
