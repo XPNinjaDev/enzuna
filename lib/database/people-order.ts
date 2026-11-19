@@ -10,12 +10,18 @@ export type PeopleSortable = {
   lastContactedDate: string | null;
 };
 
+/** How long a run of contact timestamps can be and still count as one sync pass. */
+const SYNC_CLUSTER_WINDOW_MS = 120_000;
+/** A pass that rewrites this many contacts is a sync, not a burst of edits. */
+const SYNC_CLUSTER_MIN_COUNT = 30;
+/** Smaller books: the whole list sharing that window is the same kind of sync. */
+const SYNC_CLUSTER_WHOLE_BOOK = 8;
+
 /**
  * Recency for People → Recently updated.
  * A person-page edit can land on the profile row or the contact row; the later
- * of the two is the edit. Device sync must not rewrite the contact timestamp
- * when nothing changed, or every unedited person ties and the list falls back
- * to address-book order.
+ * of the two is the edit. A sync that rewrites the whole address book in one
+ * short window is not an edit, so those contact timestamps are left out.
  */
 export function personRecency(
   profileUpdatedAt: string | null | undefined,
@@ -24,6 +30,53 @@ export function personRecency(
   const profile = profileUpdatedAt ?? '';
   const contact = updatedAt ?? '';
   return profile > contact ? profile : contact;
+}
+
+export function timestampMillis(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const iso = trimmed.includes('T') ? trimmed : `${trimmed.replace(' ', 'T')}Z`;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * Newest contact timestamps written together by one address-book sync.
+ * Profile edits that happen to fall in the same minutes still count.
+ */
+export function syncClusterRange(
+  people: ReadonlyArray<{ updatedAt: string | null | undefined }>,
+): { startMs: number; endMs: number } | null {
+  let endMs = Number.NEGATIVE_INFINITY;
+  const times: number[] = [];
+  for (const person of people) {
+    const ms = timestampMillis(person.updatedAt);
+    if (ms == null) continue;
+    times.push(ms);
+    if (ms > endMs) endMs = ms;
+  }
+  if (times.length === 0) return null;
+
+  const startMs = endMs - SYNC_CLUSTER_WINDOW_MS;
+  let count = 0;
+  for (const ms of times) {
+    if (ms >= startMs && ms <= endMs) count += 1;
+  }
+
+  const wholeBook = count >= SYNC_CLUSTER_WHOLE_BOOK && count === people.length;
+  if (count >= SYNC_CLUSTER_MIN_COUNT || wholeBook) return { startMs, endMs };
+  return null;
+}
+
+function contactTimestampForRecency(
+  updatedAt: string | null | undefined,
+  cluster: { startMs: number; endMs: number } | null,
+): string {
+  if (!updatedAt || !cluster) return updatedAt ?? '';
+  const ms = timestampMillis(updatedAt);
+  if (ms != null && ms >= cluster.startMs && ms <= cluster.endMs) return '';
+  return updatedAt;
 }
 
 /** SQL twin of personRecency. Scalar max() treats NULL as unknown, so this does not. */
@@ -46,11 +99,17 @@ export function sortPeople<T extends PeopleSortable>(people: T[], sort: PeopleSo
       return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
     });
   } else if (sort === 'recent') {
-    sorted.sort((a, b) =>
-      personRecency(b.profileUpdatedAt, b.updatedAt).localeCompare(
-        personRecency(a.profileUpdatedAt, a.updatedAt),
-      ),
-    );
+    const cluster = syncClusterRange(sorted);
+    sorted.sort((a, b) => {
+      const byRecency = personRecency(
+        b.profileUpdatedAt,
+        contactTimestampForRecency(b.updatedAt, cluster),
+      ).localeCompare(
+        personRecency(a.profileUpdatedAt, contactTimestampForRecency(a.updatedAt, cluster)),
+      );
+      if (byRecency !== 0) return byRecency;
+      return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' });
+    });
   } else {
     sorted.sort((a, b) =>
       a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }),

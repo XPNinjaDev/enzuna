@@ -7,7 +7,7 @@ import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
 import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
 import { publishContactReplacements } from '@/lib/contact-replacements';
 import {
-  CONTACT_SYNC_BATCH_SIZE,
+  INTERACTIVE_SYNC_BATCH_SIZE,
   chunkItems,
   contactsSkippingShells,
 } from '@/lib/database/sync-batches';
@@ -267,10 +267,32 @@ function applyStoredOrganization(
   params[11] = organization.jobTitle;
 }
 
+async function occupiedPrimaryKeys(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  deviceId: string,
+): Promise<Set<string> | undefined> {
+  const taken = await db.getFirstAsync<{ id: string }>(
+    'SELECT id FROM contacts WHERE id = ?',
+    deviceId,
+  );
+  if (!taken) return undefined;
+
+  const occupied = new Set<string>([taken.id]);
+  if (/^\d+$/.test(deviceId)) {
+    const prefixed = await db.getAllAsync<{ id: string }>(
+      'SELECT id FROM contacts WHERE id LIKE ?',
+      `${deviceId}:%`,
+    );
+    for (const row of prefixed) occupied.add(row.id);
+  }
+  return occupied;
+}
+
 async function contactUpsertParams(
   db: Awaited<ReturnType<typeof getDatabase>>,
   contact: DeviceContact,
   localByDeviceId?: Map<string, LocalContactState>,
+  occupiedIds?: Set<string>,
 ): Promise<(string | number | null)[] | null> {
   const params = deviceContactToUpsertParams(contact);
   if (!params) return null;
@@ -291,8 +313,17 @@ async function contactUpsertParams(
         : null;
     }
   }
-  params[0] = resolveContactUpsertId(deviceId, local?.id);
+  const keys =
+    occupiedIds ?? (local || !deviceId ? undefined : await occupiedPrimaryKeys(db, deviceId));
+  params[0] = resolveContactUpsertId(deviceId, local?.id, keys);
   applyStoredOrganization(params, local);
+  if (localByDeviceId && deviceId && !local) {
+    localByDeviceId.set(deviceId, {
+      id: String(params[0]),
+      company: typeof params[10] === 'string' ? params[10] : null,
+      jobTitle: typeof params[11] === 'string' ? params[11] : null,
+    });
+  }
   return params;
 }
 
@@ -459,7 +490,7 @@ async function applyRenameHandoffPlan(
 
 function yieldToUi(): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, 0);
+    setTimeout(resolve, 16);
   });
 }
 
@@ -484,6 +515,7 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
 
   const fields = DEVICE_CONTACT_FIELDS.map((field) => ContactsModule.Fields[field]);
 
+  await yieldToUi();
   const { data } = await ContactsModule.getContactsAsync({
     fields,
     sort: ContactsModule.SortTypes.FirstName,
@@ -530,16 +562,17 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
       { id: row.id, company: row.company, jobTitle: row.job_title },
     ]),
   );
+  const occupiedIds = new Set(storedOrganization.map((row) => row.id));
 
   const upsertBatches = chunkItems(
     contactsSkippingShells(data, skipDeviceIds),
-    CONTACT_SYNC_BATCH_SIZE,
+    INTERACTIVE_SYNC_BATCH_SIZE,
   );
   for (let batchIndex = 0; batchIndex < upsertBatches.length; batchIndex += 1) {
     const batch = upsertBatches[batchIndex];
     await runInTransaction(db, async (txn) => {
       for (const contact of batch) {
-        const params = await contactUpsertParams(db, contact, localByDeviceId);
+        const params = await contactUpsertParams(db, contact, localByDeviceId, occupiedIds);
         if (!params) continue;
         try {
           await txn.runAsync(UPSERT_CONTACT_SQL, ...params);
@@ -581,7 +614,7 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
       deviceIds,
     );
 
-    const pruneBatches = chunkItems(staleIds, CONTACT_SYNC_BATCH_SIZE);
+    const pruneBatches = chunkItems(staleIds, INTERACTIVE_SYNC_BATCH_SIZE);
     for (let batchIndex = 0; batchIndex < pruneBatches.length; batchIndex += 1) {
       const batch = pruneBatches[batchIndex];
       await runInTransaction(db, async (txn) => {

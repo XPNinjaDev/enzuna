@@ -11,6 +11,7 @@ const { DatabaseSync } = nodeRequire('node:sqlite') as {
     prepare(sql: string): {
       run(...params: Array<string | number | null>): void;
       get<T>(...params: Array<string | number | null>): T | undefined;
+      all<T>(...params: Array<string | number | null>): T[];
     };
   };
 };
@@ -19,6 +20,14 @@ test('resolveContactUpsertId keeps the local primary key after a device id relin
   assert.equal(resolveContactUpsertId('new-device', 'old-local'), 'old-local');
   assert.equal(resolveContactUpsertId('new-device', null), 'new-device');
   assert.equal(resolveContactUpsertId('new-device', ''), 'new-device');
+});
+
+test('resolveContactUpsertId picks a fresh local id when that primary key belongs to someone else', () => {
+  const occupied = new Set(['2500']);
+  assert.equal(resolveContactUpsertId('2500', null, occupied), '2500:local');
+  assert.equal(resolveContactUpsertId('2500', null, occupied), '2500:local:1');
+  assert.equal(resolveContactUpsertId('2500', 'relink-row', occupied), 'relink-row');
+  assert.equal(occupied.has('2500:local'), true);
 });
 
 test('upsert after device_contact_id relink does not hit UNIQUE(contacts.id)', () => {
@@ -155,4 +164,82 @@ test('naive upsert with id=deviceId fails when that primary key is already taken
       null,
     );
   }, /UNIQUE constraint failed: contacts\.id/);
+});
+
+test('a phone contact whose Android id is another row primary key still syncs', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE contacts (
+      id TEXT PRIMARY KEY NOT NULL,
+      device_contact_id TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      first_name TEXT,
+      middle_name TEXT,
+      last_name TEXT,
+      phone TEXT,
+      email TEXT,
+      phones_json TEXT,
+      emails_json TEXT,
+      company TEXT,
+      job_title TEXT,
+      department TEXT,
+      nickname TEXT,
+      addresses_json TEXT,
+      urls_json TEXT,
+      photo_uri TEXT,
+      birthday_day INTEGER,
+      birthday_month INTEGER,
+      birthday_year INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  db.prepare(
+    `INSERT INTO contacts (id, device_contact_id, display_name)
+     VALUES ('2500', 'relink-tmp-2500', 'Saida')`,
+  ).run();
+
+  const occupied = new Set(['2500']);
+  const deviceId = '2500';
+  const upsertId = resolveContactUpsertId(deviceId, null, occupied);
+
+  const write = (name: string) => {
+    db.prepare(UPSERT_CONTACT_SQL).run(
+      upsertId,
+      deviceId,
+      name,
+      name,
+      null,
+      null,
+      '+31600000000',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    );
+  };
+
+  assert.doesNotThrow(() => write('Real Person'));
+  write('Real Person Edited');
+
+  const rows = db.prepare(
+    'SELECT id, device_contact_id, display_name FROM contacts ORDER BY id',
+  ).all<{ id: string; device_contact_id: string; display_name: string }>().map((row) => ({
+    id: row.id,
+    device_contact_id: row.device_contact_id,
+    display_name: row.display_name,
+  }));
+  assert.deepEqual(rows, [
+    { id: '2500', device_contact_id: 'relink-tmp-2500', display_name: 'Saida' },
+    { id: '2500:local', device_contact_id: '2500', display_name: 'Real Person Edited' },
+  ]);
 });

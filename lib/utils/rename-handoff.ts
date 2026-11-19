@@ -1,4 +1,5 @@
 import { phonesMatch } from '@/lib/backup/relink';
+import { normalizePhoneDigits } from '@/lib/utils/contact-sync';
 
 export type DeviceRenameContact = {
   id: string;
@@ -52,6 +53,29 @@ function sharesPhone(left: string[], right: string[]): boolean {
   return left.some((phone) => right.some((other) => phonesMatch(phone, other)));
 }
 
+/** Last 7 digits, or the whole number when it is shorter. Same key means phonesMatch can be true. */
+function phoneMatchKey(phone: string): string {
+  const digits = normalizePhoneDigits(phone).replace(/^\+/, '');
+  if (!digits) return '';
+  return digits.length >= 7 ? digits.slice(-7) : digits;
+}
+
+function devicePhoneIndex(device: DeviceRenameContact[]): Map<string, DeviceRenameContact[]> {
+  const index = new Map<string, DeviceRenameContact[]>();
+  for (const contact of device) {
+    const seen = new Set<string>();
+    for (const phone of contact.phones) {
+      const key = phoneMatchKey(phone);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const bucket = index.get(key);
+      if (bucket) bucket.push(contact);
+      else index.set(key, [contact]);
+    }
+  }
+  return index;
+}
+
 /**
  * A phone rename can leave the old Android contact id behind with no number,
  * and put the number on a new contact id. The old id is a shell.
@@ -61,6 +85,7 @@ function detectRenameHandoffs(
   device: DeviceRenameContact[],
 ): RenameHandoff[] {
   const deviceById = new Map(device.map((contact) => [contact.id, contact]));
+  const phonesByKey = devicePhoneIndex(device);
   const usedSuccessors = new Set<string>();
   const handoffs: RenameHandoff[] = [];
 
@@ -69,12 +94,20 @@ function detectRenameHandoffs(
     const shell = deviceById.get(row.deviceContactId);
     if (!shell || hasReachableAddress(shell)) continue;
 
-    const successors = device.filter(
-      (contact) => contact.id !== shell.id && sharesPhone(row.phones, contact.phones),
-    );
-    if (successors.length !== 1) continue;
-    const successorId = successors[0]!.id;
-    if (usedSuccessors.has(successorId)) continue;
+    const successors = new Map<string, DeviceRenameContact>();
+    for (const phone of row.phones) {
+      const key = phoneMatchKey(phone);
+      if (!key) continue;
+      for (const contact of phonesByKey.get(key) ?? []) {
+        if (contact.id === shell.id || successors.has(contact.id)) continue;
+        if (!sharesPhone(row.phones, contact.phones)) continue;
+        successors.set(contact.id, contact);
+      }
+    }
+    if (successors.size !== 1) continue;
+    const successor = [...successors.values()][0];
+    if (!successor || usedSuccessors.has(successor.id)) continue;
+    const successorId = successor.id;
     usedSuccessors.add(successorId);
     handoffs.push({ shellId: shell.id, successorId });
   }

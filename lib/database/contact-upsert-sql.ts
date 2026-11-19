@@ -2,12 +2,30 @@
  * Keep the local primary key stable when device_contact_id was relinked after a
  * phone rename. Upserting with id=deviceId would hit UNIQUE(contacts.id) against
  * the old row while ON CONFLICT(device_contact_id) targets a different key.
+ *
+ * The other direction collides too: a leftover row can still own id=deviceId
+ * while its device_contact_id is something else. The incoming phone contact then
+ * needs a fresh local id so the insert does not fail.
  */
 export function resolveContactUpsertId(
   deviceId: string,
   localId: string | null | undefined,
+  occupiedIds?: Set<string>,
 ): string {
-  return localId && localId.length > 0 ? localId : deviceId;
+  if (localId && localId.length > 0) return localId;
+  if (!occupiedIds || !occupiedIds.has(deviceId)) {
+    occupiedIds?.add(deviceId);
+    return deviceId;
+  }
+
+  let suffix = 0;
+  let candidate = `${deviceId}:local`;
+  while (occupiedIds.has(candidate)) {
+    suffix += 1;
+    candidate = `${deviceId}:local:${suffix}`;
+  }
+  occupiedIds.add(candidate);
+  return candidate;
 }
 
 /**

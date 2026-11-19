@@ -252,4 +252,40 @@ function listedPerson(
   assert.deepEqual(names(sortPeople(grouped, 'az')), ['Aaron', 'Zoe']);
 }
 
+// Opening the app syncs the address book and stamps hundreds of contacts within
+// the same minute. That stamp is not an edit. A profile note from earlier still
+// leads Recently updated, and the stamped crowd falls back to A–Z.
+{
+  const stamped = Array.from({ length: 40 }, (_, index) =>
+    listedPerson(
+      `sync-${index}`,
+      `Person ${String(index).padStart(2, '0')}`,
+      `555-${String(index).padStart(4, '0')}`,
+      '2026-11-19 06:24:52',
+    ),
+  );
+  const zoe = listedPerson('zoe', 'Zoe', '555-0199', '2026-11-19 06:24:30', {
+    profileId: 'p-zoe',
+    profileUpdatedAt: '2026-11-18 15:00:00',
+  });
+  const recent = names(sortPeople([...stamped, zoe], 'recent'));
+  assert.equal(recent[0], 'Zoe');
+  assert.equal(recent[1], 'Person 00');
+  assert.equal(recent[recent.length - 1], 'Person 39');
+}
+
+// An edit made after that sync is its own timestamp, so it stays first.
+{
+  const stamped = Array.from({ length: 40 }, (_, index) =>
+    listedPerson(
+      `sync-${index}`,
+      `Person ${String(index).padStart(2, '0')}`,
+      `555-${String(index).padStart(4, '0')}`,
+      '2026-11-19 06:24:52',
+    ),
+  );
+  const aaron = listedPerson('aaron', 'Aaron', '555-0101', '2026-11-19 09:00:00');
+  assert.equal(names(sortPeople([...stamped, aaron], 'recent'))[0], 'Aaron');
+}
+
 console.log('people-order tests passed');
