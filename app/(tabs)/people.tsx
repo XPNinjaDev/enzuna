@@ -49,6 +49,7 @@ export default function PeopleScreen() {
   const [people, setPeople] = useState<PeopleListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [checkInContactIds, setCheckInContactIds] = useState<Set<string>>(() => new Set());
   const [walkthroughHintVisible, setWalkthroughHintVisible] = useState(false);
@@ -124,7 +125,10 @@ export default function PeopleScreen() {
   );
 
   const onRefresh = useCallback(() => {
-    syncFromDevice(sort, { force: true });
+    // Keep RefreshControl's refreshing flag off during background sync so Android
+    // does not cover the list and swallow taps while thousands of contacts sync.
+    setPullRefreshing(true);
+    syncFromDevice(sort, { force: true }).finally(() => setPullRefreshing(false));
   }, [syncFromDevice, sort]);
 
   useFocusEffect(
@@ -291,7 +295,7 @@ export default function PeopleScreen() {
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
-              refreshing={syncing}
+              refreshing={pullRefreshing}
               onRefresh={onRefresh}
               tintColor={theme.colors.accent}
             />

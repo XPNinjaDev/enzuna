@@ -98,9 +98,10 @@ function AnimatedCollapsible({
   }));
 
   return (
-    <Animated.View style={animatedStyle}>
+    <Animated.View style={animatedStyle} pointerEvents={open ? 'auto' : 'none'}>
       {mounted ? (
         <View
+          pointerEvents={open ? 'auto' : 'none'}
           style={[styles.collapsibleContent, contentStyle]}
           onLayout={(event) => {
             const measured = event.nativeEvent.layout.height;

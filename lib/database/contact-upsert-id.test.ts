@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+
+import { resolveContactUpsertId, UPSERT_CONTACT_SQL } from './contact-upsert-sql';
+
+const nodeRequire = createRequire(import.meta.url);
+const { DatabaseSync } = nodeRequire('node:sqlite') as {
+  DatabaseSync: new (filename: string) => {
+    exec(sql: string): void;
+    prepare(sql: string): {
+      run(...params: Array<string | number | null>): void;
+      get<T>(...params: Array<string | number | null>): T | undefined;
+    };
+  };
+};
+
+test('resolveContactUpsertId keeps the local primary key after a device id relink', () => {
+  assert.equal(resolveContactUpsertId('new-device', 'old-local'), 'old-local');
+  assert.equal(resolveContactUpsertId('new-device', null), 'new-device');
+  assert.equal(resolveContactUpsertId('new-device', ''), 'new-device');
+});
+
+test('upsert after device_contact_id relink does not hit UNIQUE(contacts.id)', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE contacts (
+      id TEXT PRIMARY KEY NOT NULL,
+      device_contact_id TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      first_name TEXT,
+      middle_name TEXT,
+      last_name TEXT,
+      phone TEXT,
+      email TEXT,
+      phones_json TEXT,
+      emails_json TEXT,
+      company TEXT,
+      job_title TEXT,
+      department TEXT,
+      nickname TEXT,
+      addresses_json TEXT,
+      urls_json TEXT,
+      photo_uri TEXT,
+      birthday_day INTEGER,
+      birthday_month INTEGER,
+      birthday_year INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Phone rename left the local row id on the old device id while device_contact_id
+  // already points at the successor Android contact.
+  db.prepare(
+    `INSERT INTO contacts (id, device_contact_id, display_name)
+     VALUES ('old-device', 'new-device', 'Marta')`,
+  ).run();
+
+  const deviceId = 'new-device';
+  const local = db.prepare(
+    'SELECT id FROM contacts WHERE device_contact_id = ?',
+  ).get<{ id: string }>(deviceId);
+  const upsertId = resolveContactUpsertId(deviceId, local?.id);
+
+  assert.doesNotThrow(() => {
+    db.prepare(UPSERT_CONTACT_SQL).run(
+      upsertId,
+      deviceId,
+      'Marta Updated',
+      'Marta',
+      null,
+      null,
+      '+31612345678',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    );
+  });
+
+  const row = db.prepare('SELECT id, device_contact_id, display_name FROM contacts').get<{
+    id: string;
+    device_contact_id: string;
+    display_name: string;
+  }>();
+  assert.equal(row?.id, 'old-device');
+  assert.equal(row?.device_contact_id, 'new-device');
+  assert.equal(row?.display_name, 'Marta Updated');
+});
+
+test('naive upsert with id=deviceId fails when that primary key is already taken', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE contacts (
+      id TEXT PRIMARY KEY NOT NULL,
+      device_contact_id TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      first_name TEXT,
+      middle_name TEXT,
+      last_name TEXT,
+      phone TEXT,
+      email TEXT,
+      phones_json TEXT,
+      emails_json TEXT,
+      company TEXT,
+      job_title TEXT,
+      department TEXT,
+      nickname TEXT,
+      addresses_json TEXT,
+      urls_json TEXT,
+      photo_uri TEXT,
+      birthday_day INTEGER,
+      birthday_month INTEGER,
+      birthday_year INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Local id stayed on an older device key after a rename/relink.
+  db.prepare(
+    `INSERT INTO contacts (id, device_contact_id, display_name)
+     VALUES ('new-device', 'older-device', 'Marta')`,
+  ).run();
+
+  assert.throws(() => {
+    db.prepare(UPSERT_CONTACT_SQL).run(
+      'new-device',
+      'new-device',
+      'Marta Updated',
+      'Marta',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    );
+  }, /UNIQUE constraint failed: contacts\.id/);
+});

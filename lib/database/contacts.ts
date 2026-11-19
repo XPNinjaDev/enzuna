@@ -2,7 +2,7 @@ import { applyContactRelinkFromDeviceData } from '@/lib/backup/restore';
 import { staleDeviceContactIdsToPrune } from '@/lib/backup/prune';
 import { deviceContactToRelinkTarget, deviceDisplayName, type RelinkDeviceContact } from '@/lib/backup/relink';
 import { getDatabase, enqueueDatabase, runInTransaction } from '@/lib/database';
-import { UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
+import { resolveContactUpsertId, UPSERT_CONTACT_SQL } from '@/lib/database/contact-upsert-sql';
 import { PEOPLE_RECENCY_SQL, sortPeople } from '@/lib/database/people-order';
 import { mapProfileRow, touchProfileForContact, type PersonProfile } from '@/lib/database/profiles';
 import { publishContactReplacements } from '@/lib/contact-replacements';
@@ -249,11 +249,15 @@ function deviceContactToUpsertParams(contact: DeviceContact): (string | number |
   ];
 }
 
-type LocalOrganization = { company: string | null; jobTitle: string | null };
+type LocalContactState = {
+  id: string;
+  company: string | null;
+  jobTitle: string | null;
+};
 
 function applyStoredOrganization(
   params: (string | number | null)[],
-  local: LocalOrganization | null,
+  local: LocalContactState | null,
 ): void {
   const organization = mergeOrganizationFromDevice(local, {
     company: typeof params[10] === 'string' ? params[10] : null,
@@ -266,24 +270,28 @@ function applyStoredOrganization(
 async function contactUpsertParams(
   db: Awaited<ReturnType<typeof getDatabase>>,
   contact: DeviceContact,
-  localByDeviceId?: Map<string, LocalOrganization>,
+  localByDeviceId?: Map<string, LocalContactState>,
 ): Promise<(string | number | null)[] | null> {
   const params = deviceContactToUpsertParams(contact);
   if (!params) return null;
 
   const deviceId = params[1] == null ? '' : String(params[1]);
-  let local: LocalOrganization | null = null;
+  let local: LocalContactState | null = null;
   if (deviceId) {
     if (localByDeviceId) {
       local = localByDeviceId.get(deviceId) ?? null;
     } else {
-      const existing = await db.getFirstAsync<{ company: string | null; job_title: string | null }>(
-        'SELECT company, job_title FROM contacts WHERE device_contact_id = ?',
-        deviceId,
-      );
-      local = existing ? { company: existing.company, jobTitle: existing.job_title } : null;
+      const existing = await db.getFirstAsync<{
+        id: string;
+        company: string | null;
+        job_title: string | null;
+      }>('SELECT id, company, job_title FROM contacts WHERE device_contact_id = ?', deviceId);
+      local = existing
+        ? { id: existing.id, company: existing.company, jobTitle: existing.job_title }
+        : null;
     }
   }
+  params[0] = resolveContactUpsertId(deviceId, local?.id);
   applyStoredOrganization(params, local);
   return params;
 }
@@ -511,14 +519,15 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const skipDeviceIds = new Set(renamePlan?.skipDeviceIds ?? []);
 
   const storedOrganization = await db.getAllAsync<{
+    id: string;
     device_contact_id: string;
     company: string | null;
     job_title: string | null;
-  }>('SELECT device_contact_id, company, job_title FROM contacts');
+  }>('SELECT id, device_contact_id, company, job_title FROM contacts');
   const localByDeviceId = new Map(
     storedOrganization.map((row) => [
       row.device_contact_id,
-      { company: row.company, jobTitle: row.job_title },
+      { id: row.id, company: row.company, jobTitle: row.job_title },
     ]),
   );
 
@@ -532,8 +541,14 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
       for (const contact of batch) {
         const params = await contactUpsertParams(db, contact, localByDeviceId);
         if (!params) continue;
-        await txn.runAsync(UPSERT_CONTACT_SQL, ...params);
-        syncedCount += 1;
+        try {
+          await txn.runAsync(UPSERT_CONTACT_SQL, ...params);
+          syncedCount += 1;
+        } catch (error) {
+          // One bad row (e.g. leftover rename split) must not abort the whole batch
+          // and leave People stuck on "Syncing…" with taps swallowed.
+          console.error('Contact upsert failed', contact.id, error);
+        }
       }
     });
     if (batchIndex < upsertBatches.length - 1) await yieldToUi();

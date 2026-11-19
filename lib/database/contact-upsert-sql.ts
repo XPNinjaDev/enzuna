@@ -1,4 +1,16 @@
 /**
+ * Keep the local primary key stable when device_contact_id was relinked after a
+ * phone rename. Upserting with id=deviceId would hit UNIQUE(contacts.id) against
+ * the old row while ON CONFLICT(device_contact_id) targets a different key.
+ */
+export function resolveContactUpsertId(
+  deviceId: string,
+  localId: string | null | undefined,
+): string {
+  return localId && localId.length > 0 ? localId : deviceId;
+}
+
+/**
  * Insert or refresh a device contact.
  * `updated_at` moves only when a stored field actually changes. Photo URIs from
  * the OS are often cache paths that change on every read, so they refresh the
