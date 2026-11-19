@@ -1,3 +1,5 @@
+import { personRecency } from '../database/people-order';
+
 export type StoredPhone = {
   label: string;
   number: string;
@@ -669,6 +671,14 @@ export function groupDuplicatePeople<T extends GroupablePerson>(
       primary,
       ...indices.filter((index) => index !== primaryIndex).map((index) => items[index]!),
     ];
+    // The opened card stays the profiled row. Recently updated reads these
+    // timestamps, so they follow the latest edit among the merged rows.
+    const latestEdit = orderedMembers.reduce((best, member) =>
+      personRecency(member.profileUpdatedAt, member.updatedAt) >
+      personRecency(best.profileUpdatedAt, best.updatedAt)
+        ? member
+        : best,
+    );
     const mergedPhones = dedupePhones(orderedMembers.flatMap((member) => member.phones ?? []));
     const mergedEmails = dedupeEmailsByValue(orderedMembers.flatMap((member) => member.emails ?? []));
     const primaryPhone = pickPrimaryPhone(mergedPhones);
@@ -677,6 +687,8 @@ export function groupDuplicatePeople<T extends GroupablePerson>(
     collected.push({
       item: {
         ...primary,
+        updatedAt: latestEdit.updatedAt,
+        profileUpdatedAt: latestEdit.profileUpdatedAt,
         phones: mergedPhones,
         emails: mergedEmails,
         phone: primaryPhone?.number ?? primary.phone ?? null,
