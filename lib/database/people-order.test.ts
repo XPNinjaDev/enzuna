@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
+import { groupDuplicatePeople, type GroupablePerson } from '../utils/contact-sync';
 import { UPSERT_CONTACT_SQL } from './contact-upsert-sql';
 import { sortPeople, type PeopleSortable } from './people-order';
 
@@ -191,6 +192,64 @@ function names(people: PeopleSortable[]): string[] {
   ];
   assert.deepEqual(names(sortPeople(people, 'last_met')), ['Zoe', 'Aaron']);
   assert.deepEqual(names(sortPeople(people, 'az')), ['Aaron', 'Zoe']);
+}
+
+type ListedPerson = PeopleSortable & GroupablePerson;
+
+function listedPerson(
+  id: string,
+  displayName: string,
+  phone: string,
+  updatedAt: string,
+  profile?: { profileId: string; profileUpdatedAt: string },
+): ListedPerson {
+  return {
+    id,
+    displayName,
+    phone,
+    email: null,
+    phones: [{ label: 'mobile', number: phone, isPrimary: true }],
+    emails: [],
+    profileId: profile?.profileId ?? null,
+    profileUpdatedAt: profile?.profileUpdatedAt ?? null,
+    updatedAt,
+    lastMetDate: null,
+    lastContactedDate: null,
+  };
+}
+
+// Android keeps two rows for one person. The profiled row is what the list opens,
+// and a later edit can land on the other row. Recently updated still has to follow
+// that edit. A–Z stays by name.
+{
+  const grouped = groupDuplicatePeople([
+    listedPerson('zoe-device', 'Zoe', '555-0100', '2026-10-13 00:00:00'),
+    listedPerson('aaron', 'Aaron', '555-0199', '2026-08-01 00:00:00'),
+    listedPerson('zoe-profile', 'Zoe', '5550100', '2024-01-01 00:00:00', {
+      profileId: 'p-zoe',
+      profileUpdatedAt: '2024-01-01 00:00:00',
+    }),
+  ]);
+  const zoe = grouped.find((person) => person.displayName === 'Zoe');
+  assert.equal(zoe?.id, 'zoe-profile');
+  assert.deepEqual(names(sortPeople(grouped, 'recent')), ['Zoe', 'Aaron']);
+  assert.deepEqual(names(sortPeople(grouped, 'az')), ['Aaron', 'Zoe']);
+}
+
+// A note edited on the profiled row is later than the other device row. That
+// profile timestamp still wins, and the list still opens the profiled card.
+{
+  const grouped = groupDuplicatePeople([
+    listedPerson('zoe-device', 'Zoe', '555-0100', '2026-09-01 00:00:00'),
+    listedPerson('aaron', 'Aaron', '555-0199', '2026-09-15 00:00:00'),
+    listedPerson('zoe-profile', 'Zoe', '5550100', '2024-01-01 00:00:00', {
+      profileId: 'p-zoe',
+      profileUpdatedAt: '2026-10-20 00:00:00',
+    }),
+  ]);
+  assert.equal(grouped.find((person) => person.displayName === 'Zoe')?.id, 'zoe-profile');
+  assert.deepEqual(names(sortPeople(grouped, 'recent')), ['Zoe', 'Aaron']);
+  assert.deepEqual(names(sortPeople(grouped, 'az')), ['Aaron', 'Zoe']);
 }
 
 console.log('people-order tests passed');
