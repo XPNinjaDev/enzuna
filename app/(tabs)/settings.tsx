@@ -1,7 +1,9 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { usePostHog } from 'posthog-react-native';
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+
+import { QuickActionButton } from '@/components/ui/Buttons';
 
 import { Card, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { NotificationTimeField } from '@/components/ui/NotificationTimeField';
@@ -27,7 +29,19 @@ import {
   type CheckInIntervalMonths,
   type NotificationTime,
 } from '@/lib/database';
-import { getScheduledNotificationCount, rescheduleAllNotifications } from '@/lib/notifications';
+import {
+  getScheduledNotificationCount,
+  isExpoGo,
+  rescheduleAllNotifications,
+} from '@/lib/notifications';
+import {
+  contactsPermissionStep,
+  notificationPermissionStep,
+  permissionActionLabel,
+  recoverContactsPermission,
+  recoverNotificationPermission,
+  type PermissionRecovery,
+} from '@/lib/permissions/recover';
 import { updatePendingCheckInSnoozes } from '@/lib/database/profiles';
 import { PRIVACY_POLICY_URL } from '@/lib/constants/links';
 import { resetOnboarding } from '@/lib/storage';
@@ -71,6 +85,13 @@ export default function SettingsScreen() {
     minute: 0,
   });
   const [backupBusy, setBackupBusy] = useState(false);
+  const [contactsGranted, setContactsGranted] = useState<boolean | null>(null);
+  const [notificationsGranted, setNotificationsGranted] = useState<boolean | null>(null);
+  const [contactsStep, setContactsStep] = useState<PermissionRecovery>('ask');
+  const [notificationsStep, setNotificationsStep] = useState<PermissionRecovery>('ask');
+  const notificationsGrantedRef = useRef<boolean | null>(null);
+  const awaitingSettingsReturn = useRef(false);
+  const leftAppForSettings = useRef(false);
 
   const loadSettings = useCallback(async () => {
     const db = await getDatabase();
@@ -94,12 +115,82 @@ export default function SettingsScreen() {
     setAnalyticsSharingEnabledState(analyticsEnabled);
   }, []);
 
+  const refreshAccess = useCallback(async () => {
+    const [contacts, notifications] = await Promise.all([
+      contactsPermissionStep(),
+      isExpoGo() ? Promise.resolve<PermissionRecovery>('ready') : notificationPermissionStep(),
+    ]);
+    const contactsGrantedNow = contacts === 'ready';
+    const notificationsGrantedNow = notifications === 'ready';
+    const notificationsJustGranted = notificationsGrantedRef.current === false && notificationsGrantedNow;
+    notificationsGrantedRef.current = notificationsGrantedNow;
+    setContactsStep(contacts);
+    setNotificationsStep(notifications);
+    setContactsGranted(contactsGrantedNow);
+    setNotificationsGranted(notificationsGrantedNow);
+    if (!notificationsJustGranted) return;
+    await rescheduleAllNotifications();
+    const count = await getScheduledNotificationCount();
+    setScheduledCount(count);
+  }, []);
+
   useEffect(() => {
     loadSettings();
     getScheduledNotificationCount()
       .then(setScheduledCount)
       .catch(() => setScheduledCount(null));
   }, [loadSettings]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshAccess().catch(console.error);
+    }, [refreshAccess]),
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (!awaitingSettingsReturn.current) return;
+      if (nextState === 'background' || nextState === 'inactive') {
+        leftAppForSettings.current = true;
+        return;
+      }
+      if (nextState !== 'active' || !leftAppForSettings.current) return;
+      awaitingSettingsReturn.current = false;
+      leftAppForSettings.current = false;
+      refreshAccess().catch(console.error);
+    });
+    return () => subscription.remove();
+  }, [refreshAccess]);
+
+  async function enableContacts() {
+    awaitingSettingsReturn.current = true;
+    const outcome = await recoverContactsPermission();
+    if (outcome !== 'settings') {
+      awaitingSettingsReturn.current = false;
+    }
+    if (outcome === 'granted') {
+      setContactsGranted(true);
+      return;
+    }
+    await refreshAccess();
+  }
+
+  async function enableNotifications() {
+    awaitingSettingsReturn.current = true;
+    const outcome = await recoverNotificationPermission();
+    if (outcome !== 'settings') {
+      awaitingSettingsReturn.current = false;
+    }
+    if (outcome !== 'granted') {
+      await refreshAccess();
+      return;
+    }
+    notificationsGrantedRef.current = true;
+    setNotificationsGranted(true);
+    await rescheduleAllNotifications();
+    const count = await getScheduledNotificationCount();
+    setScheduledCount(count);
+  }
 
   async function toggleSetting(key: string, enabled: boolean) {
     const db = await getDatabase();
@@ -169,8 +260,38 @@ export default function SettingsScreen() {
       <ScreenHeader title="Settings" />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {contactsGranted === false ? (
+          <Card>
+            <Text style={styles.cardTitle}>Contacts</Text>
+            <View style={styles.permissionCallout}>
+              <Text style={styles.permissionCalloutText}>
+                Enzuna needs your permission to read contacts on this phone.
+              </Text>
+              <QuickActionButton
+                label={permissionActionLabel(contactsStep, 'contacts')}
+                onPress={() => {
+                  void enableContacts();
+                }}
+              />
+            </View>
+          </Card>
+        ) : null}
+
         <Card>
           <Text style={styles.cardTitle}>Notifications</Text>
+          {notificationsGranted === false ? (
+            <View style={styles.permissionCallout}>
+              <Text style={styles.permissionCalloutText}>
+                Enzuna needs your permission to send notifications.
+              </Text>
+              <QuickActionButton
+                label={permissionActionLabel(notificationsStep, 'notifications')}
+                onPress={() => {
+                  void enableNotifications();
+                }}
+              />
+            </View>
+          ) : null}
           <View style={styles.timeSetting}>
             <View style={styles.settingCopy}>
               <Text style={styles.settingTitle}>Reminder time</Text>
@@ -394,6 +515,18 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     lineHeight: 20,
     marginBottom: theme.spacing[3],
+  },
+  permissionCallout: {
+    backgroundColor: theme.colors.accentSoft,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing[3],
+    gap: theme.spacing[3],
+    marginBottom: theme.spacing[4],
+  },
+  permissionCalloutText: {
+    fontSize: theme.font.sizes.subhead,
+    color: theme.colors.text.primary,
+    lineHeight: 20,
   },
   timeSetting: {
     paddingBottom: theme.spacing[3],

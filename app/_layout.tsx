@@ -8,16 +8,31 @@ import { initSentry, Sentry } from '@/lib/analytics/sentry';
 import { AnalyticsProvider } from '@/components/analytics/AnalyticsProvider';
 import { DatabaseProvider } from '@/contexts/DatabaseContext';
 import { theme } from '@/constants/theme';
+import { isExpoGo } from '@/lib/notifications/core';
 import {
   configureNotificationHandler,
-  handleColdStartNotification,
   rescheduleAllNotifications,
-  subscribeToNotificationResponses,
 } from '@/lib/notifications';
 import { clearCompletionDestination, pendingCompletionDestination } from '@/lib/onboarding';
 import { isOnboardingComplete } from '@/lib/storage';
 
 export { ErrorBoundary } from 'expo-router';
+
+type NotificationResponseHandlerComponent =
+  typeof import('@/lib/notifications/notification-response-handler').NotificationResponseHandler;
+
+let notificationResponseHandler: NotificationResponseHandlerComponent | null = null;
+
+function NotificationResponseRedirect() {
+  if (isExpoGo()) return null;
+  if (!notificationResponseHandler) {
+    notificationResponseHandler = (
+      require('@/lib/notifications/notification-response-handler') as typeof import('@/lib/notifications/notification-response-handler')
+    ).NotificationResponseHandler;
+  }
+  const Handler = notificationResponseHandler;
+  return <Handler />;
+}
 
 initSentry();
 
@@ -39,10 +54,7 @@ function RootLayout() {
 
   useEffect(() => {
     configureNotificationHandler().catch(console.error);
-    const unsubscribe = subscribeToNotificationResponses(router);
-    handleColdStartNotification(router).catch(console.error);
-    return unsubscribe;
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -83,6 +95,7 @@ function RootLayout() {
         </View>
       ) : (
         <DatabaseProvider>
+          <NotificationResponseRedirect />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
             <Stack.Screen name="onboarding" />
             <Stack.Screen name="(tabs)" />

@@ -3,7 +3,9 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ut
 export type UtmKey = (typeof UTM_KEYS)[number];
 export type UtmParams = Partial<Record<UtmKey, string>>;
 
-export type InstallAttribution = 'play_referrer' | 'link' | 'unattributed';
+export type InstallAttribution = 'play_referrer' | 'link' | 'sideload' | 'unattributed';
+
+export type PlayReferrerStatus = 'value' | 'unavailable' | 'unsupported';
 
 export type InstallSource = {
   attribution: InstallAttribution;
@@ -71,22 +73,67 @@ export function parseUtmParams(raw: string | null | undefined, depth = 0): UtmPa
   return parseOnce(decoded);
 }
 
+const PLACEHOLDER_UTM = new Set([
+  '(not set)',
+  '(not provided)',
+  '(none)',
+  '(direct)',
+  'not set',
+  'none',
+  'null',
+  'undefined',
+]);
+
+/** A Play referrer string with no characters is not a finished answer yet. */
+export function isBlankPlayReferrer(raw: string | null | undefined): boolean {
+  return !raw?.trim();
+}
+
+function isPlaceholderUtmValue(value: string | undefined): boolean {
+  if (!value?.trim()) return true;
+  return PLACEHOLDER_UTM.has(value.trim().toLowerCase());
+}
+
 /**
- * Play install referrer is the install source when it carries UTM.
- * Otherwise use UTM on the link that opened the app.
+ * Play's own "no campaign" referrer is `utm_source=(not set)&utm_medium=(not set)`,
+ * or an empty string. That install still came from the Play Store.
+ */
+export function playReferrerUtm(raw: string | null | undefined): UtmParams {
+  const parsed = parseUtmParams(raw);
+  const cleaned: UtmParams = {};
+  for (const key of UTM_KEYS) {
+    const value = parsed[key];
+    if (!value || isPlaceholderUtmValue(value)) continue;
+    cleaned[key] = value;
+  }
+  if (!hasUtmParams(cleaned)) {
+    return { utm_source: 'google-play', utm_medium: 'organic' };
+  }
+  return cleaned;
+}
+
+/**
+ * A Play referrer that the store actually returned is the install source,
+ * including organic installs whose referrer is `(not set)` or empty.
+ * A link is the source only when Play never answered. A phone without the
+ * Play Store is still a source: sideload.
  */
 export function pickInstallSource(input: {
   playReferrer: string | null;
+  playReferrerStatus: PlayReferrerStatus;
   initialUrl: string | null;
 }): InstallSource {
-  const fromPlay = parseUtmParams(input.playReferrer);
-  if (hasUtmParams(fromPlay)) {
-    return { attribution: 'play_referrer', utm: fromPlay };
+  if (input.playReferrerStatus === 'value') {
+    return { attribution: 'play_referrer', utm: playReferrerUtm(input.playReferrer) };
   }
 
   const fromLink = parseUtmParams(input.initialUrl);
   if (hasUtmParams(fromLink)) {
     return { attribution: 'link', utm: fromLink };
+  }
+
+  if (input.playReferrerStatus === 'unavailable') {
+    return { attribution: 'sideload', utm: { utm_source: 'sideload' } };
   }
 
   return { attribution: 'unattributed', utm: {} };

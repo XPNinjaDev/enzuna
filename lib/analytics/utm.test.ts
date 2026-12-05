@@ -33,19 +33,60 @@ assert.equal(parseUtmParams(`utm_source=${'x'.repeat(180)}`).utm_source?.length,
 
 const both = pickInstallSource({
   playReferrer: 'utm_source=google-play&utm_medium=organic',
+  playReferrerStatus: 'value',
   initialUrl: 'https://enzuna.app/?utm_source=site&utm_medium=web',
 });
 assert.equal(both.attribution, 'play_referrer');
 assert.equal(both.utm.utm_source, 'google-play');
 
-const linkOnly = pickInstallSource({
+const notSet = pickInstallSource({
+  playReferrer: 'utm_source=(not%20set)&utm_medium=(not%20set)',
+  playReferrerStatus: 'value',
+  initialUrl: 'https://enzuna.app/?utm_source=site&utm_medium=web',
+});
+assert.equal(notSet.attribution, 'play_referrer');
+assert.deepEqual(notSet.utm, { utm_source: 'google-play', utm_medium: 'organic' });
+
+const emptyPlay = pickInstallSource({
   playReferrer: '',
+  playReferrerStatus: 'value',
+  initialUrl: 'https://enzuna.app/?utm_source=site',
+});
+assert.equal(emptyPlay.attribution, 'play_referrer');
+assert.equal(emptyPlay.utm.utm_source, 'google-play');
+assert.equal(emptyPlay.utm.utm_medium, 'organic');
+
+const campaignKeepsRealSource = pickInstallSource({
+  playReferrer: 'utm_source=instagram&utm_medium=(not set)&utm_campaign=spring',
+  playReferrerStatus: 'value',
+  initialUrl: null,
+});
+assert.deepEqual(campaignKeepsRealSource.utm, {
+  utm_source: 'instagram',
+  utm_campaign: 'spring',
+});
+
+const linkOnly = pickInstallSource({
+  playReferrer: null,
+  playReferrerStatus: 'unavailable',
   initialUrl: 'https://enzuna.app/install?utm_source=waitlist&utm_term=android',
 });
 assert.equal(linkOnly.attribution, 'link');
 assert.deepEqual(linkOnly.utm, { utm_source: 'waitlist', utm_term: 'android' });
 
-const none = pickInstallSource({ playReferrer: null, initialUrl: null });
+const sideload = pickInstallSource({
+  playReferrer: null,
+  playReferrerStatus: 'unavailable',
+  initialUrl: null,
+});
+assert.equal(sideload.attribution, 'sideload');
+assert.equal(sideload.utm.utm_source, 'sideload');
+
+const none = pickInstallSource({
+  playReferrer: null,
+  playReferrerStatus: 'unsupported',
+  initialUrl: null,
+});
 assert.equal(none.attribution, 'unattributed');
 assert.deepEqual(installSourceProperties(none), {
   event: { attribution: 'unattributed' },

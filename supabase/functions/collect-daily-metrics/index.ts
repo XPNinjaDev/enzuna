@@ -69,6 +69,20 @@ function hogqlEscape(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "''");
 }
 
+/**
+ * Current person property, so a device marked internal leaves every growth
+ * count, including events captured before the mark.
+ */
+const EXCLUDE_INTERNAL_USERS = [
+  "person_id NOT IN (SELECT id FROM persons WHERE coalesce(toString(properties.$internal_or_test_user), '') IN ('true', '1'))",
+  "coalesce(properties.$device_name, '') NOT IN ('Pixel 10 Pro', 'sdk_gphone64_arm64')",
+].join(' AND ');
+
+function excludeInternalUsers(where: string): string {
+  if (!where.trim()) return EXCLUDE_INTERNAL_USERS;
+  return `${where} AND ${EXCLUDE_INTERNAL_USERS}`;
+}
+
 function firstNumericResult(results: unknown[][]): number {
   const value = results[0]?.[0];
   if (typeof value === 'number') return value;
@@ -161,6 +175,7 @@ async function trendsUniqueUsers(
       date_from: dateFrom,
       date_to: dateTo,
     },
+    filterTestAccounts: true,
     trendsFilter: {},
   });
 
@@ -226,7 +241,7 @@ async function collectPostHogMetrics(
       host,
       projectId,
       apiKey,
-      `toDate(timestamp) = toDate('${date}')`,
+      excludeInternalUsers(`toDate(timestamp) = toDate('${date}')`),
       metricDate,
       metricDate,
     ));
@@ -236,7 +251,9 @@ async function collectPostHogMetrics(
       host,
       projectId,
       apiKey,
-      `timestamp >= toDate('${date}') - interval 6 day AND timestamp < toDate('${date}') + interval 1 day`,
+      excludeInternalUsers(
+        `timestamp >= toDate('${date}') - interval 6 day AND timestamp < toDate('${date}') + interval 1 day`,
+      ),
       shiftDate(metricDate, -6),
       metricDate,
     ));
@@ -246,7 +263,9 @@ async function collectPostHogMetrics(
       host,
       projectId,
       apiKey,
-      `timestamp >= toDate('${date}') - interval 29 day AND timestamp < toDate('${date}') + interval 1 day`,
+      excludeInternalUsers(
+        `timestamp >= toDate('${date}') - interval 29 day AND timestamp < toDate('${date}') + interval 1 day`,
+      ),
       shiftDate(metricDate, -29),
       metricDate,
     ));
@@ -254,7 +273,7 @@ async function collectPostHogMetrics(
   await addMetric('sessions', async () => {
     const payload = await runPostHogQuery(host, projectId, apiKey, {
       kind: 'HogQLQuery',
-      query: `SELECT count(DISTINCT properties.$session_id) FROM events WHERE toDate(timestamp) = toDate('${date}') AND properties.$session_id IS NOT NULL`,
+      query: `SELECT count(DISTINCT properties.$session_id) FROM events WHERE ${excludeInternalUsers(`toDate(timestamp) = toDate('${date}') AND properties.$session_id IS NOT NULL`)}`,
     });
     return firstNumericResult((payload.results as unknown[][]) ?? []);
   });
@@ -262,7 +281,7 @@ async function collectPostHogMetrics(
   await addMetric('median_session_duration_seconds', async () => {
     const payload = await runPostHogQuery(host, projectId, apiKey, {
       kind: 'HogQLQuery',
-      query: `SELECT median(toFloat(properties.$session_duration)) FROM events WHERE toDate(timestamp) = toDate('${date}') AND properties.$session_duration IS NOT NULL`,
+      query: `SELECT median(toFloat(properties.$session_duration)) FROM events WHERE ${excludeInternalUsers(`toDate(timestamp) = toDate('${date}') AND properties.$session_duration IS NOT NULL`)}`,
     });
     return firstNumericResult((payload.results as unknown[][]) ?? []);
   });
@@ -270,7 +289,7 @@ async function collectPostHogMetrics(
   try {
     const topScreens = await runPostHogQuery(host, projectId, apiKey, {
       kind: 'HogQLQuery',
-      query: `SELECT coalesce(properties.$pathname, properties.$screen_name, event) AS screen, count() AS views FROM events WHERE toDate(timestamp) = toDate('${date}') AND event IN ('$screen', 'Screen') GROUP BY screen ORDER BY views DESC LIMIT 10`,
+      query: `SELECT coalesce(properties.$pathname, properties.$screen_name, event) AS screen, count() AS views FROM events WHERE ${excludeInternalUsers(`toDate(timestamp) = toDate('${date}') AND event IN ('$screen', 'Screen')`)} GROUP BY screen ORDER BY views DESC LIMIT 10`,
     });
 
     ((topScreens.results as unknown[][]) ?? []).forEach((result, index) => {
@@ -294,7 +313,7 @@ async function collectPostHogMetrics(
     await addMetric(`event:${eventName}`, async () => {
       const payload = await runPostHogQuery(host, projectId, apiKey, {
         kind: 'HogQLQuery',
-        query: `SELECT count() FROM events WHERE toDate(timestamp) = toDate('${date}') AND event = '${escapedEvent}'`,
+        query: `SELECT count() FROM events WHERE ${excludeInternalUsers(`toDate(timestamp) = toDate('${date}') AND event = '${escapedEvent}'`)}`,
       });
       return firstNumericResult((payload.results as unknown[][]) ?? []);
     });
@@ -313,7 +332,7 @@ async function collectPostHogMetrics(
       try {
         const payload = await runPostHogQuery(host, projectId, apiKey, {
           kind: 'HogQLQuery',
-          query: `SELECT round(100 * uniqIf(${field}, ${returningFrom} AND ${returningTo}) / nullIf(uniqIf(${field}, ${cohortFrom} AND ${cohortTo}), 0), 2) FROM events`,
+          query: `SELECT round(100 * uniqIf(${field}, ${returningFrom} AND ${returningTo}) / nullIf(uniqIf(${field}, ${cohortFrom} AND ${cohortTo}), 0), 2) FROM events WHERE ${EXCLUDE_INTERNAL_USERS}`,
         });
         return firstNumericResult((payload.results as unknown[][]) ?? []);
       } catch (error) {

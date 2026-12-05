@@ -6,12 +6,17 @@ import {
   nextCheckInDate,
   parseStoredDate,
 } from '@/lib/utils/dates';
+import { dailyNudgeTimes } from '@/lib/notifications/daily-nudges';
 import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
 
-export type NotificationPayload = {
-  type: 'birthday' | 'anniversary' | 'checkin' | 'followup';
-  contactId: string;
-};
+export type NotificationPayload =
+  | {
+      type: 'birthday' | 'anniversary' | 'checkin' | 'followup';
+      contactId: string;
+    }
+  | {
+      type: 'today_nudge';
+    };
 
 const ID_PREFIX = 'crm:';
 const REMINDER_CHANNEL = 'reminders';
@@ -63,6 +68,17 @@ async function cancelManagedNotifications() {
 
 function scheduleDateTrigger(date: Date): boolean {
   return date.getTime() > Date.now() + 60_000;
+}
+
+async function todayStillHasReminders(): Promise<boolean> {
+  const { getTodayFeed } = await import('@/lib/database/today');
+  const feed = await getTodayFeed();
+  return (
+    feed.birthdays.length > 0 ||
+    feed.anniversaries.length > 0 ||
+    feed.followUps.length > 0 ||
+    feed.checkIns.length > 0
+  );
 }
 
 export async function rescheduleAllNotifications(): Promise<void> {
@@ -248,6 +264,28 @@ export async function rescheduleAllNotifications(): Promise<void> {
         channelId: REMINDER_CHANNEL,
       },
     });
+  }
+
+  if (await todayStillHasReminders()) {
+    const nudgeTimes = dailyNudgeTimes(new Date(), hour, minute);
+    for (const [index, nudgeDate] of nudgeTimes.entries()) {
+      if (!scheduleDateTrigger(nudgeDate)) continue;
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}today-nudge:${index + 1}`,
+        content: {
+          title: 'A few reminders are still open',
+          body: 'Worth a look before the day ends.',
+          data: { type: 'today_nudge' } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: nudgeDate,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
   }
 }
 

@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Pressable,
   RefreshControl,
@@ -17,6 +18,7 @@ import { ManageListsSheet } from '@/components/people/ManageListsSheet';
 import { PeopleFilterBar } from '@/components/people/PeopleFilterBar';
 import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { PeopleSortSheet, sortModeLabel } from '@/components/people/PeopleSortSheet';
+import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import {
@@ -33,6 +35,11 @@ import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import { getTodayCheckInContactIds } from '@/lib/database/today';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
+import {
+  contactsPermissionStep,
+  permissionActionLabel,
+  recoverContactsPermission,
+} from '@/lib/permissions/recover';
 import { getWalkthroughState, selectWalkthroughContact } from '@/lib/storage';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 const SYNC_THROTTLE_MS = 30_000;
@@ -51,12 +58,16 @@ export default function PeopleScreen() {
   const [syncing, setSyncing] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [contactsStep, setContactsStep] = useState<'ask' | 'settings'>('ask');
   const [checkInContactIds, setCheckInContactIds] = useState<Set<string>>(() => new Set());
   const [walkthroughHintVisible, setWalkthroughHintVisible] = useState(false);
   const hasCachedData = useRef(false);
   const isFirstSortEffect = useRef(true);
   const lastSyncedAtRef = useRef(0);
   const isSyncingRef = useRef(false);
+  const syncGeneration = useRef(0);
+  const awaitingSettingsReturn = useRef(false);
+  const leftAppForSettings = useRef(false);
   const activeListIdRef = useRef<string | null>(null);
 
   const loadCheckInContactIds = useCallback(async () => {
@@ -91,10 +102,16 @@ export default function PeopleScreen() {
       if (isSyncingRef.current && !force) return;
       if (!force && Date.now() - lastSyncedAtRef.current < SYNC_THROTTLE_MS) return;
 
+      const generation = ++syncGeneration.current;
       isSyncingRef.current = true;
       setSyncing(true);
       try {
+        const step = await contactsPermissionStep();
+        if (generation !== syncGeneration.current) return;
+        if (step === 'ask' || step === 'settings') setContactsStep(step);
+        if (step === 'ready') setPermissionDenied(false);
         const result = await syncContactsFromDevice();
+        if (generation !== syncGeneration.current) return;
         if (result.permissionDenied) {
           setPermissionDenied(true);
           if (!hasCachedData.current) {
@@ -110,15 +127,18 @@ export default function PeopleScreen() {
           rescheduleNotificationsInBackground();
         }
         await refreshLists();
+        if (generation !== syncGeneration.current) return;
         const rows = await refreshList(nextSort, activeListIdRef.current);
         hasCachedData.current = rows.length > 0;
       } catch (error) {
         console.error(error);
       } finally {
-        lastSyncedAtRef.current = Date.now();
-        isSyncingRef.current = false;
-        setSyncing(false);
-        setLoading(false);
+        if (generation === syncGeneration.current) {
+          lastSyncedAtRef.current = Date.now();
+          isSyncingRef.current = false;
+          setSyncing(false);
+          setLoading(false);
+        }
       }
     },
     [refreshList, refreshLists],
@@ -145,6 +165,21 @@ export default function PeopleScreen() {
       syncFromDevice(sort);
     }, [loadCheckInContactIds, refreshList, refreshLists, syncFromDevice, sort]),
   );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (!awaitingSettingsReturn.current) return;
+      if (nextState === 'background' || nextState === 'inactive') {
+        leftAppForSettings.current = true;
+        return;
+      }
+      if (nextState !== 'active' || !leftAppForSettings.current) return;
+      awaitingSettingsReturn.current = false;
+      leftAppForSettings.current = false;
+      syncFromDevice(sort, { force: true }).catch(console.error);
+    });
+    return () => subscription.remove();
+  }, [syncFromDevice, sort]);
 
   useEffect(() => {
     return subscribeTodayFeedInvalidation(loadCheckInContactIds);
@@ -190,6 +225,21 @@ export default function PeopleScreen() {
   function selectList(listId: string | null) {
     activeListIdRef.current = listId;
     setActiveListId(listId);
+  }
+
+  async function enableContacts() {
+    awaitingSettingsReturn.current = true;
+    const outcome = await recoverContactsPermission();
+    if (outcome !== 'settings') {
+      awaitingSettingsReturn.current = false;
+    }
+    if (outcome !== 'granted') {
+      const step = await contactsPermissionStep();
+      if (step === 'ask' || step === 'settings') setContactsStep(step);
+      return;
+    }
+    setPermissionDenied(false);
+    await syncFromDevice(sort, { force: true });
   }
 
   async function openPerson(contactId: string) {
@@ -280,15 +330,33 @@ export default function PeopleScreen() {
         </View>
       ) : permissionDenied && !hasCachedData.current ? (
         <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>Contacts access needed</Text>
-          <Text style={styles.emptyBody}>
-            Enable contacts in onboarding or Settings to sync your people.
-          </Text>
-          <Pressable onPress={() => syncFromDevice(sort, { force: true })} style={styles.retryButton}>
-            <Text style={styles.retryLabel}>Try again</Text>
-          </Pressable>
+          <View style={[styles.permissionCallout, styles.permissionCalloutFill]}>
+            <Text style={styles.permissionCalloutText}>
+              Enzuna needs your permission to read contacts on this phone.
+            </Text>
+            <QuickActionButton
+              label={permissionActionLabel(contactsStep, 'contacts')}
+              onPress={() => {
+                void enableContacts();
+              }}
+            />
+          </View>
         </View>
       ) : (
+        <>
+        {permissionDenied ? (
+          <View style={styles.permissionCallout}>
+            <Text style={styles.permissionCalloutText}>
+              Enzuna needs your permission to read contacts on this phone.
+            </Text>
+            <QuickActionButton
+              label={permissionActionLabel(contactsStep, 'contacts')}
+              onPress={() => {
+                void enableContacts();
+              }}
+            />
+          </View>
+        ) : null}
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
@@ -335,6 +403,7 @@ export default function PeopleScreen() {
             />
           )}
         />
+        </>
       )}
       <PeopleSortSheet
         visible={sortOpen}
@@ -380,6 +449,24 @@ export default function PeopleScreen() {
 }
 
 const styles = StyleSheet.create({
+  permissionCallout: {
+    marginHorizontal: theme.spacing[4],
+    marginBottom: theme.spacing[3],
+    padding: theme.spacing[3],
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.accentSoft,
+    gap: theme.spacing[3],
+  },
+  permissionCalloutFill: {
+    alignSelf: 'stretch',
+    marginHorizontal: 0,
+    marginBottom: 0,
+  },
+  permissionCalloutText: {
+    fontSize: theme.font.sizes.subhead,
+    color: theme.colors.text.primary,
+    lineHeight: 20,
+  },
   walkthroughHint: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -484,12 +571,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.spacing[6],
     gap: theme.spacing[2],
-  },
-  emptyTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    textAlign: 'center',
   },
   emptyBody: {
     fontSize: theme.font.sizes.body,
