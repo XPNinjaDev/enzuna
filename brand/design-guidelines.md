@@ -52,6 +52,14 @@ The favicon is the canonical app mark: navy field, cream **E**, orange dot.
 | **Reminder soft**  | `#F4ECDD` | Birthday badge background                                 |
 | **Border**         | `#E8E8E4` | Hairlines, dividers, input borders                        |
 | **Destructive**    | `#B85C5C` | Delete and irreversible actions                           |
+| **Berry**          | `#8E3D63` | Guide speech bubbles                                      |
+| **Berry soft**     | `#F3E7EC` | Berry tint                                                |
+| **Indigo**         | `#3F3D8F` | Brand color                                               |
+| **Indigo soft**    | `#E9E8F3` | Indigo tint                                               |
+| **Sea**            | `#0F5260` | Brand color                                               |
+| **Sea soft**       | `#E4EEEF` | Sea tint                                                  |
+| **Pine**           | `#14532D` | Brand color                                               |
+| **Pine soft**      | `#E5EEE8` | Pine tint                                                 |
 
 
 #### Badge tints

@@ -6,8 +6,18 @@ import {
   nextCheckInDate,
   parseStoredDate,
 } from '@/lib/utils/dates';
+import { buildReturnSchedulingPlan } from '@/lib/notifications/return-context';
+import { returnNotificationCopy } from '@/lib/notifications/return-copy';
+import { returnKindToIdentifier, type ReturnKind } from '@/lib/notifications/return-schedule';
 import { dailyNudgeTimes } from '@/lib/notifications/daily-nudges';
 import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
+
+export type ReturnNotificationPayload = {
+  type: 'return';
+  kind: ReturnKind;
+  destination: 'people' | 'person';
+  contactId?: string;
+};
 
 export type NotificationPayload =
   | {
@@ -16,7 +26,8 @@ export type NotificationPayload =
     }
   | {
       type: 'today_nudge';
-    };
+    }
+  | ReturnNotificationPayload;
 
 const ID_PREFIX = 'crm:';
 const REMINDER_CHANNEL = 'reminders';
@@ -282,6 +293,34 @@ export async function rescheduleAllNotifications(): Promise<void> {
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: nudgeDate,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  }
+
+  const returnPlan = await buildReturnSchedulingPlan();
+  if (returnPlan) {
+    for (const item of returnPlan.items) {
+      const copy = returnNotificationCopy(item.kind, item.contactName);
+      const data: ReturnNotificationPayload = {
+        type: 'return',
+        kind: item.kind,
+        destination: item.destination,
+        ...(item.contactId ? { contactId: item.contactId } : {}),
+      };
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: returnKindToIdentifier(item.kind),
+        content: {
+          title: copy.title,
+          body: copy.body,
+          data,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: item.triggerAt,
           channelId: REMINDER_CHANNEL,
         },
       });

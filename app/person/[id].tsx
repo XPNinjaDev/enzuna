@@ -45,8 +45,15 @@ import {
   SectionCard,
   SubCard,
 } from '@/components/ui/SectionCard';
+import { ReturnGuideOverlay, useReturnGuide } from '@/components/guide/ReturnGuideOverlay';
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import {
+  clearReturnGuide,
+  focusReturnGuideFollowUp,
+  getReturnGuide,
+  setReturnGuideStep,
+} from '@/lib/notifications/return-guide';
 import { contactReplacementFor, subscribeContactReplacements } from '@/lib/contact-replacements';
 import {
   trackPersonProfileOpened,
@@ -447,6 +454,11 @@ export default function PersonProfileScreen() {
   const openFollowUpId = Array.isArray(openFollowUpParam)
     ? openFollowUpParam[0]
     : openFollowUpParam;
+  const returnGuide = useReturnGuide();
+  const guideForPerson = returnGuide?.contactId === id;
+  const guideAddRef = useRef<View>(null);
+  const guideWriteRef = useRef<View>(null);
+  const guideDateRef = useRef<View>(null);
   const navigation = useNavigation();
   const [contact, setContact] = useState<ContactRow | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -475,6 +487,21 @@ export default function PersonProfileScreen() {
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [followUpsOpen, setFollowUpsOpen] = useState(Boolean(openFollowUpId));
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+
+  useEffect(() => {
+    if (!guideForPerson || !returnGuide) return;
+    setFollowUpsOpen(true);
+    const target =
+      returnGuide.step === 'write'
+        ? guideWriteRef.current
+        : returnGuide.step === 'date'
+          ? guideDateRef.current
+          : guideAddRef.current;
+    const timer = setTimeout(() => {
+      if (target) scrollRef.current?.scrollToElement(target, { animated: true });
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [guideForPerson, returnGuide]);
   const checklistRef = useRef<View>(null);
   const lastMetRef = useRef<View>(null);
   const router = useRouter();
@@ -1427,6 +1454,7 @@ export default function PersonProfileScreen() {
       return next;
     });
     setFocusFollowUpId(newId);
+    if (getReturnGuide()?.step === 'add') focusReturnGuideFollowUp(newId);
     requestAnimationFrame(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     });
@@ -1544,6 +1572,8 @@ export default function PersonProfileScreen() {
   const renderFollowUpCard = (item: FollowUp, options?: { onCollapse?: () => void }) => {
     const isNew = unsavedFollowUpIds.has(item.id);
     const isDirty = isFollowUpDirty(item);
+    const guideItem = guideForPerson && returnGuide?.followUpId === item.id;
+    const guideTextReady = guideItem && item.description.trim().length > 0;
     return (
       <SubCard
         key={item.id}
@@ -1582,30 +1612,56 @@ export default function PersonProfileScreen() {
             />
           ) : null}
         </View>
-        <InlineInput
-          value={item.description}
-          onChangeText={(text) => {
-            updateData((prev) => ({
-              ...prev,
-              followUps: prev.followUps.map((f) =>
-                f.id === item.id ? { ...f, description: text } : f,
-              ),
-            }));
-            personAutosave.onFollowUpTextChange();
-          }}
-          onBlur={() => personAutosave.flushFollowUpText()}
-          autoFocus={focusFollowUpId === item.id}
-          onFocus={() => {
-            if (focusFollowUpId === item.id) setFocusFollowUpId(null);
-          }}
-          placeholder="What to follow up on"
-          style={styles.compactInput}
-        />
-        <View style={styles.followUpDateRow}>
+        <View ref={guideItem ? guideWriteRef : undefined} collapsable={false}>
+          <InlineInput
+            value={item.description}
+            onChangeText={(text) => {
+              updateData((prev) => ({
+                ...prev,
+                followUps: prev.followUps.map((f) =>
+                  f.id === item.id ? { ...f, description: text } : f,
+                ),
+              }));
+              personAutosave.onFollowUpTextChange();
+            }}
+            onBlur={() => personAutosave.flushFollowUpText()}
+            autoFocus={focusFollowUpId === item.id}
+            onFocus={() => {
+              if (focusFollowUpId === item.id) setFocusFollowUpId(null);
+            }}
+            placeholder="What to follow up on"
+            style={styles.compactInput}
+            returnKeyType={guideItem && returnGuide?.step === 'write' ? 'next' : undefined}
+            onSubmitEditing={
+              guideTextReady && returnGuide?.step === 'write'
+                ? () => {
+                    Keyboard.dismiss();
+                    setReturnGuideStep('date');
+                  }
+                : undefined
+            }
+          />
+          {guideTextReady && returnGuide?.step === 'write' ? (
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setReturnGuideStep('date');
+              }}
+              style={styles.guideNext}
+              accessibilityRole="button"
+              accessibilityLabel="Next">
+              <Text style={styles.guideNextLabel}>Next</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <View ref={guideItem ? guideDateRef : undefined} collapsable={false} style={styles.followUpDateRow}>
           <DatePickerField
             value={item.dueDate}
             onChange={(iso) => {
               void personAutosave.onFollowUpDueDateChange(item.id, iso);
+              if (iso && returnGuide?.step === 'date' && returnGuide.followUpId === item.id) {
+                clearReturnGuide();
+              }
             }}
             onClear={() => {
               void personAutosave.onFollowUpDueDateChange(item.id, null);
@@ -2150,12 +2206,14 @@ export default function PersonProfileScreen() {
               />
             </CollapsibleSubSection>
           ) : null}
-          <DashedAddButton
-            label="+ Add follow-up"
-            onPress={() => {
-              void handleAddFollowUp();
-            }}
-          />
+          <View ref={guideAddRef} collapsable={false} style={styles.guideAddWrap}>
+            <DashedAddButton
+              label="+ Add follow-up"
+              onPress={() => {
+                void handleAddFollowUp();
+              }}
+            />
+          </View>
         </SectionCard>
       </KeyboardAwareScrollView>
 
@@ -2198,8 +2256,34 @@ export default function PersonProfileScreen() {
           onCancel={() => setRecurrenceSheetFollowUpId(null)}
         />
       ) : null}
+      {guideForPerson && returnGuide && returnGuide.step !== 'search' ? (
+        <ReturnGuideOverlay
+          targetRef={
+            returnGuide.step === 'write'
+              ? guideWriteRef
+              : returnGuide.step === 'date'
+                ? guideDateRef
+                : guideAddRef
+          }
+          visible
+          label={
+            returnGuide.step === 'write'
+              ? guideWriteLabel(data, returnGuide.followUpId)
+              : returnGuide.step === 'date'
+                ? 'Choose a due date.'
+                : 'Tap Add follow-up.'
+          }
+          measureKey={`${returnGuide.step}:${returnGuide.followUpId ?? ''}:${guideWriteLabel(data, returnGuide.followUpId)}`}
+          onDismiss={clearReturnGuide}
+        />
+      ) : null}
     </Screen>
   );
+}
+
+function guideWriteLabel(data: FullProfile | null, followUpId: string | null): string {
+  const text = data?.followUps.find((item) => item.id === followUpId)?.description.trim() ?? '';
+  return text ? 'Tap Next.' : 'Write the follow-up.';
 }
 
 const styles = StyleSheet.create({
@@ -2326,6 +2410,22 @@ const styles = StyleSheet.create({
   },
   followUpDateRow: {
     marginTop: theme.spacing[1],
+  },
+  guideAddWrap: {
+    alignSelf: 'flex-start',
+  },
+  guideNext: {
+    alignSelf: 'flex-end',
+    marginTop: theme.spacing[2],
+    backgroundColor: theme.colors.accent,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: theme.spacing[2],
+  },
+  guideNextLabel: {
+    color: theme.colors.onAccent,
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.semibold,
   },
   followUpQuickRow: {
     flexDirection: 'row',

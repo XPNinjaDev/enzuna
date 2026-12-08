@@ -11,7 +11,7 @@ import {
   trackContactsPermissionGranted,
 } from '@/lib/analytics/events';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
-import { completeOnboarding } from '@/lib/onboarding';
+import { stageOnboardingDestination } from '@/lib/onboarding';
 
 function ProgressDots({ step }: { step: number }) {
   return (
@@ -43,14 +43,19 @@ export default function ContactsOnboardingScreen() {
         'You can enable contacts later in Settings. You can still use the app without syncing.',
       );
     }
-    router.push('/onboarding/notifications');
+    router.push('/onboarding/intro');
   }
 
   return (
     <Screen>
       <View style={styles.topRow}>
         <ProgressDots step={1} />
-        <Pressable onPress={() => completeOnboarding()}>
+        <Pressable
+          onPress={() => {
+            void stageOnboardingDestination('/(tabs)').then(() =>
+              router.push('/onboarding/notifications'),
+            );
+          }}>
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
       </View>
@@ -70,7 +75,7 @@ export default function ContactsOnboardingScreen() {
       <View style={styles.actions}>
         <Text style={styles.hint}>You can change this any time in Settings.</Text>
         <QuickActionButton label="Allow contacts" onPress={handleAllow} />
-        <Pressable onPress={() => router.push('/onboarding/notifications')}>
+        <Pressable onPress={() => router.push('/onboarding/intro')}>
           <Text style={styles.secondaryAction}>Not now</Text>
         </Pressable>
       </View>

@@ -20,6 +20,7 @@ const CUSTOM_EVENTS = [
   'person_profile_opened',
   'note_added',
   'reminder_created',
+  'return_notification_opened',
   'feedback_sent',
   'place_search_used',
 ] as const;

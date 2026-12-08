@@ -2,7 +2,15 @@ import { router, type Href } from 'expo-router';
 
 import { trackOnboardingCompleted } from '@/lib/analytics/events';
 import { identifyAfterOnboarding } from '@/lib/analytics/identify';
-import { setOnboardingComplete } from '@/lib/storage';
+import { ensureFirstOpenAt } from '@/lib/database/first-open';
+import { rescheduleAllNotifications } from '@/lib/notifications';
+import {
+  clearOnboardingDestination,
+  getOnboardingDestination,
+  setOnboardingComplete,
+  setOnboardingDestination,
+  type OnboardingDestination,
+} from '@/lib/storage';
 
 let completionDestination: Href | null = null;
 
@@ -14,10 +22,23 @@ export function clearCompletionDestination(): void {
   completionDestination = null;
 }
 
-export async function completeOnboarding(destination: Href = '/(tabs)') {
-  completionDestination = destination;
+export async function stageOnboardingDestination(destination: OnboardingDestination): Promise<void> {
+  await setOnboardingDestination(destination);
+}
+
+export async function resolveOnboardingDestination(): Promise<Href> {
+  const stored = await getOnboardingDestination();
+  return stored;
+}
+
+export async function completeOnboarding(destination?: Href) {
+  const href = destination ?? (await getOnboardingDestination());
+  completionDestination = href;
   await setOnboardingComplete();
+  await ensureFirstOpenAt();
   await identifyAfterOnboarding();
   trackOnboardingCompleted();
-  router.replace(destination);
+  await rescheduleAllNotifications();
+  await clearOnboardingDestination();
+  router.replace(href);
 }

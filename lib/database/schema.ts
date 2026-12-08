@@ -140,7 +140,7 @@ export const MIGRATIONS = [
     ALTER TABLE related_people_new RENAME TO related_people;
   `,
   `
-    INSERT OR IGNORE INTO app_settings (key, value) VALUES ('notification_hour', '9');
+    INSERT OR IGNORE INTO app_settings (key, value) VALUES ('notification_hour', '8');
     INSERT OR IGNORE INTO app_settings (key, value) VALUES ('notification_minute', '0');
   `,
   `

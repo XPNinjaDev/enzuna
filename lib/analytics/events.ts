@@ -8,6 +8,8 @@ export type ContactCountBucket = '1–10' | '11–100' | '100+';
 
 export type ReminderType = 'birthday' | 'checkin' | 'followup';
 
+export type ReturnNotificationKind = 'day_2' | 'day_7' | 'day_14' | 'day_21' | 'day_90';
+
 export function bucketContactCount(count: number): ContactCountBucket {
   if (count <= 10) return '1–10';
   if (count <= 100) return '11–100';
@@ -64,6 +66,10 @@ export function trackNoteAdded(): void {
 
 export function trackReminderCreated(type: ReminderType): void {
   trackEvent('reminder_created', { type });
+}
+
+export function trackReturnNotificationOpened(kind: ReturnNotificationKind): void {
+  trackEvent('return_notification_opened', { kind });
 }
 
 export function trackFeedbackSubmitted(properties: {

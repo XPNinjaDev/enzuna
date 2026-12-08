@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
@@ -23,20 +22,26 @@ function ProgressDots({ step }: { step: number }) {
 }
 
 export default function NotificationsOnboardingScreen() {
-  const router = useRouter();
   const inExpoGo = isExpoGo();
   useTrackOnboardingStep('notifications');
 
+  async function finishOnboarding() {
+    await completeOnboarding();
+  }
+
   async function handleAllow() {
     await requestNotificationPermission();
-    router.push('/onboarding/intro');
+    await finishOnboarding();
   }
 
   return (
     <Screen>
       <View style={styles.topRow}>
-        <ProgressDots step={2} />
-        <Pressable onPress={() => completeOnboarding()}>
+        <ProgressDots step={3} />
+        <Pressable
+          onPress={() => {
+            void finishOnboarding();
+          }}>
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
       </View>
@@ -46,10 +51,9 @@ export default function NotificationsOnboardingScreen() {
           <Ionicons name="notifications-outline" size={28} color={theme.colors.accent} />
         </View>
         <Text style={styles.eyebrow}>Notifications</Text>
-        <Text style={styles.headline}>Gentle reminders, never spam.</Text>
+        <Text style={styles.headline}>Reminders only when something is due.</Text>
         <Text style={styles.body}>
-          A small nudge for birthdays, a follow-up you wrote, or when it's been a while. No streaks,
-          no badges.
+          A birthday on the day, a follow-up on the morning you choose, or a check-in after a while.
         </Text>
       </View>
 
@@ -63,7 +67,10 @@ export default function NotificationsOnboardingScreen() {
           label={inExpoGo ? 'Continue' : 'Allow notifications'}
           onPress={handleAllow}
         />
-        <Pressable onPress={() => router.push('/onboarding/intro')}>
+        <Pressable
+          onPress={() => {
+            void finishOnboarding();
+          }}>
           <Text style={styles.secondaryAction}>Not now</Text>
         </Pressable>
       </View>

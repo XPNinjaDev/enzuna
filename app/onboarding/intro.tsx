@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
@@ -7,7 +8,7 @@ import { theme } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { trackWalkthroughChoice } from '@/lib/analytics/events';
 import { hasMeaningfulRelationshipDetails } from '@/lib/database/today';
-import { completeOnboarding } from '@/lib/onboarding';
+import { stageOnboardingDestination } from '@/lib/onboarding';
 import { startWalkthrough } from '@/lib/storage';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 
@@ -17,7 +18,7 @@ function ProgressDots() {
       {[0, 1, 2, 3].map((index) => (
         <View
           key={index}
-          style={[styles.dot, index === 3 ? styles.dotActive : styles.dotInactive]}
+          style={[styles.dot, index === 2 ? styles.dotActive : styles.dotInactive]}
         />
       ))}
     </View>
@@ -25,6 +26,7 @@ function ProgressDots() {
 }
 
 export default function IntroOnboardingScreen() {
+  const router = useRouter();
   useTrackOnboardingStep('intro');
 
   async function handleChoice(choice: 'people' | 'home') {
@@ -33,14 +35,20 @@ export default function IntroOnboardingScreen() {
     if (choice === 'people' || !hasDetails) {
       await startWalkthrough();
     }
-    await completeOnboarding(choice === 'people' ? '/(tabs)/people' : '/(tabs)');
+    await stageOnboardingDestination(choice === 'people' ? '/(tabs)/people' : '/(tabs)');
+    router.push('/onboarding/notifications');
   }
 
   return (
     <Screen>
       <View style={styles.topRow}>
         <ProgressDots />
-        <Pressable onPress={() => completeOnboarding()}>
+        <Pressable
+          onPress={() => {
+            void stageOnboardingDestination('/(tabs)').then(() =>
+              router.push('/onboarding/notifications'),
+            );
+          }}>
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
       </View>

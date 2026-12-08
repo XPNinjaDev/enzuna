@@ -275,6 +275,8 @@ export function InlineInput({
   placeholder,
   multiline,
   style,
+  onSubmitEditing,
+  returnKeyType,
 }: {
   value: string;
   onChangeText: (text: string) => void;
@@ -285,6 +287,8 @@ export function InlineInput({
   placeholder?: string;
   multiline?: boolean;
   style?: object;
+  onSubmitEditing?: () => void;
+  returnKeyType?: 'done' | 'next' | 'default';
 }) {
   const inputRef = useRef<TextInput>(null);
   const keyboardScroll = useKeyboardScroll();
@@ -304,6 +308,9 @@ export function InlineInput({
       placeholder={placeholder}
       placeholderTextColor={theme.colors.text.tertiary}
       multiline={multiline}
+      returnKeyType={returnKeyType}
+      blurOnSubmit={returnKeyType === 'next' ? false : undefined}
+      onSubmitEditing={onSubmitEditing}
       style={[styles.input, multiline && styles.inputMultiline, style]}
     />
   );

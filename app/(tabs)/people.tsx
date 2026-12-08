@@ -18,6 +18,7 @@ import { ManageListsSheet } from '@/components/people/ManageListsSheet';
 import { PeopleFilterBar } from '@/components/people/PeopleFilterBar';
 import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { PeopleSortSheet, sortModeLabel } from '@/components/people/PeopleSortSheet';
+import { ReturnGuideOverlay, useReturnGuide } from '@/components/guide/ReturnGuideOverlay';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
@@ -40,12 +41,17 @@ import {
   permissionActionLabel,
   recoverContactsPermission,
 } from '@/lib/permissions/recover';
+import { advanceReturnGuideToPerson, clearReturnGuide } from '@/lib/notifications/return-guide';
 import { getWalkthroughState, selectWalkthroughContact } from '@/lib/storage';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 const SYNC_THROTTLE_MS = 30_000;
 
 export default function PeopleScreen() {
   const router = useRouter();
+  const returnGuide = useReturnGuide();
+  const searchRef = useRef<View>(null);
+  const searchInputRef = useRef<TextInput>(null);
+  const guideSearch = returnGuide?.step === 'search';
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortMode>('az');
   const [lists, setLists] = useState<ContactListSummary[]>([]);
@@ -212,6 +218,12 @@ export default function PeopleScreen() {
     refreshList(sort, activeListIdRef.current).catch(console.error);
   }, [sort, activeListId, refreshList]);
 
+  useEffect(() => {
+    if (!guideSearch) return;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 300);
+    return () => clearTimeout(timer);
+  }, [guideSearch]);
+
   const filtered = useMemo(
     () =>
       people.filter((person) =>
@@ -274,8 +286,8 @@ export default function PeopleScreen() {
         </View>
       ) : null}
 
-      <View style={styles.searchWrap}>
-        <View style={styles.searchBar}>
+      <View ref={searchRef} collapsable={false} style={styles.searchWrap}>
+        <View style={[styles.searchBar, guideSearch && styles.searchBarGuide]}>
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -283,6 +295,8 @@ export default function PeopleScreen() {
             placeholderTextColor={theme.colors.text.tertiary}
             style={styles.searchInput}
             autoCorrect={false}
+            ref={searchInputRef}
+            autoFocus={guideSearch}
           />
           {query.length > 0 ? (
             <Pressable
@@ -295,6 +309,27 @@ export default function PeopleScreen() {
             </Pressable>
           ) : null}
         </View>
+        {guideSearch && query.trim() ? (
+          <View style={styles.guideMatches}>
+            {filtered.length > 0 ? (
+              filtered.slice(0, 4).map((person) => (
+                <Pressable
+                  key={person.id}
+                  onPress={() => {
+                    advanceReturnGuideToPerson(person.id);
+                    void openPerson(person.id);
+                  }}
+                  style={styles.guideMatch}
+                  accessibilityRole="button"
+                  accessibilityLabel={person.displayName}>
+                  <Text style={styles.guideMatchName}>{person.displayName}</Text>
+                </Pressable>
+              ))
+            ) : (
+              <Text style={styles.guideMatchEmpty}>No one with that name</Text>
+            )}
+          </View>
+        ) : null}
       </View>
 
       {showList && !permissionDenied ? (
@@ -444,6 +479,13 @@ export default function PeopleScreen() {
             .catch(console.error);
         }}
       />
+      <ReturnGuideOverlay
+        targetRef={searchRef}
+        visible={guideSearch}
+        label={query.trim() && filtered.length > 0 ? 'Tap a match.' : 'Type a name.'}
+        measureKey={`${query}:${filtered.length}`}
+        onDismiss={clearReturnGuide}
+      />
     </Screen>
   );
 }
@@ -510,6 +552,29 @@ const styles = StyleSheet.create({
   },
   searchClear: {
     padding: theme.spacing[1],
+  },
+  searchBarGuide: {
+    borderColor: theme.colors.berry,
+  },
+  guideMatches: {
+    marginTop: theme.spacing[2],
+    gap: theme.spacing[1],
+  },
+  guideMatch: {
+    backgroundColor: theme.colors.berrySoft,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+  },
+  guideMatchName: {
+    fontSize: theme.font.sizes.body,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.colors.text.primary,
+  },
+  guideMatchEmpty: {
+    fontSize: theme.font.sizes.meta,
+    color: theme.colors.text.secondary,
+    paddingHorizontal: theme.spacing[1],
   },
   listTools: {
     flexDirection: 'row',

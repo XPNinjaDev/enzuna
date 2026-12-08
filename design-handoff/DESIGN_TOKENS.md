@@ -22,6 +22,14 @@ Single source of truth for tokens used in the web prototype, ready to map to an 
 | `reminder.soft`    | `#F4ECDD` | Birthday badge background                            |
 | `border`           | `#E8E8E4` | Hairlines, dividers, input borders                   |
 | `destructive`      | `#B85C5C` | Destructive actions                                  |
+| `berry`            | `#8E3D63` | Guide speech bubbles                                 |
+| `berry.soft`       | `#F3E7EC` | Berry tint                                           |
+| `indigo`           | `#3F3D8F` | Brand color                                          |
+| `indigo.soft`      | `#E9E8F3` | Indigo tint                                          |
+| `sea`              | `#0F5260` | Brand color                                          |
+| `sea.soft`         | `#E4EEEF` | Sea tint                                             |
+| `pine`             | `#14532D` | Brand color                                          |
+| `pine.soft`        | `#E5EEE8` | Pine tint                                            |
 
 ### Component-local tints (used inline, candidates for new tokens)
 

@@ -8,7 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { runImportFlow } from '@/lib/backup/flow';
-import { completeOnboarding } from '@/lib/onboarding';
+import { stageOnboardingDestination } from '@/lib/onboarding';
 
 function ProgressDots({ step }: { step: number }) {
   return (
@@ -45,7 +45,12 @@ export default function WelcomeOnboardingScreen() {
     <Screen>
       <View style={styles.topRow}>
         <ProgressDots step={0} />
-        <Pressable onPress={() => completeOnboarding()}>
+        <Pressable
+          onPress={() => {
+            void stageOnboardingDestination('/(tabs)').then(() =>
+              router.push('/onboarding/notifications'),
+            );
+          }}>
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
       </View>
@@ -69,7 +74,12 @@ export default function WelcomeOnboardingScreen() {
             Restore from backup
           </Text>
         </Pressable>
-        <Pressable onPress={() => completeOnboarding()}>
+        <Pressable
+          onPress={() => {
+            void stageOnboardingDestination('/(tabs)').then(() =>
+              router.push('/onboarding/notifications'),
+            );
+          }}>
           <Text style={styles.secondaryAction}>Not now</Text>
         </Pressable>
       </View>

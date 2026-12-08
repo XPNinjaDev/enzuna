@@ -2,11 +2,18 @@ import * as Notifications from 'expo-notifications';
 import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
+import { trackReturnNotificationOpened, type ReturnNotificationKind } from '@/lib/analytics/events';
+import { startReturnGuide } from '@/lib/notifications/return-guide';
+import type { ReturnNotificationPayload } from '@/lib/notifications/scheduler';
+
+function isReturnPayload(data: unknown): data is ReturnNotificationPayload {
+  if (!data || typeof data !== 'object') return false;
+  const record = data as Record<string, unknown>;
+  return record.type === 'return' && typeof record.kind === 'string';
+}
+
 /**
- * A reminder tap opens Today.
- *
- * The contact page is not the destination. If the app was sitting on a
- * contact, this returns to the Home tab once navigation is ready.
+ * Reminder taps open Today or the return destination.
  */
 export function NotificationResponseHandler() {
   const router = useRouter();
@@ -23,10 +30,28 @@ export function NotificationResponseHandler() {
     const responseId = lastResponse.notification.request.identifier;
     if (handledResponseId.current === responseId) return;
 
+    const data = lastResponse.notification.request.content.data;
+
     const frame = requestAnimationFrame(() => {
       if (handledResponseId.current === responseId) return;
       handledResponseId.current = responseId;
-      routerRef.current.navigate('/');
+
+      if (isReturnPayload(data)) {
+        trackReturnNotificationOpened(data.kind as ReturnNotificationKind);
+        if (data.destination === 'person' && data.contactId) {
+          startReturnGuide('person', data.contactId);
+          routerRef.current.navigate({
+            pathname: '/person/[id]',
+            params: { id: data.contactId },
+          });
+        } else {
+          startReturnGuide('people');
+          routerRef.current.navigate('/(tabs)/people');
+        }
+      } else {
+        routerRef.current.navigate('/');
+      }
+
       Notifications.clearLastNotificationResponseAsync().catch((error) => {
         console.warn('Could not clear notification response:', error);
       });

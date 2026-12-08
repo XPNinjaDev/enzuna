@@ -20,7 +20,7 @@ const DEFAULT_APP_SETTINGS: Array<[string, string]> = [
   ['notify_birthdays', '1'],
   ['notify_check_ins', '1'],
   ['notify_anniversaries', '1'],
-  ['notification_hour', '9'],
+  ['notification_hour', '8'],
   ['notification_minute', '0'],
 ];
 

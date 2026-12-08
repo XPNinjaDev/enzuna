@@ -92,7 +92,7 @@ export function formatCheckInInterval(months: number): string {
   return months === 1 ? 'Every month' : `Every ${months} months`;
 }
 
-const DEFAULT_NOTIFICATION_HOUR = 9;
+const DEFAULT_NOTIFICATION_HOUR = 8;
 const DEFAULT_NOTIFICATION_MINUTE = 0;
 
 export type NotificationTime = {
