@@ -25,6 +25,14 @@ function sampleTables(): BackupTables {
       freeform_notes: 'Notes stay with the person.',
     },
   ];
+  tables.notes = [
+    {
+      id: 'note-1',
+      profile_id: 'profile-1',
+      body: 'Remember the museum job.',
+      noted_on: '2026-03-12',
+    },
+  ];
   tables.related_people = [
     {
       id: 'related-1',
@@ -72,6 +80,8 @@ if (roundTrip.ok) {
   assert.equal(roundTrip.backup.counts.followUps, 1);
   assert.equal(roundTrip.backup.tables.contacts[0]?.display_name, 'Ada Lovelace');
   assert.equal(roundTrip.backup.tables.person_profiles[0]?.freeform_notes, 'Notes stay with the person.');
+  assert.equal(roundTrip.backup.tables.notes[0]?.body, 'Remember the museum job.');
+  assert.equal(roundTrip.backup.tables.notes[0]?.noted_on, '2026-03-12');
   assert.equal(roundTrip.backup.tables.related_people[0]?.name, 'William');
   assert.equal(roundTrip.backup.tables.follow_ups[0]?.description, 'Send a letter');
 }
@@ -238,5 +248,29 @@ if (legacyResult.ok) {
   assert.equal(legacyResult.backup.tables.contact_lists.length, 0);
   assert.equal(legacyResult.backup.tables.contact_list_members.length, 0);
 }
+
+const legacyNotes = JSON.parse(
+  JSON.stringify(
+    buildBackup(sampleTables(), { appVersion: '1.2', schemaVersion: 14, exportedAt }),
+  ),
+) as { schemaVersion: number; tables: Record<string, unknown> };
+delete legacyNotes.tables.notes;
+const legacyNotesResult = parseAndValidateBackup(JSON.stringify(legacyNotes));
+assert.equal(legacyNotesResult.ok, true);
+if (legacyNotesResult.ok) {
+  assert.equal(legacyNotesResult.backup.tables.notes.length, 0);
+  assert.equal(
+    legacyNotesResult.backup.tables.person_profiles[0]?.freeform_notes,
+    'Notes stay with the person.',
+  );
+}
+
+const currentWithoutNotes = JSON.parse(
+  JSON.stringify(
+    buildBackup(sampleTables(), { appVersion: '1.3', schemaVersion: SCHEMA_VERSION, exportedAt }),
+  ),
+) as { tables: Record<string, unknown> };
+delete currentWithoutNotes.tables.notes;
+assert.equal(parseAndValidateBackup(JSON.stringify(currentWithoutNotes)).ok, false);
 
 console.log('backup validate tests passed');

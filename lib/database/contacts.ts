@@ -978,7 +978,6 @@ export async function resolveContactAndProfile(
       first_met_date: string | null;
       last_met_date: string | null;
       last_met_note: string | null;
-      freeform_notes: string | null;
       nationality: string | null;
       current_location: string | null;
       profession: string | null;
@@ -995,7 +994,6 @@ export async function resolveContactAndProfile(
             p.first_met_date,
             p.last_met_date,
             p.last_met_note,
-            p.freeform_notes,
             p.nationality,
             p.current_location,
             p.profession,
@@ -1034,7 +1032,6 @@ export async function resolveContactAndProfile(
         firstMetDate: null,
         lastMetDate: null,
         lastMetNote: null,
-        freeformNotes: null,
         nationality: null,
         currentLocation: null,
         profession: null,
@@ -1060,7 +1057,6 @@ export async function resolveContactAndProfile(
       first_met_date: row.first_met_date,
       last_met_date: row.last_met_date,
       last_met_note: row.last_met_note,
-      freeform_notes: row.freeform_notes,
       nationality: row.nationality,
       current_location: row.current_location,
       profession: row.profession,

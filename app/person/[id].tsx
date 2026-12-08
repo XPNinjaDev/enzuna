@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Mutable
 import {
   ActivityIndicator,
   Keyboard,
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
@@ -23,6 +22,11 @@ import { CompletedFollowUpList } from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { ContactListsSheet } from '@/components/people/ContactListsSheet';
+import {
+  NoteComposer,
+  PersonNoteList,
+  usePersonNoteComposer,
+} from '@/components/people/PersonNotes';
 import { ProfileListChips } from '@/components/people/ProfileListChips';
 import { ProfileSetupChecklist } from '@/components/profile/ProfileSetupChecklist';
 import { Avatar } from '@/components/ui/Avatar';
@@ -45,7 +49,6 @@ import { PlaceholderText, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { contactReplacementFor, subscribeContactReplacements } from '@/lib/contact-replacements';
 import {
-  trackNoteAdded,
   trackPersonProfileOpened,
   trackReminderCreated,
   trackWalkthroughChecklistShown,
@@ -72,7 +75,6 @@ import {
   addFollowUp,
   addPreference,
   addRelatedPerson,
-  appendNote,
   completeFollowUp,
   deleteFollowUp,
   deletePreference,
@@ -91,6 +93,7 @@ import {
   type Preference,
   type RelatedPerson,
 } from '@/lib/database/profiles';
+import { listNotes } from '@/lib/database/notes';
 import {
   clearTodayFollowUpDismissal,
   recordTodayDismissal,
@@ -99,6 +102,7 @@ import {
   ageFromBirthYear,
   formatBirthdayHeader,
   formatProfileFollowUpCompletedDate,
+  addDaysToIso,
   isToday,
   todayIsoDate,
 } from '@/lib/utils/dates';
@@ -276,7 +280,6 @@ function contactDetailsDirty(contact: ContactRow, baseline: ContactDetailsBaseli
 type OverviewBaseline = {
   howWeMet: string;
   lastMetNote: string;
-  freeformNotes: string;
 };
 
 function personalDetailsBaseline(
@@ -291,7 +294,6 @@ function overviewBaseline(profile: FullProfile['profile']): OverviewBaseline {
   return {
     howWeMet: profile.howWeMet ?? '',
     lastMetNote: profile.lastMetNote ?? '',
-    freeformNotes: profile.freeformNotes ?? '',
   };
 }
 
@@ -358,8 +360,7 @@ function displayedEmailCount(contact: ContactRow): number {
 function overviewDirty(profile: FullProfile['profile'], baseline: OverviewBaseline): boolean {
   return (
     (profile.howWeMet ?? '') !== baseline.howWeMet ||
-    (profile.lastMetNote ?? '') !== baseline.lastMetNote ||
-    (profile.freeformNotes ?? '') !== baseline.freeformNotes
+    (profile.lastMetNote ?? '') !== baseline.lastMetNote
   );
 }
 
@@ -451,9 +452,6 @@ export default function PersonProfileScreen() {
   const [profileId, setProfileId] = useState<string | null>(null);
   const [data, setData] = useState<FullProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [noteModalOpen, setNoteModalOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
   const [unsavedFollowUpIds, setUnsavedFollowUpIds] = useState<Set<string>>(() => new Set());
   const [unsavedRelatedIds, setUnsavedRelatedIds] = useState<Set<string>>(() => new Set());
   const [unsavedPreferenceIds, setUnsavedPreferenceIds] = useState<Set<string>>(() => new Set());
@@ -592,7 +590,7 @@ export default function PersonProfileScreen() {
       return;
     }
     const completion = {
-      note: isNoteTaskComplete(data.profile),
+      note: isNoteTaskComplete(data.notes),
       lastMet: isLastMetTaskComplete(data.profile),
       followUp: isFollowUpTaskComplete(data.followUps),
     };
@@ -702,6 +700,7 @@ export default function PersonProfileScreen() {
         setProfileId(resolved.profileId);
         setData({
           profile: resolved.profile,
+          notes: [],
           relatedPeople: [],
           preferences: [],
           followUps: [],
@@ -811,10 +810,6 @@ export default function PersonProfileScreen() {
           fields.lastMetNote !== undefined
             ? (fields.lastMetNote ?? '')
             : overviewBaselineRef.current.lastMetNote,
-        freeformNotes:
-          fields.freeformNotes !== undefined
-            ? (fields.freeformNotes ?? '')
-            : overviewBaselineRef.current.freeformNotes,
       };
     }
   };
@@ -949,7 +944,6 @@ export default function PersonProfileScreen() {
     await saveField({
       howWeMet: profile.howWeMet ?? '',
       lastMetNote: profile.lastMetNote ?? '',
-      freeformNotes: profile.freeformNotes ?? '',
     });
   };
 
@@ -1383,23 +1377,27 @@ export default function PersonProfileScreen() {
     }
   };
 
-  const handleSaveNote = async () => {
-    if (!profileId || !noteDraft.trim()) {
-      setNoteModalOpen(false);
-      return;
-    }
-    setSavingNote(true);
-    try {
-      await appendNote(profileId, noteDraft.trim());
-      trackNoteAdded();
-      setNoteDraft('');
-      setNoteModalOpen(false);
-      await reloadProfileData();
+  useFocusEffect(
+    useCallback(() => {
+      if (!profileId) return;
+      let cancelled = false;
+      listNotes(profileId)
+        .then((rows) => {
+          if (cancelled) return;
+          setData((prev) => (prev ? { ...prev, notes: rows } : prev));
+        })
+        .catch(console.error);
+      return () => {
+        cancelled = true;
+      };
+    }, [profileId]),
+  );
+
+  const noteComposer = usePersonNoteComposer(profileId, () => {
+    void reloadProfileData().then(() => {
       if (walkthroughPhase === 'tasks') scrollToChecklist();
-    } finally {
-      setSavingNote(false);
-    }
-  };
+    });
+  });
 
   const handleAddFollowUp = async () => {
     if (!profileId) return;
@@ -1525,7 +1523,7 @@ export default function PersonProfileScreen() {
   }
 
 
-  const { profile, relatedPeople, preferences, followUps } = data;
+  const { profile, notes, relatedPeople, preferences, followUps } = data;
   const activeFollowUps = followUps.filter((f) => !f.completed);
   const pastFollowUps = followUps.filter((f) => f.completed);
   const recurrenceFollowUp =
@@ -1537,10 +1535,10 @@ export default function PersonProfileScreen() {
     contact.birthdayMonth,
     contact.birthdayYear,
   );
-  const noteTaskCompleted = isNoteTaskComplete(profile);
+  const noteTaskCompleted = isNoteTaskComplete(notes);
   const lastMetTaskCompleted = isLastMetTaskComplete(profile);
   const followUpTaskCompleted = isFollowUpTaskComplete(followUps);
-  const requiredSetupTasksCompleted = areRequiredSetupTasksComplete(profile);
+  const requiredSetupTasksCompleted = areRequiredSetupTasksComplete(profile, notes);
   const checklistName = setupChecklistName(contact.firstName, contact.displayName);
 
   const renderFollowUpCard = (item: FollowUp, options?: { onCollapse?: () => void }) => {
@@ -1615,6 +1613,34 @@ export default function PersonProfileScreen() {
             placeholder="Due date"
           />
         </View>
+        {walkthroughPhase !== 'hidden' && !followUpTaskCompleted ? (
+          <View style={styles.followUpQuickRow}>
+            <Pressable
+              style={styles.followUpQuickChip}
+              onPress={() => {
+                void personAutosave.onFollowUpDueDateChange(
+                  item.id,
+                  addDaysToIso(todayIsoDate(), 7),
+                );
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Due next week">
+              <Text style={styles.followUpQuickChipText}>Next week</Text>
+            </Pressable>
+            <Pressable
+              style={styles.followUpQuickChip}
+              onPress={() => {
+                void personAutosave.onFollowUpDueDateChange(
+                  item.id,
+                  addDaysToIso(todayIsoDate(), 30),
+                );
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Due next month">
+              <Text style={styles.followUpQuickChipText}>Next month</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Pressable
           style={[styles.repeatRow, !item.dueDate && styles.repeatRowDisabled]}
           onPress={() => openRecurrencePicker(item)}
@@ -1699,7 +1725,7 @@ export default function PersonProfileScreen() {
           <QuickActionButton
             label="Add note"
             variant="ghost"
-            onPress={() => setNoteModalOpen(true)}
+            onPress={noteComposer.openAdd}
           />
         </View>
 
@@ -1711,7 +1737,7 @@ export default function PersonProfileScreen() {
             noteCompleted={noteTaskCompleted}
             lastMetCompleted={lastMetTaskCompleted}
             followUpCompleted={followUpTaskCompleted}
-            onNote={() => setNoteModalOpen(true)}
+            onNote={noteComposer.openAdd}
             onLastMet={openLastMetTask}
             onFollowUp={openFollowUpTask}
             onSkip={() => {
@@ -1728,6 +1754,19 @@ export default function PersonProfileScreen() {
             }}
           />
         ) : null}
+
+        <SectionCard title="Notes" defaultOpen>
+          <PersonNoteList
+            notes={notes}
+            onPressNote={noteComposer.openEdit}
+            onSeeAll={() => {
+              router.push({
+                pathname: '/person/notes',
+                params: { profileId, name: contact.displayName },
+              });
+            }}
+          />
+        </SectionCard>
 
         <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality, location">
           {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
@@ -1791,7 +1830,7 @@ export default function PersonProfileScreen() {
 
         <SectionCard
           title="Overview"
-          subtitle="How you met, notes, last catch-up"
+          subtitle="How you met, last catch-up"
           open={overviewOpen}
           onOpenChange={setOverviewOpen}>
           <View style={styles.reminderToggleRow}>
@@ -1877,21 +1916,6 @@ export default function PersonProfileScreen() {
               }}
               onBlur={() => personAutosave.flushOverviewText()}
               placeholder="What you talked about last time"
-              multiline
-            />
-          </FieldLabel>
-          <FieldLabel label="Notes">
-            <InlineInput
-              value={profile.freeformNotes ?? ''}
-              onChangeText={(text) => {
-                updateData((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, freeformNotes: text },
-                }));
-                personAutosave.onOverviewTextChange();
-              }}
-              onBlur={() => personAutosave.flushOverviewText()}
-              placeholder="Anything worth remembering"
               multiline
             />
           </FieldLabel>
@@ -2135,33 +2159,18 @@ export default function PersonProfileScreen() {
         </SectionCard>
       </KeyboardAwareScrollView>
 
-      <Modal visible={noteModalOpen} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add note</Text>
-            <TextInput
-              value={noteDraft}
-              onChangeText={setNoteDraft}
-              placeholder="What do you want to remember?"
-              placeholderTextColor={theme.colors.text.tertiary}
-              style={styles.modalInput}
-              multiline
-              autoFocus
-            />
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setNoteModalOpen(false)} style={styles.modalButtonGhost}>
-                <Text style={styles.modalGhostLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleSaveNote}
-                disabled={savingNote}
-                style={styles.modalButtonPrimary}>
-                <Text style={styles.modalPrimaryLabel}>{savingNote ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <NoteComposer
+        visible={noteComposer.open}
+        editing={noteComposer.editing}
+        body={noteComposer.body}
+        notedOn={noteComposer.notedOn}
+        saving={noteComposer.saving}
+        onChangeBody={noteComposer.setBody}
+        onChangeNotedOn={noteComposer.setNotedOn}
+        onCancel={noteComposer.close}
+        onSave={noteComposer.save}
+        onDelete={noteComposer.requestDelete}
+      />
 
       <ContactListsSheet
         visible={listsSheetOpen}
@@ -2318,6 +2327,23 @@ const styles = StyleSheet.create({
   followUpDateRow: {
     marginTop: theme.spacing[1],
   },
+  followUpQuickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing[2],
+    marginTop: theme.spacing[2],
+  },
+  followUpQuickChip: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[1],
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.accentSoft,
+  },
+  followUpQuickChipText: {
+    fontSize: theme.font.sizes.meta,
+    fontWeight: theme.font.weights.medium,
+    color: theme.colors.accent,
+  },
   subCardTitle: {
     flex: 1,
     fontSize: theme.font.sizes.caption,
@@ -2411,55 +2437,5 @@ const styles = StyleSheet.create({
   checkboxPlaceholder: {
     width: 22,
     marginRight: 'auto',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
-    padding: theme.spacing[5],
-  },
-  modalCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius['2xl'],
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  modalTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-  },
-  modalInput: {
-    minHeight: 100,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing[3],
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
-    textAlignVertical: 'top',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: theme.spacing[2],
-  },
-  modalButtonGhost: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 10,
-  },
-  modalGhostLabel: {
-    color: theme.colors.text.secondary,
-    fontWeight: theme.font.weights.medium,
-  },
-  modalButtonPrimary: {
-    backgroundColor: theme.colors.accent,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 10,
-  },
-  modalPrimaryLabel: {
-    color: '#FFFFFF',
-    fontWeight: theme.font.weights.semibold,
   },
 });

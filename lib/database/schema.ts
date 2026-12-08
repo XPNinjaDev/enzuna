@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 15;
 
 export const MIGRATIONS = [
   `
@@ -269,5 +269,41 @@ export const MIGRATIONS = [
 
     CREATE INDEX IF NOT EXISTS idx_contact_list_members_contact_id
       ON contact_list_members(contact_id);
+  `,
+  `
+    INSERT OR IGNORE INTO app_settings (key, value) VALUES ('first_open_at', datetime('now'));
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS notes (
+      id TEXT PRIMARY KEY NOT NULL,
+      profile_id TEXT NOT NULL REFERENCES person_profiles(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      noted_on TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_notes_profile_noted_on
+      ON notes(profile_id, noted_on DESC, created_at DESC);
+
+    INSERT INTO notes (id, profile_id, body, noted_on, created_at, updated_at)
+    SELECT
+      lower(hex(randomblob(16))),
+      id,
+      trim(freeform_notes),
+      CASE
+        WHEN date(updated_at) IS NOT NULL THEN date(updated_at)
+        WHEN substr(updated_at, 1, 10) GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+          THEN substr(updated_at, 1, 10)
+        ELSE date('now')
+      END,
+      COALESCE(updated_at, datetime('now')),
+      COALESCE(updated_at, datetime('now'))
+    FROM person_profiles
+    WHERE length(trim(COALESCE(freeform_notes, ''))) > 0;
+
+    UPDATE person_profiles
+    SET freeform_notes = NULL
+    WHERE length(trim(COALESCE(freeform_notes, ''))) > 0;
   `,
 ];

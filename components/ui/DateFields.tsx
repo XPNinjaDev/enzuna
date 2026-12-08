@@ -98,6 +98,7 @@ type DatePickerFieldProps = FieldControlProps & {
   placeholder?: string;
   displayLabel?: string;
   onClear?: () => void;
+  maximumDate?: Date;
 };
 
 function FallbackDatePickerField({
@@ -107,6 +108,7 @@ function FallbackDatePickerField({
   displayLabel,
   onClear,
   style,
+  maximumDate,
 }: DatePickerFieldProps) {
   const [input, setInput] = useState(formatIsoDate(value));
 
@@ -121,7 +123,7 @@ function FallbackDatePickerField({
       return;
     }
     const iso = parseDisplayDate(trimmed);
-    if (iso) {
+    if (iso && (!maximumDate || iso <= dateToIso(maximumDate))) {
       onChange(iso);
     } else {
       setInput(formatIsoDate(value));
@@ -159,6 +161,7 @@ function NativeDatePickerField({
   displayLabel,
   onClear,
   style,
+  maximumDate,
 }: DatePickerFieldProps) {
   const DateTimePicker = useMemo(() => loadDateTimePicker(), []);
   const [open, setOpen] = useState(false);
@@ -172,6 +175,7 @@ function NativeDatePickerField({
         onClear={onClear}
         placeholder={placeholder}
         style={style}
+        maximumDate={maximumDate}
       />
     );
   }
@@ -228,6 +232,7 @@ function NativeDatePickerField({
           value={draft}
           mode="date"
           display="calendar"
+          maximumDate={maximumDate}
           onChange={handleChange}
         />
       ) : null}
@@ -244,6 +249,7 @@ function NativeDatePickerField({
                 value={draft}
                 mode="date"
                 display="inline"
+                maximumDate={maximumDate}
                 onChange={handleChange}
                 themeVariant="light"
               />

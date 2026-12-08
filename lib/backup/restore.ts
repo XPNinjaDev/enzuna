@@ -11,6 +11,8 @@ import {
   type RelinkImportedContact,
   type RelinkUpdate,
 } from './relink';
+import { materializeLegacyFreeformNotes } from '@/lib/database/notes';
+
 import { TABLE_COLUMNS, type BackupRow, type BackupTableName, type EnzunaBackup } from './types';
 
 const DEFAULT_APP_SETTINGS: Array<[string, string]> = [
@@ -25,6 +27,7 @@ const DEFAULT_APP_SETTINGS: Array<[string, string]> = [
 const INSERT_ORDER: BackupTableName[] = [
   'contacts',
   'person_profiles',
+  'notes',
   'related_people',
   'preferences',
   'follow_ups',
@@ -98,12 +101,15 @@ export async function replaceDatabaseFromBackup(backup: EnzunaBackup): Promise<v
     await txn.runAsync('DELETE FROM preferences');
     await txn.runAsync('DELETE FROM related_people');
     await txn.runAsync('DELETE FROM life_events');
+    await txn.runAsync('DELETE FROM notes');
     await txn.runAsync('DELETE FROM person_profiles');
     await txn.runAsync('DELETE FROM contacts');
 
     for (const table of INSERT_ORDER) {
       await insertRows(txn, table, backup.tables[table]);
     }
+
+    await materializeLegacyFreeformNotes(txn);
 
     for (const [key, value] of DEFAULT_APP_SETTINGS) {
       await txn.runAsync('INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)', key, value);

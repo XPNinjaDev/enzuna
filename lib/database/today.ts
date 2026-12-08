@@ -72,7 +72,11 @@ export async function hasMeaningfulRelationshipDetails(): Promise<boolean> {
             OR last_contacted_date IS NOT NULL
             OR length(trim(COALESCE(how_we_met, ''))) > 0
             OR length(trim(COALESCE(last_met_note, ''))) > 0
-            OR length(trim(COALESCE(freeform_notes, ''))) > 0
+            OR EXISTS (
+              SELECT 1 FROM notes
+              WHERE notes.profile_id = person_profiles.id
+                AND length(trim(notes.body)) > 0
+            )
        ) AS profiles,
        (SELECT COUNT(*) FROM related_people) AS related_people,
        (SELECT COUNT(*) FROM life_events) AS life_events,

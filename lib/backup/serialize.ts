@@ -22,6 +22,7 @@ export function emptyBackupTables(): BackupTables {
   return {
     contacts: [],
     person_profiles: [],
+    notes: [],
     related_people: [],
     preferences: [],
     follow_ups: [],

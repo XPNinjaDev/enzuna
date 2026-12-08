@@ -151,6 +151,20 @@ function validateTableRows(tables: BackupTables): string | null {
     if (missingContact) return missingContact;
   }
 
+  for (let index = 0; index < tables.notes.length; index += 1) {
+    const row = tables.notes[index]!;
+    const missingId = requireId(row, 'id', 'notes', index);
+    if (missingId) return missingId;
+    const missingProfile = requireId(row, 'profile_id', 'notes', index);
+    if (missingProfile) return missingProfile;
+    if (!isNonEmptyString(row.body)) {
+      return `"notes" row ${index + 1} is missing body.`;
+    }
+    if (typeof row.noted_on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.noted_on)) {
+      return `"notes" row ${index + 1} is missing noted_on.`;
+    }
+  }
+
   for (let index = 0; index < tables.related_people.length; index += 1) {
     const row = tables.related_people[index]!;
     const missingId = requireId(row, 'id', 'related_people', index);
@@ -231,6 +245,7 @@ function validateTableRows(tables: BackupTables): string | null {
     uniqueIds(tables.contacts, 'device_contact_id', 'contacts') ??
     uniqueIds(tables.person_profiles, 'id', 'person_profiles') ??
     uniqueIds(tables.person_profiles, 'contact_id', 'person_profiles') ??
+    uniqueIds(tables.notes, 'id', 'notes') ??
     uniqueIds(tables.related_people, 'id', 'related_people') ??
     uniqueIds(tables.preferences, 'id', 'preferences') ??
     uniqueIds(tables.follow_ups, 'id', 'follow_ups') ??
@@ -296,8 +311,9 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
     const rawTable = parsed.tables[table];
     if (
       rawTable === undefined &&
-      parsed.schemaVersion < 13 &&
-      (table === 'contact_lists' || table === 'contact_list_members')
+      ((parsed.schemaVersion < 13 &&
+        (table === 'contact_lists' || table === 'contact_list_members')) ||
+        (parsed.schemaVersion < 15 && table === 'notes'))
     ) {
       tables[table] = [];
       continue;
@@ -316,6 +332,7 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
 
   const fkError =
     assertForeignKeys(tables.person_profiles, 'contact_id', 'person_profiles', contactIds, 'contact') ??
+    assertForeignKeys(tables.notes, 'profile_id', 'notes', profileIds, 'profile') ??
     assertForeignKeys(tables.related_people, 'profile_id', 'related_people', profileIds, 'profile') ??
     assertForeignKeys(tables.preferences, 'profile_id', 'preferences', profileIds, 'profile') ??
     assertForeignKeys(tables.follow_ups, 'profile_id', 'follow_ups', profileIds, 'profile') ??

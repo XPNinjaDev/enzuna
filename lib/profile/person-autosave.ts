@@ -131,7 +131,6 @@ export const DEBOUNCED_PERSON_FIELDS = [
   'company',
   'howWeMet',
   'lastMetNote',
-  'freeformNotes',
   'relatedName',
   'relatedNotes',
   'preference',

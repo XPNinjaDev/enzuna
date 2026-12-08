@@ -1,4 +1,5 @@
 import { getDatabase } from '@/lib/database';
+import { listNotes, type PersonNote } from '@/lib/database/notes';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { createId } from '@/lib/utils/id';
@@ -13,7 +14,6 @@ export type PersonProfile = {
   firstMetDate: string | null;
   lastMetDate: string | null;
   lastMetNote: string | null;
-  freeformNotes: string | null;
   nationality: string | null;
   currentLocation: string | null;
   profession: string | null;
@@ -61,6 +61,7 @@ export type FollowUp = {
 
 export type FullProfile = {
   profile: PersonProfile;
+  notes: PersonNote[];
   relatedPeople: RelatedPerson[];
   preferences: Preference[];
   followUps: FollowUp[];
@@ -127,7 +128,6 @@ type DbProfile = {
   first_met_date: string | null;
   last_met_date: string | null;
   last_met_note: string | null;
-  freeform_notes: string | null;
   nationality: string | null;
   current_location: string | null;
   profession: string | null;
@@ -149,7 +149,6 @@ export function mapProfileRow(row: DbProfile): PersonProfile {
     firstMetDate: row.first_met_date ?? null,
     lastMetDate: row.last_met_date,
     lastMetNote: row.last_met_note,
-    freeformNotes: row.freeform_notes,
     nationality: row.nationality,
     currentLocation: row.current_location ?? null,
     profession: row.profession,
@@ -164,7 +163,7 @@ export function mapProfileRow(row: DbProfile): PersonProfile {
   };
 }
 
-async function touchProfile(profileId: string) {
+export async function touchProfile(profileId: string) {
   const db = await getDatabase();
   await db.runAsync(
     `UPDATE person_profiles SET updated_at = datetime('now') WHERE id = ?`,
@@ -200,10 +199,11 @@ async function ensureProfileIdForContact(contactId: string): Promise<string> {
 }
 
 export async function getProfileRelations(profileId: string): Promise<
-  Pick<FullProfile, 'relatedPeople' | 'preferences' | 'followUps'>
+  Pick<FullProfile, 'notes' | 'relatedPeople' | 'preferences' | 'followUps'>
 > {
   const db = await getDatabase();
-  const [relatedPeople, preferences, followUps] = await Promise.all([
+  const [notes, relatedPeople, preferences, followUps] = await Promise.all([
+    listNotes(profileId),
     db.getAllAsync<{
       id: string;
       profile_id: string;
@@ -229,6 +229,7 @@ export async function getProfileRelations(profileId: string): Promise<
   ]);
 
   return {
+    notes,
     relatedPeople: relatedPeople.map((r) => ({
       id: r.id,
       profileId: r.profile_id,
@@ -273,7 +274,6 @@ export async function updateProfileFields(
     firstMetDate: string | null;
     lastMetDate: string | null;
     lastMetNote: string;
-    freeformNotes: string;
     nationality: string;
     currentLocation: string;
     profession: string;
@@ -295,7 +295,6 @@ export async function updateProfileFields(
     firstMetDate: 'first_met_date',
     lastMetDate: 'last_met_date',
     lastMetNote: 'last_met_note',
-    freeformNotes: 'freeform_notes',
     nationality: 'nationality',
     currentLocation: 'current_location',
     profession: 'profession',
@@ -405,17 +404,6 @@ export async function logMetToday(profileId: string, note?: string) {
     profileId,
   );
   invalidateTodayFeed();
-}
-
-export async function appendNote(profileId: string, note: string) {
-  const db = await getDatabase();
-  const row = await db.getFirstAsync<{ freeform_notes: string | null }>(
-    'SELECT freeform_notes FROM person_profiles WHERE id = ?',
-    profileId,
-  );
-  const existing = row?.freeform_notes?.trim();
-  const next = existing ? `${existing}\n\n${note.trim()}` : note.trim();
-  await updateProfileFields(profileId, { freeformNotes: next });
 }
 
 export async function addRelatedPerson(

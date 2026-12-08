@@ -204,7 +204,7 @@ assert.equal(
   assert.equal(calls.preference, 1);
   assert.equal(calls.followUp, 1);
   assert.equal(calls.relationship, 1);
-  assert.equal(DEBOUNCED_PERSON_FIELDS.length, 11);
+  assert.equal(DEBOUNCED_PERSON_FIELDS.length, 10);
 }
 
 {

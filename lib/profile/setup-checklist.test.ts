@@ -20,7 +20,6 @@ function profile(overrides: Partial<PersonProfile> = {}): PersonProfile {
     firstMetDate: null,
     lastMetDate: null,
     lastMetNote: null,
-    freeformNotes: null,
     nationality: null,
     currentLocation: null,
     profession: null,
@@ -59,14 +58,16 @@ test('uses the explicit first name or display-name fallback', () => {
 
 test('requires a saved note and Last met date', () => {
   const empty = profile();
-  assert.equal(isNoteTaskComplete(empty), false);
+  assert.equal(isNoteTaskComplete([]), false);
+  assert.equal(isNoteTaskComplete([{ body: '   ' }]), false);
   assert.equal(isLastMetTaskComplete(empty), false);
-  assert.equal(areRequiredSetupTasksComplete(empty), false);
+  assert.equal(areRequiredSetupTasksComplete(empty, []), false);
 
-  const complete = profile({ freeformNotes: 'Remember this', lastMetDate: '2026-10-22' });
-  assert.equal(isNoteTaskComplete(complete), true);
+  const complete = profile({ lastMetDate: '2026-10-22' });
+  const notes = [{ body: 'Remember this' }];
+  assert.equal(isNoteTaskComplete(notes), true);
   assert.equal(isLastMetTaskComplete(complete), true);
-  assert.equal(areRequiredSetupTasksComplete(complete), true);
+  assert.equal(areRequiredSetupTasksComplete(complete, notes), true);
 });
 
 test('does not count an empty follow-up as complete', () => {

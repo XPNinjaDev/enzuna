@@ -19,7 +19,6 @@ export type PersonProfile = {
   firstMetDate: string | null;
   lastMetDate: string | null;
   lastMetNote: string | null;
-  freeformNotes: string | null;
   nationality: string | null;
   profession: string | null;
   relationshipStatus: string | null;

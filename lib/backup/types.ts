@@ -4,6 +4,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_TABLES = [
   'contacts',
   'person_profiles',
+  'notes',
   'related_people',
   'preferences',
   'follow_ups',
@@ -91,6 +92,7 @@ export const TABLE_COLUMNS: Record<BackupTableName, readonly string[]> = {
     'current_location',
     'first_met_date',
   ],
+  notes: ['id', 'profile_id', 'body', 'noted_on', 'created_at', 'updated_at'],
   related_people: [
     'id',
     'profile_id',

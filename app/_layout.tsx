@@ -123,6 +123,17 @@ function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="person/notes"
+              options={{
+                headerShown: true,
+                headerTitle: 'Notes',
+                headerBackTitle: 'Back',
+                headerTintColor: theme.colors.accent,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerShadowVisible: false,
+              }}
+            />
+            <Stack.Screen
               name="feedback"
               options={{
                 headerShown: true,
