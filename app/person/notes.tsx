@@ -13,8 +13,12 @@ import { listNotes, type PersonNote } from '@/lib/database/notes';
 
 export default function PersonNotesScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ profileId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    profileId?: string | string[];
+    name?: string | string[];
+  }>();
   const profileId = Array.isArray(params.profileId) ? params.profileId[0] : params.profileId;
+  const personName = Array.isArray(params.name) ? params.name[0] : params.name;
   const [notes, setNotes] = useState<PersonNote[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -57,6 +61,7 @@ export default function PersonNotesScreen() {
       <NoteComposer
         visible={composer.open}
         editing={composer.editing}
+        personName={personName}
         body={composer.body}
         notedOn={composer.notedOn}
         saving={composer.saving}
@@ -73,14 +78,14 @@ export default function PersonNotesScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.background,
   },
   content: {
     paddingBottom: theme.spacing[8],
     flexGrow: 1,
   },
   empty: {
-    paddingHorizontal: theme.spacing[5],
+    paddingHorizontal: theme.spacing[6],
     paddingTop: theme.spacing[4],
   },
 });

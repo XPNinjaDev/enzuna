@@ -332,7 +332,7 @@ function FallbackBirthdayPicker({
                 onChangeText={setDraftYear}
                 keyboardType="number-pad"
                 placeholder={`${YEAR_MIN}–${yearMax}`}
-                placeholderTextColor={theme.colors.text.tertiary}
+                placeholderTextColor={theme.paper.text.tertiary}
                 style={styles.yearInput}
               />
             </>
@@ -371,7 +371,7 @@ function TriggerRow({
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel="Pick birthday">
-        <Ionicons name="calendar-outline" size={18} color={theme.colors.accent} />
+        <Ionicons name="calendar-outline" size={16} color={theme.paper.navy} />
         <Text style={[styles.triggerText, !displayLabel && styles.placeholder]}>
           {displayLabel ?? placeholder}
         </Text>
@@ -384,7 +384,7 @@ function TriggerRow({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear birthday">
-          <Ionicons name="close-circle" size={22} color={theme.colors.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -404,8 +404,8 @@ function IncludeYearToggle({
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
-        thumbColor={theme.colors.surface}
+        trackColor={{ false: theme.paper.border, true: theme.paper.navy }}
+        thumbColor={theme.paper.surface}
       />
     </View>
   );
@@ -464,34 +464,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    minHeight: 44,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 40,
   },
   triggerText: {
     flex: 1,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
   },
   placeholder: {
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
   },
   clearIconButton: {
-    padding: theme.spacing[1],
+    padding: 4,
   },
   sheet: {
-    paddingTop: theme.spacing[5],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
     gap: theme.spacing[4],
   },
   sheetHeader: {
-    fontSize: theme.font.sizes.title,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 22,
+    color: theme.paper.text.primary,
   },
   nativePickerWrap: {
     alignItems: 'center',
@@ -509,8 +508,8 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing[1],
   },
   toggleLabel: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   actions: {
     flexDirection: 'row',
@@ -530,26 +529,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing[2],
   },
   clearActionLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.destructive,
+    color: theme.paper.clay,
   },
   cancelLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
   },
   okLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   fallbackFields: {
     gap: theme.spacing[2],
   },
   fallbackLabel: {
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.secondary,
+    fontSize: 12,
+    color: theme.paper.text.secondary,
     fontWeight: theme.font.weights.medium,
   },
   dayGrid: {
@@ -563,27 +562,27 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
   },
   dayCellSelected: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
   },
   dayCellText: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 14,
+    color: theme.paper.text.primary,
   },
   dayCellTextSelected: {
-    color: theme.colors.accent,
+    color: theme.paper.navy,
     fontWeight: theme.font.weights.semibold,
   },
   yearInput: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
 });

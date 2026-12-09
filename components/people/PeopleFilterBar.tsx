@@ -23,30 +23,30 @@ export function PeopleFilterBar({ lists, activeListId, onSelect, onCreate }: Peo
     if (!activeListId) return;
     const offset = offsets.current[activeListId];
     if (offset == null) return;
-    scrollRef.current?.scrollTo({ x: Math.max(0, offset - 12), animated: true });
+    scrollRef.current?.scrollTo({ x: Math.max(0, offset - theme.spacing[6]), animated: true });
   }, [activeListId, lists]);
 
   return (
-    <View style={styles.row}>
-      <FilterChip
-        label="All"
-        active={activeListId == null}
-        onPress={() => onSelect(null)}
-        accessibilityLabel="Show all people"
-      />
+    <View style={styles.strip}>
       <ScrollView
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}>
+        <TabLink
+          label="All"
+          active={activeListId == null}
+          onPress={() => onSelect(null)}
+          accessibilityLabel="Show all people"
+        />
         {lists.map((list) => (
           <View
             key={list.id}
             onLayout={(event) => {
               offsets.current[list.id] = event.nativeEvent.layout.x;
             }}>
-            <FilterChip
+            <TabLink
               label={list.name}
               active={activeListId === list.id}
               onPress={() => onSelect(list.id)}
@@ -54,76 +54,93 @@ export function PeopleFilterBar({ lists, activeListId, onSelect, onCreate }: Peo
             />
           </View>
         ))}
+        <Pressable
+          onPress={onCreate}
+          hitSlop={6}
+          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Create new list">
+          <Text style={styles.addLabel}>+ New list</Text>
+        </Pressable>
       </ScrollView>
-      <FilterChip label="+" onPress={onCreate} accessibilityLabel="Create list" dashed />
     </View>
   );
 }
 
-function FilterChip({
+function TabLink({
   label,
   active = false,
-  dashed = false,
   onPress,
   accessibilityLabel,
 }: {
   label: string;
   active?: boolean;
-  dashed?: boolean;
   onPress: () => void;
   accessibilityLabel: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && styles.chipActive, dashed && styles.chipDashed]}
+      hitSlop={6}
+      style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={accessibilityLabel}>
-      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
+      <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+      {active ? <View style={styles.activeIndicator} /> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    marginBottom: theme.spacing[3],
+  strip: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.border,
   },
   scroll: {
-    flex: 1,
+    flexGrow: 0,
   },
   scrollContent: {
-    gap: theme.spacing[2],
-    paddingRight: theme.spacing[1],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 20,
+    paddingHorizontal: theme.spacing[6],
   },
-  chip: {
-    minHeight: 32,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing[3],
+  tab: {
+    paddingTop: 4,
+    paddingBottom: 10,
+    position: 'relative',
+  },
+  tabLabel: {
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.text.tertiary,
+  },
+  tabLabelActive: {
+    color: theme.paper.navy,
+    fontWeight: theme.font.weights.semibold,
+  },
+  activeIndicator: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: theme.paper.navy,
+  },
+  addButton: {
+    paddingTop: 4,
+    paddingBottom: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipActive: {
-    backgroundColor: theme.colors.accent,
-    borderColor: theme.colors.accent,
-  },
-  chipDashed: {
-    borderStyle: 'dashed',
-    paddingHorizontal: theme.spacing[3],
-  },
-  chipLabel: {
-    fontSize: theme.font.sizes.caption,
+  addLabel: {
+    fontSize: 13.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.navy,
   },
-  chipLabelActive: {
-    color: theme.colors.onAccent,
+  pressed: {
+    opacity: 0.65,
   },
 });

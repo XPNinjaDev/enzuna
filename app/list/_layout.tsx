@@ -6,10 +6,10 @@ export default function ListLayout() {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: theme.colors.accent,
-        headerStyle: { backgroundColor: theme.colors.background },
+        headerTintColor: theme.paper.navy,
+        headerStyle: { backgroundColor: theme.paper.background },
         headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.colors.background },
+        contentStyle: { backgroundColor: theme.paper.background },
       }}>
       <Stack.Screen name="[id]/index" options={{ title: 'Edit list', headerBackTitle: 'People' }} />
       <Stack.Screen

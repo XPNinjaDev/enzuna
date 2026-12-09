@@ -1,159 +1,132 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { OnboardingSecondaryAction, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { QuickActionButton } from '@/components/ui/Buttons';
-import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
-import { completeOnboarding } from '@/lib/onboarding';
 import { isExpoGo, requestNotificationPermission } from '@/lib/notifications';
 
-function ProgressDots({ step }: { step: number }) {
+function NotificationsPreviewStack() {
   return (
-    <View style={styles.dots}>
-      {[0, 1, 2, 3].map((index) => (
-        <View
-          key={index}
-          style={[styles.dot, index === step ? styles.dotActive : styles.dotInactive]}
-        />
-      ))}
+    <View style={styles.stack} accessible={false} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.card, styles.cardSand]}>
+        <View style={styles.cardHeader}>
+          <Text style={[styles.tag, styles.tagSand]}>Birthday</Text>
+          <Text style={styles.time}>9:00 AM</Text>
+        </View>
+        <Text style={styles.cardTitle}>Maya Lin&apos;s birthday today</Text>
+        <Text style={styles.cardBody}>A small note. Reach out when you have a moment.</Text>
+      </View>
+
+      <View style={[styles.card, styles.cardPaper]}>
+        <View style={styles.cardHeader}>
+          <Text style={[styles.tag, styles.tagNavy]}>Follow-up</Text>
+          <Text style={styles.time}>9:00 AM</Text>
+        </View>
+        <Text style={styles.cardTitle}>Check in with Alex</Text>
+        <Text style={styles.cardBody}>Ask how the move to Lisbon went.</Text>
+      </View>
     </View>
   );
 }
 
 export default function NotificationsOnboardingScreen() {
+  const router = useRouter();
   const inExpoGo = isExpoGo();
   useTrackOnboardingStep('notifications');
 
-  async function finishOnboarding() {
-    await completeOnboarding();
+  function goToIntro() {
+    router.push('/onboarding/intro');
   }
 
   async function handleAllow() {
     await requestNotificationPermission();
-    await finishOnboarding();
+    goToIntro();
   }
 
   return (
-    <Screen>
-      <View style={styles.topRow}>
-        <ProgressDots step={3} />
-        <Pressable
-          onPress={() => {
-            void finishOnboarding();
-          }}>
-          <Text style={styles.skip}>Skip</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.iconTile}>
-          <Ionicons name="notifications-outline" size={28} color={theme.colors.accent} />
-        </View>
-        <Text style={styles.eyebrow}>Notifications</Text>
-        <Text style={styles.headline}>Reminders only when something is due.</Text>
-        <Text style={styles.body}>
-          A birthday on the day, a follow-up on the morning you choose, or a check-in after a while.
-        </Text>
-      </View>
-
-      <View style={styles.actions}>
-        <Text style={styles.hint}>
-          {inExpoGo
-            ? 'In Expo Go, use the Home tab for reminders. Push notifications need a dev build.'
-            : "You're in control. Skip this if you'd rather check on your own."}
-        </Text>
-        <QuickActionButton
-          label={inExpoGo ? 'Continue' : 'Allow notifications'}
-          onPress={handleAllow}
-        />
-        <Pressable
-          onPress={() => {
-            void finishOnboarding();
-          }}>
-          <Text style={styles.secondaryAction}>Not now</Text>
-        </Pressable>
-      </View>
-    </Screen>
+    <OnboardingStep
+      step={2}
+      eyebrow="Notifications"
+      headline="Reminders only when something is due."
+      body="A birthday on the day, a follow-up on the morning you choose, or a check-in after a while."
+      hint={
+        inExpoGo
+          ? 'In Expo Go, use the Home tab for reminders. Push notifications need a dev build.'
+          : "You're in control. Skip this if you'd rather check on your own."
+      }
+      onSkip={goToIntro}
+      preview={<NotificationsPreviewStack />}
+      actions={
+        <>
+          <QuickActionButton
+            label={inExpoGo ? 'Continue' : 'Allow notifications'}
+            onPress={() => {
+              void handleAllow();
+            }}
+          />
+          <OnboardingSecondaryAction label="Not now" onPress={goToIntro} />
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: {
+  stack: {
+    gap: 11,
+  },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    gap: 5,
+  },
+  cardSand: {
+    backgroundColor: theme.paper.sand,
+    borderColor: theme.paper.sandBorder,
+  },
+  cardPaper: {
+    backgroundColor: theme.paper.surface,
+    borderColor: theme.paper.border,
+    shadowColor: theme.paper.text.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    elevation: 1,
+  },
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[2],
   },
-  dots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  dot: {
-    height: 6,
-    borderRadius: theme.radius.full,
-  },
-  dotActive: {
-    width: 24,
-    backgroundColor: theme.colors.accent,
-  },
-  dotInactive: {
-    width: 6,
-    backgroundColor: theme.colors.border,
-  },
-  skip: {
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[8],
-    gap: theme.spacing[3],
-  },
-  iconTile: {
-    width: 72,
-    height: 72,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: theme.spacing[2],
-  },
-  eyebrow: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  headline: {
-    fontSize: theme.font.sizes.display,
+  tag: {
+    fontSize: 10.5,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    lineHeight: 34,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
   },
-  body: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 24,
+  tagSand: {
+    color: theme.paper.sandFg,
   },
-  actions: {
-    paddingHorizontal: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
-    gap: theme.spacing[3],
+  tagNavy: {
+    color: theme.paper.navy,
   },
-  hint: {
-    textAlign: 'center',
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.meta,
+  time: {
+    fontSize: 11.5,
+    color: theme.paper.text.tertiary,
+  },
+  cardTitle: {
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 16,
+    lineHeight: 20,
+    color: theme.paper.text.primary,
+  },
+  cardBody: {
+    fontSize: 13,
     lineHeight: 18,
-  },
-  secondaryAction: {
-    textAlign: 'center',
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
+    color: theme.paper.text.secondary,
   },
 });

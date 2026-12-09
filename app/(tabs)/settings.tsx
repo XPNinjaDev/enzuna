@@ -1,13 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { usePostHog } from 'posthog-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { QuickActionButton } from '@/components/ui/Buttons';
-
-import { Card, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { NotificationTimeField } from '@/components/ui/NotificationTimeField';
-import { theme } from '@/constants/theme';
+import { Screen, ScreenHeader } from '@/components/ui/Screen';
+import { paperText, theme } from '@/constants/theme';
 import {
   getAnalyticsSharingEnabled,
   setAnalyticsSharingEnabled,
@@ -15,9 +15,10 @@ import {
 } from '@/lib/analytics/consent';
 import { identifyAfterOnboarding } from '@/lib/analytics/identify';
 import { captureInstallSource } from '@/lib/analytics/install-source';
-import { isSentryEnabled } from '@/lib/analytics/sentry-config';
 import { triggerTestCrash } from '@/lib/analytics/sentry';
+import { isSentryEnabled } from '@/lib/analytics/sentry-config';
 import { runExportFlow, runImportFlow } from '@/lib/backup/flow';
+import { PRIVACY_POLICY_URL } from '@/lib/constants/links';
 import {
   CHECK_IN_INTERVAL_OPTIONS,
   formatCheckInInterval,
@@ -29,6 +30,7 @@ import {
   type CheckInIntervalMonths,
   type NotificationTime,
 } from '@/lib/database';
+import { updatePendingCheckInSnoozes } from '@/lib/database/profiles';
 import {
   getScheduledNotificationCount,
   isExpoGo,
@@ -42,8 +44,6 @@ import {
   recoverNotificationPermission,
   type PermissionRecovery,
 } from '@/lib/permissions/recover';
-import { updatePendingCheckInSnoozes } from '@/lib/database/profiles';
-import { PRIVACY_POLICY_URL } from '@/lib/constants/links';
 import { resetOnboarding } from '@/lib/storage';
 
 type SettingRow = {
@@ -122,7 +122,8 @@ export default function SettingsScreen() {
     ]);
     const contactsGrantedNow = contacts === 'ready';
     const notificationsGrantedNow = notifications === 'ready';
-    const notificationsJustGranted = notificationsGrantedRef.current === false && notificationsGrantedNow;
+    const notificationsJustGranted =
+      notificationsGrantedRef.current === false && notificationsGrantedNow;
     notificationsGrantedRef.current = notificationsGrantedNow;
     setContactsStep(contacts);
     setNotificationsStep(notifications);
@@ -195,9 +196,7 @@ export default function SettingsScreen() {
   async function toggleSetting(key: string, enabled: boolean) {
     const db = await getDatabase();
     await db.runAsync('UPDATE app_settings SET value = ? WHERE key = ?', enabled ? '1' : '0', key);
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, enabled } : row)),
-    );
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, enabled } : row)));
     await rescheduleAllNotifications();
     const count = await getScheduledNotificationCount();
     setScheduledCount(count);
@@ -257,198 +256,237 @@ export default function SettingsScreen() {
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader title="Settings" />
+      <ScreenHeader subtitle="Preferences" title="Settings" compact />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
         {contactsGranted === false ? (
-          <Card>
-            <Text style={styles.cardTitle}>Contacts</Text>
-            <View style={styles.permissionCallout}>
-              <Text style={styles.permissionCalloutText}>
-                Enzuna needs your permission to read contacts on this phone.
-              </Text>
-              <QuickActionButton
-                label={permissionActionLabel(contactsStep, 'contacts')}
-                onPress={() => {
-                  void enableContacts();
-                }}
-              />
+          <View style={styles.section}>
+            <Text style={styles.sectionLabel}>Contacts</Text>
+            <View style={styles.groupCard}>
+              <View style={styles.calloutWrap}>
+                <View style={styles.permissionCallout}>
+                  <Text style={styles.permissionCalloutText}>
+                    Enzuna needs your permission to read contacts on this phone.
+                  </Text>
+                  <QuickActionButton
+                    label={permissionActionLabel(contactsStep, 'contacts')}
+                    onPress={() => {
+                      void enableContacts();
+                    }}
+                  />
+                </View>
+              </View>
             </View>
-          </Card>
+          </View>
         ) : null}
 
-        <Card>
-          <Text style={styles.cardTitle}>Notifications</Text>
-          {notificationsGranted === false ? (
-            <View style={styles.permissionCallout}>
-              <Text style={styles.permissionCalloutText}>
-                Enzuna needs your permission to send notifications.
-              </Text>
-              <QuickActionButton
-                label={permissionActionLabel(notificationsStep, 'notifications')}
-                onPress={() => {
-                  void enableNotifications();
-                }}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Notifications</Text>
+          <View style={styles.groupCard}>
+            {notificationsGranted === false ? (
+              <View style={[styles.calloutWrap, styles.rowBorder]}>
+                <View style={styles.permissionCallout}>
+                  <Text style={styles.permissionCalloutText}>
+                    Enzuna needs your permission to send notifications.
+                  </Text>
+                  <QuickActionButton
+                    label={permissionActionLabel(notificationsStep, 'notifications')}
+                    onPress={() => {
+                      void enableNotifications();
+                    }}
+                  />
+                </View>
+              </View>
+            ) : null}
+
+            <View style={[styles.settingRow, styles.rowBorder]}>
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Reminder time</Text>
+                <Text style={styles.settingSubtitle}>Delivered at this time on your phone.</Text>
+              </View>
+              <NotificationTimeField
+                hour={notificationTime.hour}
+                minute={notificationTime.minute}
+                onChange={updateNotificationTime}
               />
             </View>
-          ) : null}
-          <View style={styles.timeSetting}>
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Reminder time</Text>
-              <Text style={styles.timeSubtitle}>Delivered at this time on your phone.</Text>
-            </View>
-            <NotificationTimeField
-              hour={notificationTime.hour}
-              minute={notificationTime.minute}
-              onChange={updateNotificationTime}
-              style={styles.timeField}
-            />
+
+            {rows.map((row, index) => (
+              <View
+                key={row.key}
+                style={[styles.settingRow, index < rows.length - 1 && styles.rowBorder]}>
+                <View style={styles.settingCopy}>
+                  <Text style={styles.settingTitle}>{row.title}</Text>
+                  <Text style={styles.settingSubtitle}>{row.subtitle}</Text>
+                </View>
+                <Switch
+                  value={row.enabled}
+                  onValueChange={(value) => toggleSetting(row.key, value)}
+                  trackColor={{ false: theme.paper.switchTrackOff, true: theme.paper.navy }}
+                  thumbColor={theme.paper.surface}
+                />
+              </View>
+            ))}
           </View>
-          {rows.map((row, index) => (
-            <View
-              key={row.key}
-              style={[styles.settingRow, index < rows.length - 1 && styles.settingRowBorder]}>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Check-in interval</Text>
+          <View style={styles.groupCard}>
+            <Text style={styles.cardIntro}>
+              {formatCheckInInterval(checkInMonths)} without a meetup before a nudge appears.
+            </Text>
+            <View style={styles.intervalPills}>
+              {CHECK_IN_INTERVAL_OPTIONS.map((months) => {
+                const active = months === checkInMonths;
+                return (
+                  <Pressable
+                    key={months}
+                    onPress={() => updateCheckInInterval(months)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [
+                      styles.intervalPill,
+                      active && styles.intervalPillActive,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.intervalPillLabel,
+                        active && styles.intervalPillLabelActive,
+                      ]}>
+                      {months} mo
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Your data</Text>
+          <View style={styles.groupCard}>
+            <View style={[styles.copyBlock, styles.rowBorder]}>
+              <Text style={styles.backupCopy}>
+                Save a backup file you control. It stays on this device until you choose where to
+                send it.
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleExportNotebook}
+              disabled={backupBusy}
+              style={({ pressed }) => [
+                styles.linkRow,
+                styles.rowBorder,
+                pressed && styles.linkRowPressed,
+                backupBusy && styles.linkRowDisabled,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Export notebook">
               <View style={styles.settingCopy}>
-                <Text style={styles.settingTitle}>{row.title}</Text>
-                <Text style={styles.settingSubtitle}>{row.subtitle}</Text>
+                <Text style={styles.settingTitle}>Export notebook</Text>
+                <Text style={styles.settingSubtitle}>Save contacts and notes to a file.</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+            </Pressable>
+            <Pressable
+              onPress={handleImportNotebook}
+              disabled={backupBusy}
+              style={({ pressed }) => [
+                styles.linkRow,
+                pressed && styles.linkRowPressed,
+                backupBusy && styles.linkRowDisabled,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Import notebook">
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Import notebook</Text>
+                <Text style={styles.settingSubtitle}>
+                  Replace this device&apos;s notebook with a backup.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Feedback</Text>
+          <View style={styles.groupCard}>
+            <Pressable
+              onPress={() => router.push('/feedback')}
+              style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Send feedback">
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Send feedback</Text>
+                <Text style={styles.settingSubtitle}>
+                  Ideas, bugs, or anything that would make Enzuna gentler.
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>About &amp; privacy</Text>
+          <View style={styles.groupCard}>
+            <View style={[styles.copyBlock, styles.rowBorder]}>
+              <Text style={styles.privacyCopy}>
+                Your notebook stays on this device. No account, no ads. Contact and relationship
+                information is not uploaded by the core notebook features. If you export a backup,
+                you choose where that file goes.
+              </Text>
+              <Text style={styles.privacyNote}>
+                Enzuna collects anonymous usage statistics to improve the app (on by default; turn
+                off below). Production builds automatically send crash reports to help fix defects.
+                Feedback and online place search send data only when you use those features.
+              </Text>
+            </View>
+
+            <View style={[styles.settingRow, styles.rowBorder]}>
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Share anonymous usage statistics</Text>
+                <Text style={styles.settingSubtitle}>
+                  Screen views, feature usage, and install source such as a store or link campaign.
+                  No contact names, notes, or search queries.
+                </Text>
               </View>
               <Switch
-                value={row.enabled}
-                onValueChange={(value) => toggleSetting(row.key, value)}
-                trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
-                thumbColor={theme.colors.surface}
+                value={analyticsSharingEnabled}
+                onValueChange={toggleAnalyticsSharing}
+                trackColor={{ false: theme.paper.switchTrackOff, true: theme.paper.navy }}
+                thumbColor={theme.paper.surface}
               />
             </View>
-          ))}
-        </Card>
 
-        <Card>
-          <Text style={styles.cardTitle}>Check-in interval</Text>
-          <Text style={styles.settingSubtitle}>
-            {formatCheckInInterval(checkInMonths)} without a meetup before a nudge appears.
-          </Text>
-          <View style={styles.intervalPills}>
-            {CHECK_IN_INTERVAL_OPTIONS.map((months) => {
-              const active = months === checkInMonths;
-              return (
-                <Pressable
-                  key={months}
-                  onPress={() => updateCheckInInterval(months)}
-                  style={[styles.intervalPill, active && styles.intervalPillActive]}>
-                  <Text style={[styles.intervalPillLabel, active && styles.intervalPillLabelActive]}>
-                    {months} mo
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Card>
+            <Pressable
+              onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+              style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
+              accessibilityRole="link"
+              accessibilityLabel="Privacy policy">
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Privacy policy</Text>
+                <Text style={styles.settingSubtitle}>Full details at enzuna.app/privacy</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+            </Pressable>
 
-        <Card>
-          <Text style={styles.cardTitle}>Your data</Text>
-          <Text style={styles.backupCopy}>
-            Save a backup file you control. It stays on this device until you choose where to send
-            it.
-          </Text>
-          <Pressable
-            onPress={handleExportNotebook}
-            disabled={backupBusy}
-            style={({ pressed }) => [
-              styles.linkRow,
-              styles.linkRowBorder,
-              pressed && styles.linkRowPressed,
-              backupBusy && styles.linkRowDisabled,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Export notebook">
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Export notebook</Text>
-              <Text style={styles.linkSubtitle}>Save contacts and notes to a file.</Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
-          </Pressable>
-          <Pressable
-            onPress={handleImportNotebook}
-            disabled={backupBusy}
-            style={({ pressed }) => [
-              styles.linkRow,
-              pressed && styles.linkRowPressed,
-              backupBusy && styles.linkRowDisabled,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Import notebook">
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Import notebook</Text>
-              <Text style={styles.linkSubtitle}>Replace this device's notebook with a backup.</Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
-          </Pressable>
-        </Card>
-
-        <Card>
-          <Text style={styles.cardTitle}>Feedback</Text>
-          <Pressable
-            onPress={() => router.push('/feedback')}
-            style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Send feedback">
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Send feedback</Text>
-              <Text style={styles.linkSubtitle}>
-                Ideas, bugs, or anything that would make Enzuna gentler.
-              </Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
-          </Pressable>
-        </Card>
-
-        <Card>
-          <Text style={styles.cardTitle}>About & privacy</Text>
-          <Text style={styles.privacyCopy}>
-            Your notebook stays on this device. No account, no ads. Contact and relationship
-            information is not uploaded by the core notebook features. If you export a backup, you
-            choose where that file goes.
-          </Text>
-          <Text style={styles.privacyNote}>
-            Enzuna collects anonymous usage statistics to improve the app (on by default; turn off
-            below). Production builds automatically send crash reports to help fix defects. Feedback
-            and online place search send data only when you use those features.
-          </Text>
-          <View style={[styles.settingRow, styles.analyticsRow]}>
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Share anonymous usage statistics</Text>
-              <Text style={styles.analyticsSubtitle}>
-                Screen views, feature usage, and install source such as a store or link
-                campaign. No contact names, notes, or search queries.
-              </Text>
-            </View>
-            <Switch
-              value={analyticsSharingEnabled}
-              onValueChange={toggleAnalyticsSharing}
-              trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
-              thumbColor={theme.colors.surface}
-            />
-          </View>
-          <Pressable
-            onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
-            style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
-            accessibilityRole="link"
-            accessibilityLabel="Privacy policy">
-            <View style={styles.settingCopy}>
-              <Text style={styles.settingTitle}>Privacy policy</Text>
-              <Text style={styles.linkSubtitle}>Full details at enzuna.app/privacy</Text>
-            </View>
-            <Text style={styles.linkChevron}>›</Text>
-          </Pressable>
-          <View style={styles.pillRow}>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>Device only</Text>
-            </View>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>No sign-in</Text>
+            <View style={styles.pillStrip}>
+              <View style={styles.pill}>
+                <Text style={styles.pillText}>Device only</Text>
+              </View>
+              <View style={styles.pill}>
+                <Text style={styles.pillText}>No sign-in</Text>
+              </View>
             </View>
           </View>
-        </Card>
+        </View>
 
         <Text style={styles.footer}>Enzuna · v1.5</Text>
         {scheduledCount != null ? (
@@ -457,18 +495,19 @@ export default function SettingsScreen() {
           </Text>
         ) : null}
         {__DEV__ ? (
-          <>
-            <Text
-              style={styles.devAction}
-              onPress={() => resetOnboarding().then(() => router.replace('/onboarding/welcome'))}>
-              Reset onboarding (dev)
-            </Text>
+          <View style={styles.devActions}>
+            <Pressable
+              onPress={() => resetOnboarding().then(() => router.replace('/onboarding/welcome'))}
+              hitSlop={6}
+              accessibilityRole="button">
+              <Text style={styles.devAction}>Reset onboarding (dev)</Text>
+            </Pressable>
             {isSentryEnabled() ? (
-              <Text style={styles.devAction} onPress={triggerTestCrash}>
-                Send Sentry test crash
-              </Text>
+              <Pressable onPress={triggerTestCrash} hitSlop={6} accessibilityRole="button">
+                <Text style={styles.devAction}>Send Sentry test crash</Text>
+              </Pressable>
             ) : null}
-          </>
+          </View>
         ) : null}
       </ScrollView>
     </Screen>
@@ -477,179 +516,187 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
+    paddingTop: theme.spacing[1],
     paddingBottom: theme.spacing[8],
   },
-  cardTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[2],
+  section: {
+    marginHorizontal: theme.spacing[5],
+    marginBottom: theme.spacing[5],
+  },
+  sectionLabel: {
+    ...paperText.eyebrow,
+    paddingHorizontal: theme.spacing[1],
+    marginBottom: 8,
+  },
+  groupCard: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    overflow: 'hidden',
+  },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: theme.spacing[3],
+    paddingVertical: 13,
+    paddingHorizontal: theme.spacing[4],
     gap: theme.spacing[3],
   },
-  settingRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    paddingHorizontal: theme.spacing[4],
+    gap: theme.spacing[3],
+  },
+  linkRowPressed: {
+    backgroundColor: theme.paper.surfaceWarm,
+  },
+  linkRowDisabled: {
+    opacity: 0.5,
   },
   settingCopy: {
     flex: 1,
     gap: 2,
   },
   settingTitle: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
+    color: theme.paper.text.primary,
+    lineHeight: 20,
   },
   settingSubtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing[3],
+    fontSize: 12.5,
+    color: theme.paper.text.secondary,
+    lineHeight: 18,
   },
-  backupCopy: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    lineHeight: 20,
-    marginBottom: theme.spacing[3],
+  calloutWrap: {
+    padding: theme.spacing[3],
   },
   permissionCallout: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
     borderRadius: theme.radius.lg,
     padding: theme.spacing[3],
     gap: theme.spacing[3],
-    marginBottom: theme.spacing[4],
   },
   permissionCalloutText: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.primary,
+    fontSize: 14,
+    color: theme.paper.text.primary,
     lineHeight: 20,
   },
-  timeSetting: {
-    paddingBottom: theme.spacing[3],
-    marginBottom: theme.spacing[1],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    gap: theme.spacing[2],
-  },
-  timeSubtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-  },
-  timeField: {
-    marginTop: theme.spacing[1],
+  cardIntro: {
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    lineHeight: 19,
+    paddingHorizontal: theme.spacing[4],
+    paddingTop: 13,
+    paddingBottom: 2,
   },
   intervalPills: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 14,
   },
   intervalPill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: theme.spacing[3],
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surfaceWarm,
     paddingVertical: 8,
+    paddingHorizontal: 2,
   },
   intervalPillActive: {
-    backgroundColor: theme.colors.accentSoft,
-    borderColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.navy,
+    borderColor: theme.paper.navy,
   },
   intervalPillLabel: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 12.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
   },
   intervalPillLabelActive: {
-    color: theme.colors.accent,
+    color: theme.paper.onAccent,
+    fontWeight: theme.font.weights.semibold,
+  },
+  copyBlock: {
+    paddingHorizontal: theme.spacing[4],
+    paddingVertical: 14,
+    gap: theme.spacing[2],
+  },
+  backupCopy: {
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    lineHeight: 19,
   },
   privacyCopy: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 22,
-    marginBottom: theme.spacing[3],
+    fontSize: 14,
+    color: theme.paper.text.secondary,
+    lineHeight: 21,
   },
   privacyNote: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
-    lineHeight: 20,
-    marginBottom: theme.spacing[3],
+    fontSize: 12.5,
+    color: theme.paper.text.tertiary,
+    lineHeight: 18,
   },
-  analyticsRow: {
-    marginBottom: theme.spacing[3],
-    paddingBottom: theme.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  analyticsSubtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    lineHeight: 20,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[3],
-    paddingVertical: theme.spacing[1],
-  },
-  linkRowBorder: {
-    paddingBottom: theme.spacing[3],
-    marginBottom: theme.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  linkRowPressed: {
-    opacity: 0.85,
-  },
-  linkRowDisabled: {
-    opacity: 0.5,
-  },
-  linkSubtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    marginTop: 2,
-  },
-  linkChevron: {
-    fontSize: 22,
-    color: theme.colors.text.tertiary,
-    lineHeight: 24,
-  },
-  pillRow: {
+  pillStrip: {
+    backgroundColor: theme.paper.surfaceWarm,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.hairline,
+    paddingVertical: 11,
+    paddingHorizontal: theme.spacing[4],
     flexDirection: 'row',
     gap: theme.spacing[2],
   },
   pill: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
     borderRadius: theme.radius.full,
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
   pillText: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 12,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   footer: {
     textAlign: 'center',
-    marginTop: theme.spacing[4],
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
+    marginTop: theme.spacing[1],
+    fontSize: 13,
+    color: theme.paper.text.tertiary,
   },
   scheduledCount: {
     textAlign: 'center',
     marginTop: theme.spacing[1],
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.tertiary,
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
+  },
+  devActions: {
+    marginTop: theme.spacing[3],
+    alignItems: 'center',
+    gap: theme.spacing[2],
   },
   devAction: {
     textAlign: 'center',
-    marginTop: theme.spacing[2],
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.tertiary,
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
+    paddingVertical: 2,
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

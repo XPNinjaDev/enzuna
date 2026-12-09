@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/ui/Avatar';
 import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
 import { theme } from '@/constants/theme';
 
@@ -21,6 +20,7 @@ type CompletedFollowUpListProps = {
   onReopen: (item: CompletedFollowUpListItem) => void;
   expandedId?: string | null;
   renderExpanded?: (item: CompletedFollowUpListItem) => ReactNode;
+  hideContactName?: boolean;
 };
 
 export function CompletedFollowUpList({
@@ -29,6 +29,7 @@ export function CompletedFollowUpList({
   onReopen,
   expandedId,
   renderExpanded,
+  hideContactName = false,
 }: CompletedFollowUpListProps) {
   return (
     <View style={styles.rowList}>
@@ -41,6 +42,12 @@ export function CompletedFollowUpList({
               <View style={styles.expandedWrap}>{renderExpanded(item)}</View>
             ) : (
               <View style={styles.completedRow}>
+                <FollowUpDoneToggle
+                  completed
+                  size="sm"
+                  onToggle={() => onReopen(item)}
+                  accessibilityLabel={`Undo follow-up for ${item.displayName}`}
+                />
                 <Pressable
                   style={({ pressed }) => [
                     styles.completedRowMain,
@@ -50,29 +57,28 @@ export function CompletedFollowUpList({
                   disabled={!onOpen}
                   accessibilityRole={onOpen ? 'button' : undefined}
                   accessibilityLabel={onOpen ? `Open follow-up ${item.label}` : undefined}>
-                  <Avatar
-                    name={item.displayName}
-                    firstName={item.firstName}
-                    middleName={item.middleName}
-                    lastName={item.lastName}
-                    size="md"
-                  />
-                  <View style={styles.rowText}>
-                    <Text style={styles.completedRowName}>{item.displayName}</Text>
-                    <Text style={styles.completedRowMeta}>
-                      {(() => {
-                        const suffix =
-                          item.completedLabel === undefined ? 'Done today' : item.completedLabel;
-                        return suffix ? `${item.label} · ${suffix}` : item.label;
-                      })()}
+                  {hideContactName ? (
+                    <Text style={styles.completedInline} numberOfLines={2}>
+                      <Text style={styles.completedLabelText}>{item.label}</Text>
+                      {item.completedLabel ? (
+                        <Text style={styles.completedMetaText}>{` · ${item.completedLabel}`}</Text>
+                      ) : null}
                     </Text>
-                  </View>
+                  ) : (
+                    <Text style={styles.completedInline} numberOfLines={2}>
+                      <Text style={styles.completedName}>{item.displayName}</Text>
+                      <Text style={styles.completedMetaText}>{` · ${item.label}`}</Text>
+                    </Text>
+                  )}
                 </Pressable>
-                <FollowUpDoneToggle
-                  completed
-                  onToggle={() => onReopen(item)}
+                <Pressable
+                  onPress={() => onReopen(item)}
+                  hitSlop={8}
+                  accessibilityRole="button"
                   accessibilityLabel={`Undo follow-up for ${item.displayName}`}
-                />
+                  style={({ pressed }) => [styles.undoButton, pressed && styles.completedRowMainPressed]}>
+                  <Text style={styles.undoLabel}>Undo</Text>
+                </Pressable>
               </View>
             )}
           </View>
@@ -83,46 +89,49 @@ export function CompletedFollowUpList({
 }
 
 const styles = StyleSheet.create({
-  rowList: {
-    marginHorizontal: -theme.spacing[1],
-  },
+  rowList: {},
   rowDivider: {
     height: 1,
-    backgroundColor: theme.colors.border,
-    marginLeft: 56,
+    backgroundColor: theme.paper.hairline,
   },
   completedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[2],
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[1],
-    opacity: 0.75,
+    gap: 10,
+    paddingVertical: 8,
   },
   completedRowMain: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
+    minWidth: 0,
   },
   completedRowMainPressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   expandedWrap: {
-    paddingHorizontal: theme.spacing[1],
     paddingVertical: theme.spacing[1],
   },
-  completedRowName: {
-    fontSize: theme.font.sizes.body,
+  completedInline: {
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: theme.paper.text.secondary,
+  },
+  completedName: {
+    fontFamily: theme.font.serifSemibold,
+    color: theme.paper.text.primary,
+  },
+  completedLabelText: {
+    color: theme.paper.text.secondary,
+  },
+  completedMetaText: {
+    color: theme.paper.text.secondary,
+  },
+  undoButton: {
+    paddingVertical: 4,
+    paddingLeft: 6,
+  },
+  undoLabel: {
+    fontSize: 12.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
-  },
-  completedRowMeta: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
-  },
-  rowText: {
-    flex: 1,
-    gap: 4,
+    color: theme.paper.navy,
   },
 });

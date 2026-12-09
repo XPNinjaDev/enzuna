@@ -66,13 +66,13 @@ export function NotificationTimeField({
   return (
     <View style={style}>
       <Pressable
-        style={styles.control}
+        style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
         onPress={openPicker}
+        hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel="Pick reminder time">
-        <Ionicons name="time-outline" size={18} color={theme.colors.accent} />
+        <Ionicons name="time-outline" size={14} color={theme.paper.navy} />
         <Text style={styles.controlText}>{formatNotificationTime(hour, minute)}</Text>
-        <Ionicons name="chevron-forward" size={16} color={theme.colors.text.tertiary} />
       </Pressable>
 
       {open && Platform.OS === 'android' ? (
@@ -87,20 +87,24 @@ export function NotificationTimeField({
 
       {open && Platform.OS === 'ios' ? (
         <BottomSheet visible onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
-              <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Reminder time</Text>
-                <Pressable onPress={() => applyTime(draft)}>
-                  <Text style={styles.doneLabel}>Done</Text>
-                </Pressable>
-              </View>
-              <DateTimePicker
-                value={draft}
-                mode="time"
-                is24Hour
-                display="spinner"
-                onChange={handleChange}
-                themeVariant="light"
-              />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Reminder time</Text>
+            <Pressable
+              onPress={() => applyTime(draft)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Done">
+              <Text style={styles.doneLabel}>Done</Text>
+            </Pressable>
+          </View>
+          <DateTimePicker
+            value={draft}
+            mode="time"
+            is24Hour
+            display="spinner"
+            onChange={handleChange}
+            themeVariant="light"
+          />
         </BottomSheet>
       ) : null}
     </View>
@@ -111,28 +115,31 @@ const styles = StyleSheet.create({
   control: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[2],
-    backgroundColor: theme.colors.background,
+    gap: 5,
+    backgroundColor: theme.paper.pillNeutral,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    minHeight: 44,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    minHeight: 34,
+  },
+  controlPressed: {
+    opacity: 0.72,
   },
   controlText: {
-    flex: 1,
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.paper.navy,
   },
   fallbackText: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.paper.navy,
   },
   sheet: {
-    paddingTop: theme.spacing[4],
-    paddingHorizontal: theme.spacing[4],
+    paddingTop: theme.spacing[2],
+    paddingHorizontal: theme.spacing[5],
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -141,13 +148,13 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[2],
   },
   sheetTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 20,
+    color: theme.paper.text.primary,
   },
   doneLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
 });

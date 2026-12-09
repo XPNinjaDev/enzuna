@@ -194,10 +194,10 @@ const styles = StyleSheet.create({
   },
   wheelItemText: {
     fontSize: theme.font.sizes.body,
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
   },
   wheelItemTextSelected: {
-    color: theme.colors.text.primary,
+    color: theme.paper.text.primary,
     fontWeight: theme.font.weights.semibold,
   },
   selectionOverlay: {
@@ -210,6 +210,6 @@ const styles = StyleSheet.create({
     height: ITEM_HEIGHT,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.border,
+    borderColor: theme.paper.border,
   },
 });

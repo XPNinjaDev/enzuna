@@ -6,14 +6,15 @@ import { profileListChips, type ContactListSummary } from '@/lib/database/contac
 type ProfileListChipsProps = {
   lists: ContactListSummary[];
   onPress: () => void;
+  centered?: boolean;
 };
 
-export function ProfileListChips({ lists, onPress }: ProfileListChipsProps) {
+export function ProfileListChips({ lists, onPress, centered = false }: ProfileListChipsProps) {
   if (lists.length === 0) {
     return (
       <Pressable
         onPress={onPress}
-        style={styles.addChip}
+        style={[styles.addChip, centered && styles.addChipCentered]}
         accessibilityRole="button"
         accessibilityLabel="Add to list">
         <Text style={styles.addLabel}>+ Add to list</Text>
@@ -23,7 +24,7 @@ export function ProfileListChips({ lists, onPress }: ProfileListChipsProps) {
 
   const { visible, overflow } = profileListChips(lists);
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, centered && styles.rowCentered]}>
       {visible.map((list) => (
         <Pressable
           key={list.id}
@@ -53,38 +54,46 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: theme.spacing[2],
-    marginTop: theme.spacing[1],
+    gap: 6,
+    marginTop: 8,
+  },
+  rowCentered: {
+    justifyContent: 'center',
   },
   chip: {
-    maxWidth: 120,
-    minHeight: 28,
+    maxWidth: 140,
+    minHeight: 26,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.accentSoft,
-    paddingHorizontal: theme.spacing[2],
+    backgroundColor: theme.paper.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipLabel: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 12,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   addChip: {
     alignSelf: 'flex-start',
-    minHeight: 28,
-    marginTop: theme.spacing[1],
+    minHeight: 26,
+    marginTop: 8,
     borderRadius: theme.radius.full,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: theme.colors.border,
-    paddingHorizontal: theme.spacing[2],
+    borderColor: theme.paper.dashedBorder,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  addChipCentered: {
+    alignSelf: 'center',
+  },
   addLabel: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 12,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.navy,
   },
 });

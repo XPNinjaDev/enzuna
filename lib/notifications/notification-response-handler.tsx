@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 
 import { trackReturnNotificationOpened, type ReturnNotificationKind } from '@/lib/analytics/events';
 import { startReturnGuide } from '@/lib/notifications/return-guide';
@@ -16,6 +17,11 @@ function isReturnPayload(data: unknown): data is ReturnNotificationPayload {
  * Reminder taps open Today or the return destination.
  */
 export function NotificationResponseHandler() {
+  if (Platform.OS === 'web') return null;
+  return <NativeNotificationResponseHandler />;
+}
+
+function NativeNotificationResponseHandler() {
   const router = useRouter();
   const routerRef = useRef(router);
   routerRef.current = router;

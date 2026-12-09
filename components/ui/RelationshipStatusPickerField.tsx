@@ -84,7 +84,7 @@ export function RelationshipStatusPickerField({
         <Text style={[styles.controlText, !controlLabel && styles.placeholder]}>
           {controlLabel ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.colors.text.tertiary} />
+        <Ionicons name="chevron-down" size={16} color={theme.paper.text.tertiary} />
       </Pressable>
 
       {otherSelected ? (
@@ -99,7 +99,7 @@ export function RelationshipStatusPickerField({
             onCommit?.(isPresetRelationshipStatus(value) ? '' : (value ?? ''));
           }}
           placeholder="Describe relationship status"
-          placeholderTextColor={theme.colors.text.tertiary}
+          placeholderTextColor={theme.paper.text.tertiary}
           style={styles.otherInput}
           autoCapitalize="words"
           autoCorrect={false}
@@ -151,41 +151,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing[2],
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    minHeight: 44,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 40,
   },
   controlText: {
     flex: 1,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
   },
   placeholder: {
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
   },
   otherInput: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
   },
   sheet: {
     maxHeight: '75%',
-    paddingTop: theme.spacing[4],
   },
   sheetTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    paddingHorizontal: theme.spacing[4],
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 20,
+    color: theme.paper.text.primary,
+    paddingHorizontal: 22,
     marginBottom: theme.spacing[2],
   },
   optionList: {
@@ -194,31 +193,31 @@ const styles = StyleSheet.create({
   },
   sheetFooter: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    borderTopColor: theme.paper.hairline,
     paddingTop: theme.spacing[3],
   },
   option: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
+    paddingHorizontal: 22,
+    paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: theme.paper.hairline,
   },
   optionSelected: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
   },
   optionText: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   optionTextSelected: {
-    color: theme.colors.accent,
+    color: theme.paper.navy,
     fontWeight: theme.font.weights.medium,
   },
   clearOption: {
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
   },
   clearOptionText: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
+    fontSize: 13,
+    color: theme.paper.text.tertiary,
   },
 });

@@ -1,48 +1,42 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { theme } from '@/constants/theme';
-
-/** Uniform width for Mark done, Later, and Undo row pills. */
-export const FOLLOW_UP_PILL_WIDTH = 104;
-
-export const followUpPillBase = {
-  width: FOLLOW_UP_PILL_WIDTH,
-  minHeight: 32,
-  paddingHorizontal: 10,
-  paddingVertical: 6,
-  borderRadius: theme.radius.md,
-  alignItems: 'center' as const,
-  justifyContent: 'center' as const,
-};
 
 type FollowUpDoneToggleProps = {
   completed: boolean;
   onToggle: () => void;
   accessibilityLabel?: string;
+  size?: 'sm' | 'md';
 };
 
 export function FollowUpDoneToggle({
   completed,
   onToggle,
   accessibilityLabel,
+  size = 'md',
 }: FollowUpDoneToggleProps) {
+  const dimension = size === 'sm' ? 18 : 22;
+  const iconSize = size === 'sm' ? 11 : 13;
+
   return (
     <Pressable
       onPress={onToggle}
-      hitSlop={8}
+      hitSlop={10}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: completed }}
       accessibilityLabel={
         accessibilityLabel ?? (completed ? 'Undo follow-up' : 'Mark follow-up as done')
       }
       style={({ pressed }) => [
-        followUpPillBase,
-        completed ? styles.laterPill : styles.markDonePill,
+        styles.ring,
+        { width: dimension, height: dimension, borderRadius: dimension / 2 },
+        completed ? styles.ringDone : styles.ringOpen,
         pressed && styles.pressed,
       ]}>
-      <Text style={[styles.label, completed ? styles.laterLabel : styles.markDoneLabel]}>
-        {completed ? 'Undo' : 'Mark done'}
-      </Text>
+      {completed ? (
+        <Ionicons name="checkmark" size={iconSize} color={theme.paper.sage} />
+      ) : null}
     </Pressable>
   );
 }
@@ -59,32 +53,37 @@ export function FollowUpLaterButton({ onPress, accessibilityLabel }: FollowUpLat
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? 'Later'}
-      style={({ pressed }) => [followUpPillBase, styles.laterPill, pressed && styles.pressed]}>
-      <Text style={styles.laterLabel}>Later</Text>
+      style={({ pressed }) => [styles.laterIconButton, pressed && styles.pressed]}>
+      <Ionicons name="time-outline" size={18} color={theme.paper.text.tertiary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  markDonePill: {
-    backgroundColor: theme.colors.accent,
+  ring: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
-  laterPill: {
-    backgroundColor: theme.colors.dismissSoft,
+  ringOpen: {
+    borderWidth: 1.75,
+    borderColor: theme.paper.navy,
+    backgroundColor: 'transparent',
   },
-  label: {
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
+  ringDone: {
+    borderWidth: 1.5,
+    borderColor: theme.paper.sage,
+    backgroundColor: theme.paper.sageSoft,
   },
-  markDoneLabel: {
-    color: theme.colors.onAccent,
-  },
-  laterLabel: {
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.dismiss,
+  laterIconButton: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
 });

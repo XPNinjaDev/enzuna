@@ -4,14 +4,17 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/constants/theme';
 import { getContactInitials } from '@/lib/utils/contact-initials';
 
-const AVATAR_TINTS = ['#D8E4F0', '#E8EEF5', '#EDEAE2', '#F4ECDD', '#DDE8E0'];
-
-export function getAvatarTint(seed: string): string {
+export function getAvatarPalette(seed: string): { bg: string; fg: string } {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = seed.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return AVATAR_TINTS[Math.abs(hash) % AVATAR_TINTS.length];
+  const palettes = theme.paper.avatarTints;
+  return palettes[Math.abs(hash) % palettes.length];
+}
+
+export function getAvatarTint(seed: string): string {
+  return getAvatarPalette(seed).bg;
 }
 
 type AvatarProps = {
@@ -24,8 +27,8 @@ type AvatarProps = {
   size?: 'sm' | 'md' | 'lg' | 'profile' | 'xl';
 };
 
-const SIZES = { sm: 36, md: 44, lg: 56, profile: 64, xl: 80 } as const;
-const FONT_SIZES = { sm: 13, md: 15, lg: 18, profile: 19, xl: 24 } as const;
+const SIZES = { sm: 36, md: 40, lg: 54, profile: 68, xl: 80 } as const;
+const FONT_SIZES = { sm: 12, md: 13, lg: 18, profile: 24, xl: 26 } as const;
 
 function InitialsAvatar({
   initials,
@@ -38,6 +41,9 @@ function InitialsAvatar({
   size: keyof typeof SIZES;
   dimension: number;
 }) {
+  const palette = getAvatarPalette(seed);
+  const useSerif = size === 'lg' || size === 'profile' || size === 'xl';
+
   return (
     <View
       style={[
@@ -46,10 +52,16 @@ function InitialsAvatar({
           width: dimension,
           height: dimension,
           borderRadius: dimension / 2,
-          backgroundColor: getAvatarTint(seed),
+          backgroundColor: palette.bg,
         },
       ]}>
-      <Text style={[styles.initials, { fontSize: FONT_SIZES[size] }]}>{initials}</Text>
+      <Text
+        style={[
+          useSerif ? styles.initialsSerif : styles.initialsSans,
+          { fontSize: FONT_SIZES[size], color: palette.fg },
+        ]}>
+        {initials}
+      </Text>
     </View>
   );
 }
@@ -98,9 +110,13 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  initials: {
-    color: theme.colors.text.primary,
-    fontWeight: theme.font.weights.medium,
+  initialsSans: {
+    fontWeight: theme.font.weights.semibold,
+    letterSpacing: 0.3,
+  },
+  initialsSerif: {
+    fontFamily: theme.font.serifSemibold,
   },
 });

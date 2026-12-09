@@ -1,24 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { OnboardingSecondaryAction, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { QuickActionButton } from '@/components/ui/Buttons';
-import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { runImportFlow } from '@/lib/backup/flow';
-import { stageOnboardingDestination } from '@/lib/onboarding';
 
-function ProgressDots({ step }: { step: number }) {
+const ENZUNA_ICON = require('@/assets/images/icon.png');
+
+function BrandMark() {
   return (
-    <View style={styles.dots}>
-      {[0, 1, 2, 3].map((index) => (
-        <View
-          key={index}
-          style={[styles.dot, index === step ? styles.dotActive : styles.dotInactive]}
-        />
-      ))}
+    <View style={styles.brandMarkShadow}>
+      <Image
+        source={ENZUNA_ICON}
+        style={styles.brandMark}
+        resizeMode="cover"
+        accessibilityLabel="Enzuna"
+      />
     </View>
   );
 }
@@ -28,138 +29,117 @@ export default function WelcomeOnboardingScreen() {
   const [restoreBusy, setRestoreBusy] = useState(false);
   useTrackOnboardingStep('welcome');
 
+  function goToContacts() {
+    router.push('/onboarding/contacts');
+  }
+
   async function handleRestoreFromBackup() {
     if (restoreBusy) return;
     setRestoreBusy(true);
     try {
       const restored = await runImportFlow();
-      if (restored) {
-        router.push('/onboarding/contacts');
-      }
+      if (restored) goToContacts();
     } finally {
       setRestoreBusy(false);
     }
   }
 
   return (
-    <Screen>
-      <View style={styles.topRow}>
-        <ProgressDots step={0} />
-        <Pressable
-          onPress={() => {
-            void stageOnboardingDestination('/(tabs)').then(() =>
-              router.push('/onboarding/notifications'),
-            );
-          }}>
-          <Text style={styles.skip}>Skip</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.iconTile}>
-          <Ionicons name="book-outline" size={28} color={theme.colors.accent} />
+    <OnboardingStep
+      step={0}
+      headerVisual={<BrandMark />}
+      eyebrow="Welcome to Enzuna"
+      headline="Remember what matters about the people you care about."
+      body="A quiet, private notebook for the friends you don't see every day. Notes, life details, and gentle reminders, nothing more."
+      onSkip={goToContacts}
+      preview={
+        <View style={styles.featureList}>
+          <View style={[styles.featureRow, styles.featureRowDivider]}>
+            <Ionicons
+              name="lock-closed-outline"
+              size={17}
+              color={theme.paper.navy}
+              style={styles.featureIcon}
+            />
+            <Text style={styles.featureText}>
+              <Text style={styles.featureLead}>Stays on your phone. </Text>
+              No account, no cloud sync, no ads.
+            </Text>
+          </View>
+          <View style={styles.featureRow}>
+            <Ionicons
+              name="time-outline"
+              size={17}
+              color={theme.paper.navy}
+              style={styles.featureIcon}
+            />
+            <Text style={styles.featureText}>
+              <Text style={styles.featureLead}>Gentle nudges only. </Text>
+              Birthdays, follow-ups, and check-ins at your pace.
+            </Text>
+          </View>
         </View>
-        <Text style={styles.eyebrow}>Welcome</Text>
-        <Text style={styles.headline}>Remember what matters about people you care about.</Text>
-        <Text style={styles.body}>
-          A quiet, private notebook for the friends you don't see often. Notes, life details, and
-          gentle reminders, nothing more.
-        </Text>
-      </View>
-
-      <View style={styles.actions}>
-        <QuickActionButton label="Continue" onPress={() => router.push('/onboarding/contacts')} />
-        <Pressable onPress={handleRestoreFromBackup} disabled={restoreBusy}>
-          <Text style={[styles.secondaryAction, restoreBusy && styles.secondaryActionDisabled]}>
-            Restore from backup
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            void stageOnboardingDestination('/(tabs)').then(() =>
-              router.push('/onboarding/notifications'),
-            );
-          }}>
-          <Text style={styles.secondaryAction}>Not now</Text>
-        </Pressable>
-      </View>
-    </Screen>
+      }
+      actions={
+        <>
+          <QuickActionButton label="Continue" onPress={goToContacts} />
+          <OnboardingSecondaryAction
+            label="Restore from backup"
+            variant="accent"
+            onPress={() => {
+              void handleRestoreFromBackup();
+            }}
+            disabled={restoreBusy}
+          />
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[2],
-  },
-  dots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  dot: {
-    height: 6,
-    borderRadius: theme.radius.full,
-  },
-  dotActive: {
-    width: 24,
-    backgroundColor: theme.colors.accent,
-  },
-  dotInactive: {
-    width: 6,
-    backgroundColor: theme.colors.border,
-  },
-  skip: {
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[8],
-    gap: theme.spacing[3],
-  },
-  iconTile: {
-    width: 72,
-    height: 72,
+  brandMarkShadow: {
+    width: 64,
+    height: 64,
     borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: theme.spacing[2],
+    backgroundColor: theme.paper.brandNavy,
+    shadowColor: theme.paper.brandNavy,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 4,
   },
-  eyebrow: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+  brandMark: {
+    width: 64,
+    height: 64,
+    borderRadius: theme.radius.xl,
   },
-  headline: {
-    fontSize: theme.font.sizes.display,
+  featureList: {
+    marginTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.border,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 13,
+  },
+  featureRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
+  },
+  featureIcon: {
+    marginTop: 2,
+  },
+  featureText: {
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: theme.paper.text.secondary,
+  },
+  featureLead: {
+    color: theme.paper.text.primary,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    lineHeight: 34,
-  },
-  body: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 24,
-  },
-  actions: {
-    paddingHorizontal: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
-    gap: theme.spacing[3],
-  },
-  secondaryAction: {
-    textAlign: 'center',
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
-  },
-  secondaryActionDisabled: {
-    opacity: 0.5,
   },
 });

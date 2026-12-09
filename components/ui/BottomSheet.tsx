@@ -31,6 +31,7 @@ type BottomSheetProps = {
   /** Lift the sheet above an open keyboard; nav-bar inset is skipped while keyboard is visible. */
   keyboardHeight?: number;
   sheetStyle?: StyleProp<ViewStyle>;
+  hideHandle?: boolean;
 };
 
 export function BottomSheet({
@@ -40,6 +41,7 @@ export function BottomSheet({
   animationType = 'fade',
   keyboardHeight = 0,
   sheetStyle,
+  hideHandle = false,
 }: BottomSheetProps) {
   const { backdropPaddingBottom, sheetPaddingBottom } = useBottomSheetInsets(keyboardHeight);
 
@@ -53,6 +55,7 @@ export function BottomSheet({
         ]}>
         <Pressable style={styles.dismissArea} onPress={onClose} accessibilityRole="button" />
         <View style={[styles.sheet, { paddingBottom: sheetPaddingBottom }, sheetStyle]}>
+          {!hideHandle ? <View style={styles.handle} /> : null}
           {children}
         </View>
       </View>
@@ -63,15 +66,24 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(23, 24, 28, 0.34)',
     justifyContent: 'flex-end',
   },
   dismissArea: {
     flex: 1,
   },
   sheet: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.paper.background,
     borderTopLeftRadius: theme.radius['2xl'],
     borderTopRightRadius: theme.radius['2xl'],
+    paddingTop: 10,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.handle,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
 });

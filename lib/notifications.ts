@@ -11,7 +11,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
     const { status } = await Notifications.requestPermissionsAsync();
     const granted = status === 'granted';
     if (granted) {
-      await rescheduleAllNotifications();
+      rescheduleNotificationsInBackground();
     }
     return granted;
   } catch (error) {
@@ -43,6 +43,11 @@ export { isExpoGo, hasNotificationPermission } from '@/lib/notifications/core';
 export { rescheduleAllNotifications, getScheduledNotificationCount } from '@/lib/notifications/scheduler';
 export type { NotificationPayload } from '@/lib/notifications/scheduler';
 
+let rescheduleChain: Promise<void> = Promise.resolve();
+
 export function rescheduleNotificationsInBackground(): void {
-  rescheduleAllNotifications().catch(console.error);
+  rescheduleChain = rescheduleChain
+    .catch(() => undefined)
+    .then(() => rescheduleAllNotifications())
+    .catch(console.error);
 }

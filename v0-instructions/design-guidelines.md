@@ -1,5 +1,7 @@
 # Design Guidelines — Personal CRM
 
+> Historical prototype notes. Editorial Paper is the current design (`design/editorial-paper/`). A frozen copy is in `design/archive/2026-12-slate-notebook/`.
+
 ## Core Idea
 
 Design emotion first. This app holds private memories about real people — it should feel like opening a trusted notebook, not a productivity dashboard.

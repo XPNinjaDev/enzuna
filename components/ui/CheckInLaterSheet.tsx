@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/ui/Avatar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 
@@ -7,6 +9,9 @@ type CheckInLaterSheetProps = {
   visible: boolean;
   displayName: string;
   firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  subtitle?: string;
   intervalMonths: number;
   onSnooze: () => void;
   onMute: () => void;
@@ -19,10 +24,20 @@ function snoozeLabel(intervalMonths: number): string {
     : `Remind me in ${intervalMonths} months`;
 }
 
+function snoozeSubLabel(intervalMonths: number): string {
+  const target = new Date();
+  target.setMonth(target.getMonth() + intervalMonths);
+  const month = target.toLocaleDateString(undefined, { month: 'long' });
+  return `Snooze until ${month}`;
+}
+
 export function CheckInLaterSheet({
   visible,
   displayName,
   firstName,
+  middleName,
+  lastName,
+  subtitle,
   intervalMonths,
   onSnooze,
   onMute,
@@ -32,30 +47,61 @@ export function CheckInLaterSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onCancel} sheetStyle={styles.sheet}>
-      <Text style={styles.title}>{displayName}</Text>
-      <Text style={styles.subtitle}>What would you like to do?</Text>
-
-      <Pressable
-        onPress={onSnooze}
-        style={styles.optionButton}
-        accessibilityRole="button"
-        accessibilityLabel={snoozeLabel(intervalMonths)}>
-        <Text style={styles.optionLabel}>{snoozeLabel(intervalMonths)}</Text>
-      </Pressable>
-
-      <Pressable
-        onPress={onMute}
-        style={[styles.optionButton, styles.optionButtonMuted]}
-        accessibilityRole="button"
-        accessibilityLabel={`Don't remind me about ${shortName}`}>
-        <Text style={[styles.optionLabel, styles.optionLabelMuted]}>
-          {`Don't remind me about ${shortName}`}
+      <View style={styles.header}>
+        {displayName ? (
+          <View style={styles.avatarWrap}>
+            <Avatar
+              name={displayName}
+              firstName={firstName}
+              middleName={middleName}
+              lastName={lastName}
+              size="md"
+            />
+          </View>
+        ) : null}
+        <Text style={styles.title}>{displayName}</Text>
+        <Text style={styles.subtitle}>
+          {subtitle ? `${subtitle} · No rush.` : 'No rush. Hide for a while or pause nudges.'}
         </Text>
-      </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Pressable
+          onPress={onSnooze}
+          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={snoozeLabel(intervalMonths)}>
+          <View style={[styles.iconCircle, styles.iconNavy]}>
+            <Ionicons name="time-outline" size={17} color={theme.paper.navy} />
+          </View>
+          <View style={styles.actionText}>
+            <Text style={styles.actionTitle}>{snoozeLabel(intervalMonths)}</Text>
+            <Text style={styles.actionSub}>{snoozeSubLabel(intervalMonths)}</Text>
+          </View>
+        </Pressable>
+
+        <View style={styles.divider} />
+
+        <Pressable
+          onPress={onMute}
+          style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`Don't remind me about ${shortName}`}>
+          <View style={[styles.iconCircle, styles.iconClay]}>
+            <Ionicons name="notifications-off-outline" size={17} color={theme.paper.clay} />
+          </View>
+          <View style={styles.actionText}>
+            <Text style={[styles.actionTitle, styles.actionTitleClay]}>
+              {`Don't remind me about ${shortName}`}
+            </Text>
+            <Text style={styles.actionSub}>You can turn nudges back on anytime</Text>
+          </View>
+        </Pressable>
+      </View>
 
       <Pressable
         onPress={onCancel}
-        style={styles.cancelButton}
+        style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel="Cancel">
         <Text style={styles.cancelLabel}>Cancel</Text>
@@ -66,47 +112,91 @@ export function CheckInLaterSheet({
 
 const styles = StyleSheet.create({
   sheet: {
-    paddingTop: theme.spacing[5],
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[3],
+    paddingHorizontal: 22,
+  },
+  header: {
+    alignItems: 'center',
+  },
+  avatarWrap: {
+    marginBottom: 10,
   },
   title: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 21,
+    color: theme.paper.text.primary,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.secondary,
+    fontSize: 13.5,
+    color: theme.paper.text.secondary,
     textAlign: 'center',
-    marginBottom: theme.spacing[1],
+    marginTop: 3,
   },
-  optionButton: {
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.accentSoft,
-    paddingVertical: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginTop: 16,
+  },
+  actionRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 13,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
   },
-  optionButtonMuted: {
-    backgroundColor: theme.colors.dismissSoft,
+  divider: {
+    height: 1,
+    backgroundColor: theme.paper.hairline,
   },
-  optionLabel: {
-    fontSize: theme.font.sizes.body,
+  iconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: theme.radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  iconNavy: {
+    backgroundColor: theme.paper.accentSoft,
+  },
+  iconClay: {
+    backgroundColor: theme.paper.claySoft,
+  },
+  actionText: {
+    flex: 1,
+  },
+  actionTitle: {
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.text.primary,
   },
-  optionLabelMuted: {
-    color: theme.colors.dismiss,
+  actionTitleClay: {
+    color: theme.paper.clay,
+  },
+  actionSub: {
+    fontSize: 12.5,
+    color: theme.paper.text.secondary,
+    marginTop: 1,
   },
   cancelButton: {
-    paddingVertical: theme.spacing[3],
+    marginTop: 12,
+    height: 46,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 14.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

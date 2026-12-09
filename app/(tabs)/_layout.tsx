@@ -12,11 +12,12 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.accent,
-        tabBarInactiveTintColor: theme.colors.text.tertiary,
+        tabBarActiveTintColor: theme.paper.navy,
+        tabBarInactiveTintColor: theme.paper.text.tertiary,
         tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
+          backgroundColor: theme.paper.background,
+          borderTopColor: theme.paper.border,
+          borderTopWidth: 1,
           height: (Platform.OS === 'ios' ? 56 : 60) + insets.bottom,
           paddingTop: 8,
           paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
@@ -29,22 +30,22 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <Ionicons name="home-outline" size={22} color={color} />,
+          title: 'Today',
+          tabBarIcon: ({ color }) => <Ionicons name="home-outline" size={21} color={color} />,
         }}
       />
       <Tabs.Screen
         name="people"
         options={{
           title: 'People',
-          tabBarIcon: ({ color }) => <Ionicons name="people-outline" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Ionicons name="people-outline" size={21} color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={21} color={color} />,
         }}
       />
     </Tabs>

@@ -144,12 +144,12 @@ const styles = StyleSheet.create({
   },
   scrim: {
     position: 'absolute',
-    backgroundColor: 'rgba(26, 26, 26, 0.52)',
+    backgroundColor: 'rgba(23, 24, 28, 0.52)',
   },
   ring: {
     position: 'absolute',
     borderWidth: 2,
-    borderColor: theme.colors.berry,
+    borderColor: theme.paper.berry,
     borderRadius: theme.radius.lg,
   },
   dismiss: {
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   dismissLabel: {
-    color: theme.colors.onAccent,
+    color: theme.paper.onAccent,
     fontSize: theme.font.sizes.meta,
     fontWeight: theme.font.weights.semibold,
   },
@@ -169,13 +169,13 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   bubble: {
-    backgroundColor: theme.colors.berry,
+    backgroundColor: theme.paper.berry,
     borderRadius: theme.radius.lg,
     paddingHorizontal: theme.spacing[3],
     paddingVertical: 10,
   },
   bubbleText: {
-    color: theme.colors.onAccent,
+    color: theme.paper.onAccent,
     fontSize: theme.font.sizes.subhead,
     fontWeight: theme.font.weights.semibold,
     lineHeight: 20,
@@ -191,10 +191,10 @@ const styles = StyleSheet.create({
   },
   arrowDown: {
     borderTopWidth: 7,
-    borderTopColor: theme.colors.berry,
+    borderTopColor: theme.paper.berry,
   },
   arrowUp: {
     borderBottomWidth: 7,
-    borderBottomColor: theme.colors.berry,
+    borderBottomColor: theme.paper.berry,
   },
 });

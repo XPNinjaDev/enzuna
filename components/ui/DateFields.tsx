@@ -62,31 +62,31 @@ export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps
         <Text style={[styles.controlText, !value && styles.placeholder]}>
           {value ? monthName(value) : 'Month'}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.colors.text.tertiary} />
+        <Ionicons name="chevron-down" size={16} color={theme.paper.text.tertiary} />
       </Pressable>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
-            <Text style={styles.sheetTitle}>Month</Text>
-            <FlatList
-              data={MONTH_OPTIONS}
-              keyExtractor={(item) => String(item.value)}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={[styles.option, value === item.value && styles.optionSelected]}
-                  onPress={() => selectMonth(item.value)}>
-                  <Text
-                    style={[
-                      styles.optionText,
-                      value === item.value && styles.optionTextSelected,
-                    ]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              )}
-            />
-            <Pressable style={styles.clearOption} onPress={() => selectMonth(null)}>
-              <Text style={styles.clearOptionText}>Clear month</Text>
+        <Text style={styles.sheetTitle}>Month</Text>
+        <FlatList
+          data={MONTH_OPTIONS}
+          keyExtractor={(item) => String(item.value)}
+          renderItem={({ item }) => (
+            <Pressable
+              style={[styles.option, value === item.value && styles.optionSelected]}
+              onPress={() => selectMonth(item.value)}>
+              <Text
+                style={[
+                  styles.optionText,
+                  value === item.value && styles.optionTextSelected,
+                ]}>
+                {item.label}
+              </Text>
             </Pressable>
+          )}
+        />
+        <Pressable style={styles.clearOption} onPress={() => selectMonth(null)}>
+          <Text style={styles.clearOptionText}>Clear month</Text>
+        </Pressable>
       </BottomSheet>
     </>
   );
@@ -99,16 +99,17 @@ type DatePickerFieldProps = FieldControlProps & {
   displayLabel?: string;
   onClear?: () => void;
   maximumDate?: Date;
+  pill?: boolean;
 };
 
 function FallbackDatePickerField({
   value,
   onChange,
   placeholder = 'dd/mm/yyyy',
-  displayLabel,
   onClear,
   style,
   maximumDate,
+  pill = false,
 }: DatePickerFieldProps) {
   const [input, setInput] = useState(formatIsoDate(value));
 
@@ -132,14 +133,19 @@ function FallbackDatePickerField({
 
   return (
     <View style={[styles.fieldRow, style]}>
-      <TextInput
-        value={input}
-        onChangeText={setInput}
-        onBlur={commit}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.text.tertiary}
-        style={styles.fallbackInput}
-      />
+      <View style={pill ? styles.pillInputWrap : styles.fallbackWrap}>
+        {pill ? (
+          <Ionicons name="calendar-outline" size={13} color={theme.paper.text.secondary} />
+        ) : null}
+        <TextInput
+          value={input}
+          onChangeText={setInput}
+          onBlur={commit}
+          placeholder={placeholder}
+          placeholderTextColor={theme.paper.text.tertiary}
+          style={pill ? styles.pillInput : styles.fallbackInput}
+        />
+      </View>
       {value && onClear ? (
         <Pressable
           onPress={onClear}
@@ -147,7 +153,7 @@ function FallbackDatePickerField({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear date">
-          <Ionicons name="close-circle" size={22} color={theme.colors.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -162,6 +168,7 @@ function NativeDatePickerField({
   onClear,
   style,
   maximumDate,
+  pill = false,
 }: DatePickerFieldProps) {
   const DateTimePicker = useMemo(() => loadDateTimePicker(), []);
   const [open, setOpen] = useState(false);
@@ -176,6 +183,7 @@ function NativeDatePickerField({
         placeholder={placeholder}
         style={style}
         maximumDate={maximumDate}
+        pill={pill}
       />
     );
   }
@@ -206,14 +214,26 @@ function NativeDatePickerField({
   return (
     <View style={[styles.fieldRow, style]}>
       <Pressable
-        style={styles.control}
+        style={pill ? styles.pillControl : styles.control}
         onPress={openPicker}
         accessibilityRole="button"
         accessibilityLabel="Pick date">
-        <Ionicons name="calendar-outline" size={18} color={theme.colors.accent} />
-        <Text style={[styles.controlText, styles.dateText, !value && styles.placeholder]}>
+        <Ionicons
+          name="calendar-outline"
+          size={pill ? 13 : 16}
+          color={pill ? theme.paper.text.secondary : theme.paper.navy}
+        />
+        <Text
+          style={[
+            pill ? styles.pillText : styles.controlText,
+            !pill && styles.dateText,
+            !value && styles.placeholder,
+          ]}>
           {value ? displayLabel || formatPickerDate(value) : placeholder}
         </Text>
+        {pill ? (
+          <Ionicons name="chevron-down" size={12} color={theme.paper.text.secondary} />
+        ) : null}
       </Pressable>
 
       {value && onClear ? (
@@ -223,7 +243,7 @@ function NativeDatePickerField({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear date">
-          <Ionicons name="close-circle" size={22} color={theme.colors.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
         </Pressable>
       ) : null}
 
@@ -239,20 +259,20 @@ function NativeDatePickerField({
 
       {open && Platform.OS === 'ios' ? (
         <BottomSheet visible onClose={() => setOpen(false)} sheetStyle={styles.dateSheet}>
-              <View style={styles.dateSheetHeader}>
-                <Text style={styles.dateSheetTitle}>Pick a date</Text>
-                <Pressable onPress={() => applyDate(draft)}>
-                  <Text style={styles.doneLabel}>Done</Text>
-                </Pressable>
-              </View>
-              <DateTimePicker
-                value={draft}
-                mode="date"
-                display="inline"
-                maximumDate={maximumDate}
-                onChange={handleChange}
-                themeVariant="light"
-              />
+          <View style={styles.dateSheetHeader}>
+            <Text style={styles.dateSheetTitle}>Pick a date</Text>
+            <Pressable onPress={() => applyDate(draft)}>
+              <Text style={styles.doneLabel}>Done</Text>
+            </Pressable>
+          </View>
+          <DateTimePicker
+            value={draft}
+            mode="date"
+            display="inline"
+            maximumDate={maximumDate}
+            onChange={handleChange}
+            themeVariant="light"
+          />
         </BottomSheet>
       ) : null}
     </View>
@@ -281,43 +301,74 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing[2],
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    minHeight: 44,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 40,
+  },
+  pillControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.pillNeutral,
+  },
+  pillText: {
+    fontSize: 12.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.text.secondary,
+  },
+  pillInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.pillNeutral,
+  },
+  pillInput: {
+    fontSize: 12.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.text.secondary,
+    padding: 0,
+    minWidth: 92,
   },
   controlText: {
     flex: 1,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
   },
   dateText: {
-    marginLeft: theme.spacing[1],
+    marginLeft: 2,
   },
   placeholder: {
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
+  },
+  fallbackWrap: {
+    flex: 1,
   },
   fallbackInput: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
   },
   sheet: {
     maxHeight: '70%',
-    paddingTop: theme.spacing[4],
   },
   dateSheet: {
-    paddingTop: theme.spacing[4],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
   },
   dateSheetHeader: {
     flexDirection: 'row',
@@ -326,48 +377,48 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[2],
   },
   dateSheetTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 20,
+    color: theme.paper.text.primary,
   },
   sheetTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    paddingHorizontal: theme.spacing[4],
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 20,
+    color: theme.paper.text.primary,
+    paddingHorizontal: 22,
     marginBottom: theme.spacing[2],
   },
   doneLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   option: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
+    paddingHorizontal: 22,
+    paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: theme.paper.hairline,
   },
   optionSelected: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
   },
   optionText: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   optionTextSelected: {
-    color: theme.colors.accent,
-    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+    fontWeight: theme.font.weights.semibold,
   },
   clearOption: {
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
     paddingTop: theme.spacing[3],
   },
   clearOptionText: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
+    fontSize: 13,
+    color: theme.paper.text.tertiary,
   },
   clearIconButton: {
-    padding: theme.spacing[1],
+    padding: 4,
   },
 });

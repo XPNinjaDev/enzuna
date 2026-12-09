@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { trackOnboardingCompleted } from '@/lib/analytics/events';
 import { identifyAfterOnboarding } from '@/lib/analytics/identify';
 import { ensureFirstOpenAt } from '@/lib/database/first-open';
-import { rescheduleAllNotifications } from '@/lib/notifications';
+import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
   clearOnboardingDestination,
   getOnboardingDestination,
@@ -36,9 +36,9 @@ export async function completeOnboarding(destination?: Href) {
   completionDestination = href;
   await setOnboardingComplete();
   await ensureFirstOpenAt();
-  await identifyAfterOnboarding();
   trackOnboardingCompleted();
-  await rescheduleAllNotifications();
   await clearOnboardingDestination();
   router.replace(href);
+  void identifyAfterOnboarding();
+  rescheduleNotificationsInBackground();
 }

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
@@ -25,53 +25,69 @@ type PeopleSortSheetProps = {
 export function PeopleSortSheet({ visible, value, onChange, onClose }: PeopleSortSheetProps) {
   return (
     <BottomSheet visible={visible} onClose={onClose} sheetStyle={styles.sheet}>
-      <Text style={styles.title}>Sort</Text>
-      {OPTIONS.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            style={styles.row}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            accessibilityLabel={option.label}>
-            <Ionicons
-              name={selected ? 'radio-button-on' : 'radio-button-off'}
-              size={22}
-              color={selected ? theme.colors.accent : theme.colors.text.tertiary}
-            />
-            <Text style={[styles.label, selected && styles.labelSelected]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
+      <Text style={styles.title}>Sort people</Text>
+      <View style={styles.card}>
+        {OPTIONS.map((option, index) => {
+          const selected = option.value === value;
+          return (
+            <View key={option.value}>
+              {index > 0 ? <View style={styles.divider} /> : null}
+              <Pressable
+                onPress={() => onChange(option.value)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={option.label}>
+                <Text style={[styles.label, selected && styles.labelSelected]}>{option.label}</Text>
+                {selected ? (
+                  <Ionicons name="checkmark" size={18} color={theme.paper.navy} />
+                ) : null}
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: {
-    paddingTop: theme.spacing[5],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
   },
   title: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[2],
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 21,
+    color: theme.paper.text.primary,
+    marginBottom: 14,
+  },
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.paper.hairline,
   },
   row: {
-    minHeight: 48,
+    minHeight: 50,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[3],
+    justifyContent: 'space-between',
   },
   label: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   labelSelected: {
-    color: theme.colors.accent,
-    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+    fontWeight: theme.font.weights.semibold,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

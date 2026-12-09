@@ -27,7 +27,6 @@ import {
   PersonNoteList,
   usePersonNoteComposer,
 } from '@/components/people/PersonNotes';
-import { ProfileListChips } from '@/components/people/ProfileListChips';
 import { ProfileSetupChecklist } from '@/components/profile/ProfileSetupChecklist';
 import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
@@ -108,6 +107,7 @@ import {
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
+  formatPickerDate,
   formatProfileFollowUpCompletedDate,
   addDaysToIso,
   isToday,
@@ -151,44 +151,74 @@ function relationshipLabel(value: RelatedPersonRelationship): string {
   return RELATIONSHIP_OPTIONS.find((o) => o.value === value)?.label ?? value;
 }
 
-function ProfileMetaChip({
-  icon,
-  label,
-  variant = 'neutral',
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  variant?: 'accent' | 'neutral';
-}) {
-  const isAccent = variant === 'accent';
+function formatHeroMetaLine(
+  contact: ContactRow,
+  profile: FullProfile['profile'],
+): string | null {
+  const parts: string[] = [];
 
-  return (
-    <View style={[styles.metaChip, isAccent ? styles.metaChipAccent : styles.metaChipNeutral]}>
-      <Ionicons
-        name={icon}
-        size={13}
-        color={isAccent ? theme.colors.accent : theme.colors.text.secondary}
-      />
-      <Text
-        style={[styles.metaChipText, isAccent ? styles.metaChipTextAccent : null]}
-        numberOfLines={1}>
-        {label}
-      </Text>
-    </View>
+  if (profile.currentLocation?.trim()) {
+    const city = profile.currentLocation.trim().split(',')[0]?.trim();
+    if (city) parts.push(city);
+  }
+
+  const birthdayLabel = formatBirthdayHeader(
+    contact.birthdayDay,
+    contact.birthdayMonth,
+    contact.birthdayYear,
   );
+  if (birthdayLabel) {
+    const age = ageFromBirthYear(contact.birthdayYear);
+    parts.push(age != null ? `Birthday ${birthdayLabel} (${age})` : `Birthday ${birthdayLabel}`);
+  }
+
+  if (contact.jobTitle?.trim()) {
+    parts.push(contact.jobTitle.trim());
+  } else if (contact.company?.trim()) {
+    parts.push(contact.company.trim());
+  }
+
+  if (parts.length === 0) {
+    if (contact.phone?.trim()) parts.push(contact.phone.trim());
+    else if (contact.email?.trim()) parts.push(contact.email.trim());
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-function formatBirthdayChipLabel(
-  day: number | null | undefined,
-  month: number | null | undefined,
-  year: number | null | undefined,
-): string | null {
-  const birthdayLabel = formatBirthdayHeader(day, month, year);
-  if (!birthdayLabel) return null;
+function summarizeFollowUps(activeFollowUps: FollowUp[]): string {
+  const first = activeFollowUps.find((item) => item.description.trim().length > 0);
+  if (!first) return 'To-dos with reminders';
+  const desc = first.description.trim();
+  if (!first.dueDate) return desc;
+  return `${desc} · ${formatPickerDate(first.dueDate)}`;
+}
 
-  const age = ageFromBirthYear(year);
-  if (age == null) return birthdayLabel;
-  return `${birthdayLabel} · ${age} years`;
+function summarizeFamily(
+  relatedPeople: RelatedPerson[],
+  relationshipStatus: string | null | undefined,
+): string {
+  const named = relatedPeople.filter((p) => p.name.trim().length > 0);
+  if (named.length === 0) return relationshipStatus ?? 'Partner, kids, pets';
+  return named
+    .slice(0, 2)
+    .map((p) => `${relationshipLabel(p.relationship)}: ${p.name.trim()}`)
+    .join(' · ');
+}
+
+function summarizePreferences(preferences: Preference[]): string {
+  const values = preferences.map((p) => p.value.trim()).filter(Boolean);
+  if (values.length === 0) return 'Gift ideas, topics, places, avoid';
+  return values.slice(0, 3).join(', ');
+}
+
+function summarizePersonalDetails(contact: ContactRow, profile: FullProfile['profile']): string {
+  const parts: string[] = [];
+  if (contact.phone?.trim()) parts.push(contact.phone.trim());
+  if (contact.email?.trim()) parts.push(contact.email.trim());
+  if (profile.nationality?.trim()) parts.push(profile.nationality.trim());
+  if (parts.length === 0) return 'Contact info, birthday, nationality, location';
+  return parts.slice(0, 2).join(' · ');
 }
 
 type FollowUpSnapshot = {
@@ -428,8 +458,8 @@ function PreferencePill({
           returnKeyType="done"
           blurOnSubmit
           placeholder={groupLabel}
-          placeholderTextColor={theme.colors.text.tertiary}
-          style={styles.prefPillInput}
+          placeholderTextColor={theme.paper.text.tertiary}
+          style={[styles.prefPillInput, isSaved && styles.prefPillInputSaved]}
         />
       </View>
       {!isNew ? (
@@ -439,7 +469,7 @@ function PreferencePill({
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Remove ${pref.value || groupLabel}`}>
-          <Ionicons name="close-circle" size={20} color={theme.colors.text.tertiary} />
+          <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -690,8 +720,28 @@ export default function PersonProfileScreen() {
   }, [profileId, id]);
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: '' });
-  }, [navigation]);
+    const primaryList = contactLists[0]?.name;
+    const listBadgeLabel = primaryList
+      ? contactLists.length > 1
+        ? `${primaryList} +${contactLists.length - 1}`
+        : primaryList
+      : '+ List';
+    navigation.setOptions({
+      title: '',
+      headerRight: () => (
+        <Pressable
+          onPress={() => setListsSheetOpen(true)}
+          hitSlop={8}
+          style={styles.headerListButton}
+          accessibilityRole="button"
+          accessibilityLabel={primaryList ? `Lists: ${listBadgeLabel}` : 'Add to list'}>
+          <Text style={styles.headerListLabel} numberOfLines={1}>
+            {listBadgeLabel}
+          </Text>
+        </Pressable>
+      ),
+    });
+  }, [navigation, contactLists]);
 
   useEffect(() => {
     if (!id) return;
@@ -1534,7 +1584,7 @@ export default function PersonProfileScreen() {
     return (
       <Screen>
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.colors.accent} />
+          <ActivityIndicator color={theme.paper.navy} />
         </View>
       </Screen>
     );
@@ -1550,7 +1600,6 @@ export default function PersonProfileScreen() {
     );
   }
 
-
   const { profile, notes, relatedPeople, preferences, followUps } = data;
   const activeFollowUps = followUps.filter((f) => !f.completed);
   const pastFollowUps = followUps.filter((f) => f.completed);
@@ -1558,11 +1607,13 @@ export default function PersonProfileScreen() {
     recurrenceSheetFollowUpId != null
       ? followUps.find((f) => f.id === recurrenceSheetFollowUpId) ?? null
       : null;
-  const birthdayChipLabel = formatBirthdayChipLabel(
-    contact.birthdayDay,
-    contact.birthdayMonth,
-    contact.birthdayYear,
-  );
+  const heroMetaLine = formatHeroMetaLine(contact, profile);
+  const followUpsSummary = summarizeFollowUps(activeFollowUps);
+  const familySummary = summarizeFamily(relatedPeople, profile.relationshipStatus);
+  const preferencesSummary = summarizePreferences(preferences);
+  const personalDetailsSummary = summarizePersonalDetails(contact, profile);
+  const metToday = isToday(profile.lastMetDate);
+  const contactedToday = isToday(profile.lastContactedDate);
   const noteTaskCompleted = isNoteTaskComplete(notes);
   const lastMetTaskCompleted = isLastMetTaskComplete(profile);
   const followUpTaskCompleted = isFollowUpTaskComplete(followUps);
@@ -1599,7 +1650,7 @@ export default function PersonProfileScreen() {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Close follow-up">
-              <Ionicons name="chevron-up" size={20} color={theme.colors.text.tertiary} />
+              <Ionicons name="chevron-up" size={18} color={theme.paper.text.tertiary} />
             </Pressable>
           ) : null}
           {!isNew ? (
@@ -1705,8 +1756,8 @@ export default function PersonProfileScreen() {
           accessibilityLabel="Set repeat">
           <Ionicons
             name="repeat"
-            size={18}
-            color={item.recurrence ? theme.colors.accent : theme.colors.text.tertiary}
+            size={16}
+            color={item.recurrence ? theme.paper.navy : theme.paper.text.tertiary}
           />
           <Text
             style={[
@@ -1720,7 +1771,7 @@ export default function PersonProfileScreen() {
               : 'Set a due date to repeat'}
           </Text>
           {item.dueDate ? (
-            <Ionicons name="chevron-forward" size={16} color={theme.colors.text.tertiary} />
+            <Ionicons name="chevron-forward" size={15} color={theme.paper.text.tertiary} />
           ) : null}
         </Pressable>
       </SubCard>
@@ -1729,58 +1780,49 @@ export default function PersonProfileScreen() {
 
   return (
     <Screen edges={['bottom']} style={styles.screen}>
-      <View style={styles.stickyHeader}>
-        <Avatar
-          name={contact.displayName}
-          firstName={contact.firstName}
-          middleName={contact.middleName}
-          lastName={contact.lastName}
-          photoUri={contact.photoUri}
-          cacheKey={contact.updatedAt}
-          size="profile"
-        />
-        <View style={styles.stickyHeaderText}>
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.hero}>
+          <Avatar
+            name={contact.displayName}
+            firstName={contact.firstName}
+            middleName={contact.middleName}
+            lastName={contact.lastName}
+            photoUri={contact.photoUri}
+            cacheKey={contact.updatedAt}
+            size="profile"
+          />
           <Text style={styles.name} numberOfLines={2}>
             {contact.displayName}
           </Text>
-          {birthdayChipLabel || contact.phone || contact.email ? (
-            <View style={styles.metaChipRow}>
-              {birthdayChipLabel ? (
-                <ProfileMetaChip icon="calendar-outline" label={birthdayChipLabel} variant="accent" />
-              ) : null}
-              {contact.phone ? (
-                <ProfileMetaChip icon="call-outline" label={contact.phone} variant="neutral" />
-              ) : null}
-              {contact.email ? (
-                <ProfileMetaChip icon="mail-outline" label={contact.email} variant="neutral" />
-              ) : null}
-            </View>
+          {heroMetaLine ? (
+            <Text style={styles.heroMeta} numberOfLines={2}>
+              {heroMetaLine}
+            </Text>
           ) : null}
-          <ProfileListChips lists={contactLists} onPress={() => setListsSheetOpen(true)} />
         </View>
-      </View>
 
-      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.actions}>
-          <View style={styles.actionsRow}>
-            <QuickActionButton
-              label={isToday(profile.lastMetDate) ? 'Met today ✓' : 'Met today'}
-              flex
-              onPress={handleMetToday}
-              disabled={isToday(profile.lastMetDate)}
-            />
-            <QuickActionButton
-              label={
-                isToday(profile.lastContactedDate) ? 'Contacted today ✓' : 'Contacted today'
-              }
-              flex
-              onPress={handleContactedToday}
-              disabled={isToday(profile.lastContactedDate)}
-            />
-          </View>
+        <View style={styles.actionsStrip}>
           <QuickActionButton
-            label="Add note"
+            label="Met"
+            variant={metToday ? 'logged' : 'primary'}
+            icon={metToday ? 'checkmark' : 'people-outline'}
+            flex
+            onPress={handleMetToday}
+            disabled={metToday}
+          />
+          <QuickActionButton
+            label="Contacted"
+            variant={contactedToday ? 'logged' : 'ghost'}
+            icon={contactedToday ? 'checkmark' : 'chatbubble-outline'}
+            flex
+            onPress={handleContactedToday}
+            disabled={contactedToday}
+          />
+          <QuickActionButton
+            label="Note"
             variant="ghost"
+            icon="add"
+            flex
             onPress={noteComposer.openAdd}
           />
         </View>
@@ -1811,9 +1853,10 @@ export default function PersonProfileScreen() {
           />
         ) : null}
 
-        <SectionCard title="Notes" defaultOpen>
+        <View style={styles.notesCard}>
           <PersonNoteList
             notes={notes}
+            showHeader
             onPressNote={noteComposer.openEdit}
             onSeeAll={() => {
               router.push({
@@ -1822,9 +1865,59 @@ export default function PersonProfileScreen() {
               });
             }}
           />
+        </View>
+
+        <SectionCard
+          title="Follow-ups"
+          subtitle={followUpsSummary}
+          open={followUpsOpen}
+          onOpenChange={setFollowUpsOpen}>
+          {activeFollowUps.map((item) => renderFollowUpCard(item))}
+          {pastFollowUps.length > 0 ? (
+            <CollapsibleSubSection
+              title="Past follow ups"
+              count={pastFollowUps.length}
+              defaultOpen={Boolean(openFollowUpId)}>
+              <CompletedFollowUpList
+                items={pastFollowUps.map((item) => ({
+                  id: item.id,
+                  displayName: contact.displayName,
+                  firstName: contact.firstName,
+                  middleName: contact.middleName,
+                  lastName: contact.lastName,
+                  label: item.description,
+                  completedLabel:
+                    formatProfileFollowUpCompletedDate(item.completedAt) ?? '',
+                }))}
+                expandedId={openedPastFollowUpId}
+                renderExpanded={(item) => {
+                  const followUp = pastFollowUps.find((row) => row.id === item.id);
+                  if (!followUp) return null;
+                  return renderFollowUpCard(followUp, {
+                    onCollapse: () => setOpenedPastFollowUpId(null),
+                  });
+                }}
+                onOpen={(item) => {
+                  setOpenedPastFollowUpId((current) => (current === item.id ? null : item.id));
+                }}
+                onReopen={(item) => {
+                  const followUp = pastFollowUps.find((row) => row.id === item.id);
+                  if (followUp) void toggleFollowUpCompleted(followUp);
+                }}
+              />
+            </CollapsibleSubSection>
+          ) : null}
+          <View ref={guideAddRef} collapsable={false} style={styles.guideAddWrap}>
+            <DashedAddButton
+              label="+ Add follow-up"
+              onPress={() => {
+                void handleAddFollowUp();
+              }}
+            />
+          </View>
         </SectionCard>
 
-        <SectionCard title="Personal details" subtitle="Contact info, birthday, nationality, location">
+        <SectionCard title="Personal details" subtitle={personalDetailsSummary}>
           {pushNotice ? <Text style={styles.pushNotice}>{pushNotice}</Text> : null}
           <ContactFieldsEditor
             contact={contact}
@@ -1884,205 +1977,7 @@ export default function PersonProfileScreen() {
           </FieldLabel>
         </SectionCard>
 
-        <SectionCard
-          title="Overview"
-          subtitle="How you met, last catch-up"
-          open={overviewOpen}
-          onOpenChange={setOverviewOpen}>
-          <View style={styles.reminderToggleRow}>
-            <View style={styles.reminderToggleCopy}>
-              <Text style={styles.reminderToggleTitle}>Reach-out reminders</Text>
-              <Text style={styles.reminderToggleSubtitle}>
-                {profile.checkInMuted
-                  ? `You won't get check-in nudges for ${contact.displayName}.`
-                  : 'Gentle nudges when it has been a while since you were in touch.'}
-              </Text>
-            </View>
-            <Switch
-              value={!profile.checkInMuted}
-              onValueChange={(enabled) => {
-                void personAutosave.onCheckInChange(enabled);
-              }}
-              trackColor={{ false: theme.colors.border, true: theme.colors.accent }}
-              thumbColor={theme.colors.surface}
-            />
-          </View>
-          <FieldLabel label="First met">
-            <DatePickerField
-              value={profile.firstMetDate}
-              onChange={(iso) => {
-                void personAutosave.onFirstMetChange(iso);
-              }}
-              onClear={() => {
-                void personAutosave.onFirstMetChange(null);
-              }}
-              placeholder="Pick first met date"
-            />
-          </FieldLabel>
-          <FieldLabel label="How we first met">
-            <InlineInput
-              value={profile.howWeMet ?? ''}
-              onChangeText={(text) => {
-                updateData((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, howWeMet: text },
-                }));
-                personAutosave.onOverviewTextChange();
-              }}
-              onBlur={() => personAutosave.flushOverviewText()}
-              placeholder="Where and how you first connected"
-              multiline
-            />
-          </FieldLabel>
-          <FieldLabel label="Last contacted">
-            <DatePickerField
-              value={profile.lastContactedDate}
-              onChange={(iso) => {
-                void personAutosave.onLastContactedChange(iso);
-              }}
-              onClear={() => {
-                void personAutosave.onLastContactedChange(null);
-              }}
-              placeholder="Pick last contacted date"
-            />
-          </FieldLabel>
-          <View ref={lastMetRef}>
-            <FieldLabel label="Last met">
-              <DatePickerField
-                value={profile.lastMetDate}
-                onChange={(iso) => {
-                  void personAutosave.onLastMetChange(iso);
-                }}
-                onClear={() => {
-                  void personAutosave.onLastMetChange(null);
-                }}
-                placeholder="Pick last met date"
-              />
-            </FieldLabel>
-          </View>
-          <FieldLabel label="Last met note">
-            <InlineInput
-              value={profile.lastMetNote ?? ''}
-              onChangeText={(text) => {
-                updateData((prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, lastMetNote: text },
-                }));
-                personAutosave.onOverviewTextChange();
-              }}
-              onBlur={() => personAutosave.flushOverviewText()}
-              placeholder="What you talked about last time"
-              multiline
-            />
-          </FieldLabel>
-        </SectionCard>
-
-        <SectionCard
-          title="Family & People"
-          subtitle={profile.relationshipStatus ?? 'Partner, kids, pets'}>
-          {relatedPeople.map((person) => {
-            const isNew = unsavedRelatedIds.has(person.id);
-            const isDirty = isRelatedPersonDirty(person);
-            return (
-            <SubCard key={person.id} saved={!isDirty && !isNew}>
-              <View style={styles.subCardHeader}>
-                <Text style={styles.subCardTitle}>{relationshipLabel(person.relationship)}</Text>
-                {!isNew ? (
-                  <RemoveButton
-                    onPress={async () => {
-                      await deleteRelatedPerson(person.id);
-                      removeRelatedPersonLocally(person.id);
-                    }}
-                  />
-                ) : null}
-              </View>
-              <InlineInput
-                value={person.name}
-                onChangeText={(text) => {
-                  updateData((prev) => ({
-                    ...prev,
-                    relatedPeople: prev.relatedPeople.map((r) =>
-                      r.id === person.id ? { ...r, name: text } : r,
-                    ),
-                  }));
-                  personAutosave.onRelatedTextChange();
-                }}
-                onBlur={() => personAutosave.flushRelatedText()}
-                autoFocus={focusRelatedId === person.id}
-                onFocus={() => {
-                  if (focusRelatedId === person.id) setFocusRelatedId(null);
-                }}
-                placeholder="Name"
-              />
-              <FieldLabel label="Birthday">
-                <BirthdayPickerField
-                  day={person.birthdayDay}
-                  month={person.birthdayMonth}
-                  year={person.birthdayYear}
-                  onChange={(value) => {
-                    void personAutosave.onRelatedBirthdayChange(person.id, value);
-                  }}
-                  placeholder="Pick birthday"
-                />
-              </FieldLabel>
-              <InlineInput
-                value={person.notes ?? ''}
-                onChangeText={(text) => {
-                  updateData((prev) => ({
-                    ...prev,
-                    relatedPeople: prev.relatedPeople.map((r) =>
-                      r.id === person.id ? { ...r, notes: text } : r,
-                    ),
-                  }));
-                  personAutosave.onRelatedTextChange();
-                }}
-                onBlur={() => personAutosave.flushRelatedText()}
-                placeholder={
-                  person.relationship === 'pet' ? 'Notes (breed, etc.)' : 'Notes (age, etc.)'
-                }
-              />
-            </SubCard>
-            );
-          })}
-          <View style={styles.addRow}>
-            {RELATIONSHIP_OPTIONS.map((option) => (
-              <DashedAddButton
-                key={option.value}
-                label={`+ ${option.label}`}
-                onPress={async () => {
-                  if (!profileId) return;
-                  await discardEmptyUnsavedRelatedPeople();
-                  const newId = await addRelatedPerson(profileId, option.value);
-                  updateData((prev) => ({
-                    ...prev,
-                    relatedPeople: [
-                      ...prev.relatedPeople,
-                      {
-                        id: newId,
-                        profileId,
-                        relationship: option.value,
-                        name: '',
-                        birthdayDay: null,
-                        birthdayMonth: null,
-                        birthdayYear: null,
-                        notes: null,
-                        sortOrder: prev.relatedPeople.length,
-                      },
-                    ],
-                  }));
-                  setUnsavedRelatedIds((current) => {
-                    const next = new Set(current).add(newId);
-                    unsavedRelatedIdsRef.current = next;
-                    return next;
-                  });
-                  setFocusRelatedId(newId);
-                }}
-              />
-            ))}
-          </View>
-        </SectionCard>
-
-        <SectionCard title="Preferences" subtitle="Gift ideas, topics, places, avoid">
+        <SectionCard title="Preferences" subtitle={preferencesSummary}>
           {PREFERENCE_GROUPS.map((group) => {
             const items = preferences.filter((p) => p.category === group.category);
             return (
@@ -2166,60 +2061,207 @@ export default function PersonProfileScreen() {
           })}
         </SectionCard>
 
-        <SectionCard
-          title="Follow-ups"
-          subtitle="To-dos with reminders"
-          open={followUpsOpen}
-          onOpenChange={setFollowUpsOpen}>
-          {activeFollowUps.map((item) => renderFollowUpCard(item))}
-          {pastFollowUps.length > 0 ? (
-            <CollapsibleSubSection
-              title="Past follow ups"
-              count={pastFollowUps.length}
-              defaultOpen={Boolean(openFollowUpId)}>
-              <CompletedFollowUpList
-                items={pastFollowUps.map((item) => ({
-                  id: item.id,
-                  displayName: contact.displayName,
-                  firstName: contact.firstName,
-                  middleName: contact.middleName,
-                  lastName: contact.lastName,
-                  label: item.description,
-                  completedLabel:
-                    formatProfileFollowUpCompletedDate(item.completedAt) ?? '',
-                }))}
-                expandedId={openedPastFollowUpId}
-                renderExpanded={(item) => {
-                  const followUp = pastFollowUps.find((row) => row.id === item.id);
-                  if (!followUp) return null;
-                  return renderFollowUpCard(followUp, {
-                    onCollapse: () => setOpenedPastFollowUpId(null),
+        <SectionCard title="Family & People" subtitle={familySummary}>
+          {relatedPeople.map((person) => {
+            const isNew = unsavedRelatedIds.has(person.id);
+            const isDirty = isRelatedPersonDirty(person);
+            return (
+              <SubCard key={person.id} saved={!isDirty && !isNew}>
+                <View style={styles.subCardHeader}>
+                  <Text style={styles.subCardTitle}>{relationshipLabel(person.relationship)}</Text>
+                  {!isNew ? (
+                    <RemoveButton
+                      onPress={async () => {
+                        await deleteRelatedPerson(person.id);
+                        removeRelatedPersonLocally(person.id);
+                      }}
+                    />
+                  ) : null}
+                </View>
+                <InlineInput
+                  value={person.name}
+                  onChangeText={(text) => {
+                    updateData((prev) => ({
+                      ...prev,
+                      relatedPeople: prev.relatedPeople.map((r) =>
+                        r.id === person.id ? { ...r, name: text } : r,
+                      ),
+                    }));
+                    personAutosave.onRelatedTextChange();
+                  }}
+                  onBlur={() => personAutosave.flushRelatedText()}
+                  autoFocus={focusRelatedId === person.id}
+                  onFocus={() => {
+                    if (focusRelatedId === person.id) setFocusRelatedId(null);
+                  }}
+                  placeholder="Name"
+                />
+                <FieldLabel label="Birthday">
+                  <BirthdayPickerField
+                    day={person.birthdayDay}
+                    month={person.birthdayMonth}
+                    year={person.birthdayYear}
+                    onChange={(value) => {
+                      void personAutosave.onRelatedBirthdayChange(person.id, value);
+                    }}
+                    placeholder="Pick birthday"
+                  />
+                </FieldLabel>
+                <InlineInput
+                  value={person.notes ?? ''}
+                  onChangeText={(text) => {
+                    updateData((prev) => ({
+                      ...prev,
+                      relatedPeople: prev.relatedPeople.map((r) =>
+                        r.id === person.id ? { ...r, notes: text } : r,
+                      ),
+                    }));
+                    personAutosave.onRelatedTextChange();
+                  }}
+                  onBlur={() => personAutosave.flushRelatedText()}
+                  placeholder={
+                    person.relationship === 'pet' ? 'Notes (breed, etc.)' : 'Notes (age, etc.)'
+                  }
+                />
+              </SubCard>
+            );
+          })}
+          <View style={styles.addRow}>
+            {RELATIONSHIP_OPTIONS.map((option) => (
+              <DashedAddButton
+                key={option.value}
+                label={`+ ${option.label}`}
+                onPress={async () => {
+                  if (!profileId) return;
+                  await discardEmptyUnsavedRelatedPeople();
+                  const newId = await addRelatedPerson(profileId, option.value);
+                  updateData((prev) => ({
+                    ...prev,
+                    relatedPeople: [
+                      ...prev.relatedPeople,
+                      {
+                        id: newId,
+                        profileId,
+                        relationship: option.value,
+                        name: '',
+                        birthdayDay: null,
+                        birthdayMonth: null,
+                        birthdayYear: null,
+                        notes: null,
+                        sortOrder: prev.relatedPeople.length,
+                      },
+                    ],
+                  }));
+                  setUnsavedRelatedIds((current) => {
+                    const next = new Set(current).add(newId);
+                    unsavedRelatedIdsRef.current = next;
+                    return next;
                   });
-                }}
-                onOpen={(item) => {
-                  setOpenedPastFollowUpId((current) => (current === item.id ? null : item.id));
-                }}
-                onReopen={(item) => {
-                  const followUp = pastFollowUps.find((row) => row.id === item.id);
-                  if (followUp) void toggleFollowUpCompleted(followUp);
+                  setFocusRelatedId(newId);
                 }}
               />
-            </CollapsibleSubSection>
-          ) : null}
-          <View ref={guideAddRef} collapsable={false} style={styles.guideAddWrap}>
-            <DashedAddButton
-              label="+ Add follow-up"
-              onPress={() => {
-                void handleAddFollowUp();
+            ))}
+          </View>
+        </SectionCard>
+
+        <SectionCard
+          title="Overview"
+          subtitle="How you met, last catch-up"
+          open={overviewOpen}
+          onOpenChange={setOverviewOpen}>
+          <View style={styles.reminderToggleRow}>
+            <View style={styles.reminderToggleCopy}>
+              <Text style={styles.reminderToggleTitle}>Reach-out reminders</Text>
+              <Text style={styles.reminderToggleSubtitle}>
+                {profile.checkInMuted
+                  ? `You won't get check-in nudges for ${contact.displayName}.`
+                  : 'Gentle nudges when it has been a while since you were in touch.'}
+              </Text>
+            </View>
+            <Switch
+              value={!profile.checkInMuted}
+              onValueChange={(enabled) => {
+                void personAutosave.onCheckInChange(enabled);
               }}
+              trackColor={{ false: theme.paper.border, true: theme.paper.navy }}
+              thumbColor={theme.paper.surface}
             />
           </View>
+          <FieldLabel label="First met">
+            <DatePickerField
+              value={profile.firstMetDate}
+              onChange={(iso) => {
+                void personAutosave.onFirstMetChange(iso);
+              }}
+              onClear={() => {
+                void personAutosave.onFirstMetChange(null);
+              }}
+              placeholder="Pick first met date"
+            />
+          </FieldLabel>
+          <FieldLabel label="How we first met">
+            <InlineInput
+              value={profile.howWeMet ?? ''}
+              onChangeText={(text) => {
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, howWeMet: text },
+                }));
+                personAutosave.onOverviewTextChange();
+              }}
+              onBlur={() => personAutosave.flushOverviewText()}
+              placeholder="Where and how you first connected"
+              multiline
+            />
+          </FieldLabel>
+          <FieldLabel label="Last contacted">
+            <DatePickerField
+              value={profile.lastContactedDate}
+              onChange={(iso) => {
+                void personAutosave.onLastContactedChange(iso);
+              }}
+              onClear={() => {
+                void personAutosave.onLastContactedChange(null);
+              }}
+              placeholder="Pick last contacted date"
+            />
+          </FieldLabel>
+          <View ref={lastMetRef}>
+            <FieldLabel label="Last met">
+              <DatePickerField
+                value={profile.lastMetDate}
+                onChange={(iso) => {
+                  void personAutosave.onLastMetChange(iso);
+                }}
+                onClear={() => {
+                  void personAutosave.onLastMetChange(null);
+                }}
+                placeholder="Pick last met date"
+              />
+            </FieldLabel>
+          </View>
+          <FieldLabel label="Last met note">
+            <InlineInput
+              value={profile.lastMetNote ?? ''}
+              onChangeText={(text) => {
+                updateData((prev) => ({
+                  ...prev,
+                  profile: { ...prev.profile, lastMetNote: text },
+                }));
+                personAutosave.onOverviewTextChange();
+              }}
+              onBlur={() => personAutosave.flushOverviewText()}
+              placeholder="What you talked about last time"
+              multiline
+            />
+          </FieldLabel>
         </SectionCard>
       </KeyboardAwareScrollView>
 
       <NoteComposer
         visible={noteComposer.open}
         editing={noteComposer.editing}
+        personName={contact.displayName}
         body={noteComposer.body}
         notedOn={noteComposer.notedOn}
         saving={noteComposer.saving}
@@ -2289,6 +2331,7 @@ function guideWriteLabel(data: FullProfile | null, followUpId: string | null): s
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: theme.paper.background,
   },
   scrollContent: {
     paddingBottom: theme.spacing[8],
@@ -2300,71 +2343,59 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: theme.spacing[6],
   },
-  stickyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    paddingTop: theme.spacing[1],
-    paddingBottom: theme.spacing[2],
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  stickyHeaderText: {
-    flex: 1,
-    gap: theme.spacing[1],
-  },
-  metaChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-  },
-  pushNotice: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    lineHeight: 20,
-    marginBottom: theme.spacing[2],
-  },
-  metaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: '100%',
+  headerListButton: {
     paddingHorizontal: theme.spacing[2],
-    paddingVertical: 5,
-    borderRadius: theme.radius.full,
+    paddingVertical: 4,
+    maxWidth: 160,
   },
-  metaChipAccent: {
-    backgroundColor: theme.colors.accentSoft,
-  },
-  metaChipNeutral: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  metaChipText: {
-    flexShrink: 1,
-    fontSize: theme.font.sizes.caption,
+  headerListLabel: {
+    fontSize: 13,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.tertiary,
   },
-  metaChipTextAccent: {
-    color: theme.colors.accent,
+  hero: {
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing[6],
+    paddingTop: 6,
+    paddingBottom: 18,
   },
   name: {
-    fontSize: theme.font.sizes.title,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 25,
+    lineHeight: 30,
+    letterSpacing: -0.35,
+    color: theme.paper.text.primary,
+    textAlign: 'center',
+    marginTop: 12,
   },
-  actions: {
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    marginBottom: theme.spacing[4],
+  heroMeta: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: theme.paper.text.secondary,
+    textAlign: 'center',
+    marginTop: 5,
   },
-  actionsRow: {
+  actionsStrip: {
     flexDirection: 'row',
-    gap: theme.spacing[3],
+    gap: 8,
+    paddingHorizontal: theme.spacing[5],
+    marginBottom: 18,
+  },
+  notesCard: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    marginHorizontal: theme.spacing[5],
+    marginBottom: theme.spacing[3],
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  pushNotice: {
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    lineHeight: 19,
+    marginBottom: theme.spacing[2],
   },
   reminderToggleRow: {
     flexDirection: 'row',
@@ -2372,21 +2403,21 @@ const styles = StyleSheet.create({
     gap: theme.spacing[3],
     marginBottom: theme.spacing[3],
     paddingBottom: theme.spacing[3],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
   },
   reminderToggleCopy: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   reminderToggleTitle: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
+    color: theme.paper.text.primary,
   },
   reminderToggleSubtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
     lineHeight: 18,
   },
   subCardHeader: {
@@ -2399,17 +2430,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
-    marginBottom: theme.spacing[1],
+    marginBottom: 2,
   },
   followUpHeaderSpacer: {
     flex: 1,
   },
   compactInput: {
     minHeight: 36,
-    paddingVertical: theme.spacing[1],
+    paddingVertical: 6,
   },
   followUpDateRow: {
-    marginTop: theme.spacing[1],
+    marginTop: 2,
   },
   guideAddWrap: {
     alignSelf: 'flex-start',
@@ -2417,14 +2448,14 @@ const styles = StyleSheet.create({
   guideNext: {
     alignSelf: 'flex-end',
     marginTop: theme.spacing[2],
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.paper.navy,
     borderRadius: theme.radius.full,
     paddingHorizontal: theme.spacing[4],
     paddingVertical: theme.spacing[2],
   },
   guideNextLabel: {
-    color: theme.colors.onAccent,
-    fontSize: theme.font.sizes.meta,
+    color: theme.paper.onAccent,
+    fontSize: 13,
     fontWeight: theme.font.weights.semibold,
   },
   followUpQuickRow: {
@@ -2435,22 +2466,24 @@ const styles = StyleSheet.create({
   },
   followUpQuickChip: {
     paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[1],
+    paddingVertical: 5,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
   },
   followUpQuickChipText: {
-    fontSize: theme.font.sizes.meta,
+    fontSize: 12.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   subCardTitle: {
     flex: 1,
-    fontSize: theme.font.sizes.caption,
+    fontSize: 11,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.9,
   },
   addRow: {
     flexDirection: 'row',
@@ -2461,81 +2494,78 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
-    marginTop: theme.spacing[1],
-    paddingVertical: 6,
+    marginTop: 2,
+    paddingVertical: 4,
   },
   repeatRowDisabled: {
     opacity: 0.6,
   },
   repeatLabel: {
     flex: 1,
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
   },
   repeatLabelActive: {
-    color: theme.colors.accent,
+    color: theme.paper.navy,
     fontWeight: theme.font.weights.medium,
   },
   repeatLabelDisabled: {
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
   },
   prefGroup: {
-    gap: theme.spacing[2],
+    gap: 8,
   },
   prefLabel: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 11,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.9,
   },
   prefPillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing[2],
     alignItems: 'flex-start',
-    paddingTop: theme.spacing[1],
+    paddingTop: 2,
   },
   prefPillWrap: {
     position: 'relative',
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    marginTop: theme.spacing[2],
-    paddingTop: theme.spacing[1],
+    marginTop: 4,
+    paddingTop: 2,
   },
   prefPill: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.paper.border,
     borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 7,
-    backgroundColor: theme.colors.background,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: theme.paper.surfaceWarm,
     maxWidth: 260,
   },
   prefPillSaved: {
-    backgroundColor: theme.colors.accentSoft,
-    borderColor: theme.colors.accent,
+    backgroundColor: theme.paper.accentSoft,
+    borderColor: theme.paper.accentBorder,
   },
   prefPillInput: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.primary,
+    fontSize: 13,
+    color: theme.paper.text.primary,
     padding: 0,
     margin: 0,
     minWidth: 40,
+  },
+  prefPillInputSaved: {
+    color: theme.paper.navy,
+    fontWeight: theme.font.weights.medium,
   },
   prefPillRemove: {
     position: 'absolute',
     top: -6,
     right: -6,
     zIndex: 2,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.paper.surface,
     borderRadius: theme.radius.full,
-  },
-  checkbox: {
-    marginRight: 'auto',
-  },
-  checkboxPlaceholder: {
-    width: 22,
-    marginRight: 'auto',
   },
 });

@@ -37,21 +37,21 @@ const styles = StyleSheet.create({
   pill: {
     borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surfaceWarm,
     paddingHorizontal: theme.spacing[3],
     paddingVertical: 6,
   },
   pillActive: {
-    backgroundColor: theme.colors.accentSoft,
-    borderColor: theme.colors.accentSoft,
+    backgroundColor: theme.paper.navy,
+    borderColor: theme.paper.navy,
   },
   label: {
     fontSize: theme.font.sizes.caption,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
   },
   labelActive: {
-    color: theme.colors.accent,
+    color: theme.paper.onAccent,
   },
 });

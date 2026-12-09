@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,10 +11,11 @@ import {
   View,
 } from 'react-native';
 
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { DatePickerField } from '@/components/ui/DateFields';
-import { theme } from '@/constants/theme';
-import { createNote, deleteNote, updateNote, type PersonNote } from '@/lib/database/notes';
+import { paperText, theme } from '@/constants/theme';
 import { trackNoteAdded } from '@/lib/analytics/events';
+import { createNote, deleteNote, updateNote, type PersonNote } from '@/lib/database/notes';
 import { formatNoteDate, previewNotes, seeAllNotesLabel } from '@/lib/notes/format';
 import { todayIsoDate } from '@/lib/utils/dates';
 
@@ -28,34 +28,51 @@ export function PersonNoteList({
   notes,
   onPressNote,
   onSeeAll,
+  showHeader = false,
 }: {
   notes: PersonNote[];
   onPressNote: (note: PersonNote) => void;
   onSeeAll: () => void;
+  showHeader?: boolean;
 }) {
   const preview = previewNotes(notes);
   const seeAll = seeAllNotesLabel(notes.length);
 
-  if (preview.length === 0) {
-    return <Text style={styles.empty}>Anything worth remembering</Text>;
-  }
-
   return (
     <View>
-      {preview.map((note, index) => (
-        <NoteRow
-          key={note.id}
-          note={note}
-          onPress={() => onPressNote(note)}
-          last={index === preview.length - 1 && !seeAll}
-          numberOfLines={3}
-        />
-      ))}
-      {seeAll ? (
-        <Pressable onPress={onSeeAll} style={styles.seeAll} accessibilityRole="button">
-          <Text style={styles.seeAllLabel}>{seeAll}</Text>
-        </Pressable>
+      {showHeader ? (
+        <View style={styles.journalHeader}>
+          <Text style={styles.journalEyebrow}>Notes</Text>
+          {notes.length > 0 ? (
+            <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.journalAllLink}>
+                {seeAll ? `All ${notes.length} notes` : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
+
+      {preview.length === 0 ? (
+        <Text style={styles.empty}>Anything worth remembering</Text>
+      ) : (
+        <>
+          {preview.map((note, index) => (
+            <NoteRow
+              key={note.id}
+              note={note}
+              onPress={() => onPressNote(note)}
+              last={index === preview.length - 1 && (showHeader || !seeAll)}
+              numberOfLines={3}
+            />
+          ))}
+          {!showHeader && seeAll ? (
+            <Pressable onPress={onSeeAll} style={styles.seeAll} accessibilityRole="button">
+              <Text style={styles.seeAllLabel}>{seeAll}</Text>
+            </Pressable>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -84,6 +101,7 @@ export function NoteHistoryList({
 type ComposerProps = {
   visible: boolean;
   editing: boolean;
+  personName?: string;
   body: string;
   notedOn: string;
   saving: boolean;
@@ -109,12 +127,12 @@ function NoteRow({
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.note, last && styles.noteLast]}
+      style={({ pressed }) => [styles.note, last && styles.noteLast, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityLabel={`Edit note, ${date}. ${note.body}`}>
       <View style={styles.noteTop}>
         <Text style={styles.date}>{date}</Text>
-        <Ionicons name="pencil-outline" size={16} color={theme.colors.text.secondary} />
+        <Ionicons name="pencil-outline" size={14} color={theme.paper.text.tertiary} />
       </View>
       <Text style={styles.body} numberOfLines={numberOfLines}>
         {note.body}
@@ -126,6 +144,7 @@ function NoteRow({
 export function NoteComposer({
   visible,
   editing,
+  personName,
   body,
   notedOn,
   saving,
@@ -158,62 +177,72 @@ export function NoteComposer({
     };
   }, [visible]);
 
-  const aboveKeyboard = keyboardHeight > 0;
+  const firstName = personName?.trim().split(/\s+/)[0];
+  const sheetTitle = editing
+    ? 'Edit note'
+    : firstName
+      ? `Note for ${firstName}`
+      : 'Add note';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View
-        style={[
-          styles.modalBackdrop,
-          aboveKeyboard && {
-            justifyContent: 'flex-end',
-            paddingBottom: keyboardHeight + theme.spacing[3],
-          },
-        ]}>
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>{editing ? 'Edit note' : 'Add note'}</Text>
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Date</Text>
-            <DatePickerField
-              value={notedOn}
-              onChange={(iso) => {
-                if (iso) onChangeNotedOn(iso);
-              }}
-              maximumDate={latestSelectableNoteDay()}
-              placeholder="Pick a date"
-            />
-          </View>
-          <TextInput
-            value={body}
-            onChangeText={onChangeBody}
-            placeholder="What do you want to remember?"
-            placeholderTextColor={theme.colors.text.tertiary}
-            style={styles.modalInput}
-            multiline
-            autoFocus
-          />
-          <View style={[styles.modalActions, editing && styles.modalActionsSplit]}>
-            {editing ? (
-              <Pressable onPress={onDelete} style={styles.deleteButton} accessibilityRole="button">
-                <Text style={styles.deleteLabel}>Delete note</Text>
-              </Pressable>
-            ) : null}
-            <View style={styles.modalActionEnd}>
-              <Pressable onPress={onCancel} style={styles.modalButtonGhost}>
-                <Text style={styles.modalGhostLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                onPress={onSave}
-                disabled={saving}
-                style={styles.modalButtonPrimary}
-                accessibilityRole="button">
-                <Text style={styles.modalPrimaryLabel}>{saving ? 'Saving…' : 'Save'}</Text>
-              </Pressable>
-            </View>
-          </View>
+    <BottomSheet
+      visible={visible}
+      onClose={onCancel}
+      keyboardHeight={keyboardHeight}
+      sheetStyle={styles.composerSheet}>
+      <View style={styles.composerTop}>
+        <View>
+          <Text style={styles.composerEyebrow}>Journal entry</Text>
+          <Text style={styles.composerTitle}>{sheetTitle}</Text>
         </View>
+        <Pressable onPress={onCancel} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.cancelLabel}>Cancel</Text>
+        </Pressable>
       </View>
-    </Modal>
+
+      <View style={styles.datePillWrap}>
+        <DatePickerField
+          value={notedOn}
+          onChange={(iso) => {
+            if (iso) onChangeNotedOn(iso);
+          }}
+          maximumDate={latestSelectableNoteDay()}
+          placeholder="Pick a date"
+          pill
+        />
+      </View>
+
+      <TextInput
+        value={body}
+        onChangeText={onChangeBody}
+        placeholder="What do you want to remember?"
+        placeholderTextColor={theme.paper.text.tertiary}
+        style={styles.composerPaper}
+        multiline
+        autoFocus
+      />
+
+      <View style={styles.composerFooter}>
+        {editing ? (
+          <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.deleteLabel}>Delete note</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.privateCaption}>Stored privately on device</Text>
+        )}
+        <Pressable
+          onPress={onSave}
+          disabled={saving}
+          style={({ pressed }) => [
+            styles.saveButton,
+            saving && styles.saveButtonDisabled,
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button">
+          <Text style={styles.saveButtonLabel}>{saving ? 'Saving…' : 'Save note'}</Text>
+        </Pressable>
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -307,134 +336,148 @@ export function usePersonNoteComposer(profileId: string | null, onSaved: () => v
 }
 
 const styles = StyleSheet.create({
+  journalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  journalEyebrow: {
+    ...paperText.eyebrow,
+  },
+  journalAllLink: {
+    fontSize: 12,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+  },
   empty: {
-    fontSize: theme.font.sizes.body,
-    lineHeight: 22,
-    color: theme.colors.text.tertiary,
+    fontSize: 14,
+    lineHeight: 21,
+    color: theme.paper.text.tertiary,
+    paddingTop: 6,
   },
   note: {
-    paddingVertical: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#D0D0CB',
+    borderBottomColor: theme.paper.hairline,
   },
   noteLast: {
     borderBottomWidth: 0,
+    paddingBottom: 0,
   },
   noteTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing[2],
+    marginBottom: 3,
   },
   date: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 11,
+    fontWeight: theme.font.weights.semibold,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: theme.paper.text.tertiary,
   },
   body: {
-    marginTop: 2,
-    fontSize: theme.font.sizes.body,
-    lineHeight: 22,
-    color: theme.colors.text.primary,
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: theme.paper.text.primary,
   },
   seeAll: {
-    minHeight: 44,
+    minHeight: 38,
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
   seeAllLabel: {
-    fontSize: theme.font.sizes.subhead,
+    fontSize: 13,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   historyCard: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius['2xl'],
-    marginHorizontal: theme.spacing[4],
-    marginTop: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    marginHorizontal: theme.spacing[5],
+    marginTop: theme.spacing[3],
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
-    padding: theme.spacing[5],
+  composerSheet: {
+    backgroundColor: theme.paper.composerSurface,
+    paddingHorizontal: 22,
   },
-  modalCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius['2xl'],
-    padding: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  modalTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-  },
-  field: {
-    gap: theme.spacing[1],
-  },
-  fieldLabel: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  modalInput: {
-    minHeight: 88,
-    maxHeight: 140,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing[3],
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
-    textAlignVertical: 'top',
-  },
-  modalActions: {
+  composerTop: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
-    minHeight: 44,
-  },
-  modalActionsSplit: {
     justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.border,
   },
-  modalActionEnd: {
+  composerEyebrow: {
+    ...paperText.eyebrow,
+    marginBottom: 2,
+  },
+  composerTitle: {
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 21,
+    color: theme.paper.text.primary,
+  },
+  cancelLabel: {
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.text.tertiary,
+  },
+  datePillWrap: {
+    marginTop: 14,
+    alignSelf: 'flex-start',
+  },
+  composerPaper: {
+    marginTop: 14,
+    minHeight: 140,
+    maxHeight: 240,
+    fontSize: 16,
+    lineHeight: 25,
+    color: theme.paper.text.primary,
+    textAlignVertical: 'top',
+    padding: 0,
+  },
+  composerFooter: {
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.border,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[2],
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  deleteButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingRight: theme.spacing[2],
+  privateCaption: {
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
   },
   deleteLabel: {
-    color: theme.colors.destructive,
-    fontSize: theme.font.sizes.body,
+    color: theme.paper.clay,
+    fontSize: 13.5,
     fontWeight: theme.font.weights.medium,
   },
-  modalButtonGhost: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 10,
-  },
-  modalGhostLabel: {
-    color: theme.colors.text.secondary,
-    fontWeight: theme.font.weights.medium,
-    fontSize: theme.font.sizes.body,
-  },
-  modalButtonPrimary: {
-    backgroundColor: theme.colors.accent,
+  saveButton: {
+    backgroundColor: theme.paper.navy,
     borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 20,
     paddingVertical: 10,
   },
-  modalPrimaryLabel: {
-    color: '#FFFFFF',
+  saveButtonDisabled: {
+    opacity: 0.55,
+  },
+  saveButtonLabel: {
+    color: theme.paper.onAccent,
     fontWeight: theme.font.weights.semibold,
-    fontSize: theme.font.sizes.body,
+    fontSize: 14,
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

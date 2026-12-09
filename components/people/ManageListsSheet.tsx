@@ -13,10 +13,10 @@ import {
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
-import { deleteContactList, reorderContactLists, type ContactListSummary } from '@/lib/database/contact-lists';
 import { trackListDeleted } from '@/lib/analytics/events';
+import { deleteContactList, reorderContactLists, type ContactListSummary } from '@/lib/database/contact-lists';
 
-const ROW_HEIGHT = 68;
+const ROW_HEIGHT = 64;
 const AUTO_SCROLL_EDGE = 36;
 const AUTO_SCROLL_STEP = 12;
 
@@ -231,41 +231,47 @@ export function ManageListsSheet({
           <Text style={styles.newList}>New list</Text>
         </Pressable>
       </View>
-      <Text style={styles.subtitle}>{lists.length} {lists.length === 1 ? 'list' : 'lists'}</Text>
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        scrollEnabled={activeIndex == null}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        onLayout={measureList}
-        onScroll={(event) => {
-          scrollOffset.current = event.nativeEvent.contentOffset.y;
-        }}>
-        {rows.map((list, index) => (
-          <ListRow
-            key={list.id}
-            list={list}
-            dragging={index === activeIndex}
-            shift={neighborShift(index, activeIndex, hoverIndex)}
-            dragY={dragY}
-            onEdit={() => {
-              if (session.current) return;
-              onEdit(list.id);
-            }}
-            onDelete={() => confirmDelete(list)}
-            onGrant={() => beginDrag(index)}
-            onMove={(dy, fingerY) => moveDrag(index, dy, fingerY)}
-            onRelease={endDrag}
-          />
-        ))}
-      </ScrollView>
+      <Text style={styles.subtitle}>
+        {lists.length} {lists.length === 1 ? 'list' : 'lists'}
+      </Text>
+      <View style={styles.card}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          scrollEnabled={activeIndex == null}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onLayout={measureList}
+          onScroll={(event) => {
+            scrollOffset.current = event.nativeEvent.contentOffset.y;
+          }}>
+          {rows.map((list, index) => (
+            <ListRow
+              key={list.id}
+              list={list}
+              isLast={index === rows.length - 1}
+              dragging={index === activeIndex}
+              shift={neighborShift(index, activeIndex, hoverIndex)}
+              dragY={dragY}
+              onEdit={() => {
+                if (session.current) return;
+                onEdit(list.id);
+              }}
+              onDelete={() => confirmDelete(list)}
+              onGrant={() => beginDrag(index)}
+              onMove={(dy, fingerY) => moveDrag(index, dy, fingerY)}
+              onRelease={endDrag}
+            />
+          ))}
+        </ScrollView>
+      </View>
     </BottomSheet>
   );
 }
 
 function ListRow({
   list,
+  isLast,
   dragging,
   shift,
   dragY,
@@ -276,6 +282,7 @@ function ListRow({
   onRelease,
 }: {
   list: ContactListSummary;
+  isLast: boolean;
   dragging: boolean;
   shift: number;
   dragY: Animated.Value;
@@ -308,6 +315,7 @@ function ListRow({
     <Animated.View
       style={[
         styles.row,
+        isLast && styles.rowLast,
         dragging && styles.rowDragging,
         {
           transform: [{ translateY: dragging ? dragY : shift }],
@@ -329,7 +337,7 @@ function ListRow({
         style={styles.handle}
         accessibilityRole="adjustable"
         accessibilityLabel={`Drag to reorder ${list.name}`}>
-        <Ionicons name="reorder-three" size={24} color={theme.colors.text.tertiary} />
+        <Ionicons name="reorder-three" size={22} color={theme.paper.text.tertiary} />
       </View>
       <Pressable
         onPress={onDelete}
@@ -337,7 +345,7 @@ function ListRow({
         accessibilityRole="button"
         accessibilityLabel={`Delete ${list.name}`}
         style={styles.iconButton}>
-        <Ionicons name="trash-outline" size={18} color={theme.colors.destructive} />
+        <Ionicons name="trash-outline" size={18} color={theme.paper.clay} />
       </Pressable>
     </Animated.View>
   );
@@ -346,8 +354,7 @@ function ListRow({
 const styles = StyleSheet.create({
   sheet: {
     maxHeight: '75%',
-    paddingTop: theme.spacing[5],
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: 22,
   },
   header: {
     flexDirection: 'row',
@@ -355,31 +362,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 21,
+    color: theme.paper.text.primary,
   },
   newList: {
-    color: theme.colors.accent,
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+    fontSize: 14,
+    fontWeight: theme.font.weights.semibold,
   },
   subtitle: {
     marginTop: 4,
-    marginBottom: theme.spacing[2],
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.tertiary,
+    marginBottom: 14,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+  },
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   scroll: {
-    maxHeight: 360,
+    maxHeight: 340,
   },
   row: {
     height: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
+    paddingHorizontal: 16,
+    backgroundColor: theme.paper.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   rowDragging: {
     shadowColor: '#000000',
@@ -393,24 +411,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   name: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
+    color: theme.paper.text.primary,
   },
   count: {
     marginTop: 2,
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 12.5,
+    color: theme.paper.text.secondary,
   },
   handle: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconButton: {
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: 34,
+    minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },

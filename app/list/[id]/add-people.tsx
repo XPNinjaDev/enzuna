@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -88,15 +89,28 @@ export default function AddPeopleScreen() {
   return (
     <Screen edges={['bottom']}>
       <View style={styles.searchWrap}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search people"
-          placeholderTextColor={theme.colors.text.tertiary}
-          style={styles.search}
-          autoCorrect={false}
-          accessibilityLabel="Search people"
-        />
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={16} color={theme.paper.text.tertiary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search people"
+            placeholderTextColor={theme.paper.text.tertiary}
+            style={styles.searchInput}
+            autoCorrect={false}
+            accessibilityLabel="Search people"
+          />
+          {query.length > 0 ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.searchClear}>
+              <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+            </Pressable>
+          ) : null}
+        </View>
         <Text style={styles.count}>
           {selectedIds.size} selected
           {memberIds.size > 0 ? ` · ${memberIds.size} already included` : ''}
@@ -106,18 +120,26 @@ export default function AddPeopleScreen() {
         data={filtered}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => {
+        contentContainerStyle={styles.listContent}
+        renderItem={({ item, index }) => {
           const checked = selectedIds.has(item.id);
           return (
             <PeopleListRow
               person={item}
               onPress={() => toggle(item)}
+              hideBorder={index === filtered.length - 1}
               accessibilityLabel={`${checked ? 'Deselect' : 'Select'} ${item.displayName}`}
               trailing={<CheckBox checked={checked} />}
             />
           );
         }}
-        ListEmptyComponent={<Text style={styles.empty}>Everyone in your contacts is already in this list.</Text>}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            {query.trim()
+              ? `No one matching “${query.trim()}”.`
+              : 'Everyone in your contacts is already in this list.'}
+          </Text>
+        }
       />
     </Screen>
   );
@@ -125,27 +147,43 @@ export default function AddPeopleScreen() {
 
 const styles = StyleSheet.create({
   searchWrap: {
-    paddingHorizontal: theme.spacing[4],
-    paddingBottom: theme.spacing[2],
+    paddingHorizontal: theme.spacing[6],
+    paddingTop: theme.spacing[2],
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
   },
-  search: {
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 42,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.paper.border,
     borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 10,
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.primary,
-    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 14,
+    backgroundColor: theme.paper.surface,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
+    paddingVertical: 8,
+  },
+  searchClear: {
+    paddingLeft: 4,
   },
   count: {
-    marginTop: theme.spacing[2],
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    marginTop: 10,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+  },
+  listContent: {
+    paddingBottom: theme.spacing[8],
   },
   add: {
-    color: theme.colors.accent,
-    fontSize: theme.font.sizes.body,
+    color: theme.paper.navy,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
   },
   addDisabled: {
@@ -154,8 +192,8 @@ const styles = StyleSheet.create({
   empty: {
     padding: theme.spacing[6],
     textAlign: 'center',
-    color: theme.colors.text.secondary,
-    fontSize: theme.font.sizes.body,
+    color: theme.paper.text.secondary,
+    fontSize: 14.5,
     lineHeight: 22,
   },
 });

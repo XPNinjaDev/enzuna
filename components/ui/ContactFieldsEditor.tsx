@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
-import { FieldLabel, InlineInput, RemoveButton, DashedAddButton } from '@/components/ui/SectionCard';
+import { useKeyboardScroll } from '@/components/ui/KeyboardAwareScrollView';
+import { DashedAddButton, FieldLabel, InlineInput } from '@/components/ui/SectionCard';
 import { theme } from '@/constants/theme';
 import type { ContactRow } from '@/lib/database/contacts';
 import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
@@ -27,6 +28,47 @@ function ReadOnlyRow({ label, value }: { label: string; value: string }) {
       <Text style={styles.readOnlyLabel}>{label}</Text>
       <Text style={styles.readOnlyValue}>{value}</Text>
     </View>
+  );
+}
+
+function GroupedRowInput({
+  onFocus,
+  style,
+  ...props
+}: TextInputProps) {
+  const inputRef = useRef<TextInput>(null);
+  const keyboardScroll = useKeyboardScroll();
+
+  return (
+    <TextInput
+      ref={inputRef}
+      {...props}
+      placeholderTextColor={theme.paper.text.tertiary}
+      onFocus={(event) => {
+        keyboardScroll?.scrollToFocusedInput(inputRef.current);
+        onFocus?.(event);
+      }}
+      style={style}
+    />
+  );
+}
+
+function InlineRemoveButton({
+  accessibilityLabel,
+  onPress,
+}: {
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.removeCircle, pressed && styles.removeCirclePressed]}>
+      <Ionicons name="remove" size={14} color={theme.paper.clay} />
+    </Pressable>
   );
 }
 
@@ -86,53 +128,63 @@ function PhoneListEditor({
 
   return (
     <View style={styles.multiBlock}>
-      {items.map((item, index) => (
-        <View
-          key={`phone-${index}`}
-          style={styles.multiRow}
-          onTouchStart={() => {
-            touchRowRef.current = index;
-          }}>
-          <View style={styles.multiInputs}>
-            <InlineInput
-              value={item.label}
-              onChangeText={(text) => updateItem(index, 'label', text)}
-              onBlur={() => persistAfterBlur(index)}
-              onPressIn={() => {
+      {items.length > 0 ? (
+        <View style={styles.groupedList}>
+          {items.map((item, index) => (
+            <View
+              key={`phone-${index}`}
+              style={[styles.groupedRow, index < items.length - 1 && styles.groupedRowDivider]}
+              onTouchStart={() => {
                 touchRowRef.current = index;
-              }}
-              onFocus={() => {
-                focusedRowRef.current = index;
-              }}
-              placeholder="Label"
-              style={styles.labelInput}
-            />
-            <InlineInput
-              value={item.number}
-              onChangeText={(text) => updateItem(index, 'value', text)}
-              onBlur={() => persistAfterBlur(index)}
-              onPressIn={() => {
-                touchRowRef.current = index;
-              }}
-              autoFocus={focusNewIndex === index}
-              onFocus={() => {
-                focusedRowRef.current = index;
-                if (focusNewIndex === index) setFocusNewIndex(null);
-              }}
-              placeholder="Phone number"
-            />
-          </View>
-          {items.length > 1 && index < committedCount ? (
-            <RemoveButton
-              onPress={() => {
-                const next = items.filter((_, itemIndex) => itemIndex !== index);
-                onChange(next);
-                onPersist(withPhones(next));
-              }}
-            />
-          ) : null}
+              }}>
+              <GroupedRowInput
+                value={item.label}
+                onChangeText={(text) => updateItem(index, 'label', text)}
+                onBlur={() => persistAfterBlur(index)}
+                onPressIn={() => {
+                  touchRowRef.current = index;
+                }}
+                onFocus={() => {
+                  focusedRowRef.current = index;
+                }}
+                placeholder="Label"
+                style={styles.groupedLabelInput}
+              />
+              <View style={styles.groupedVerticalDivider} />
+              <GroupedRowInput
+                value={item.number}
+                onChangeText={(text) => updateItem(index, 'value', text)}
+                onBlur={() => persistAfterBlur(index)}
+                onPressIn={() => {
+                  touchRowRef.current = index;
+                }}
+                autoFocus={focusNewIndex === index}
+                onFocus={() => {
+                  focusedRowRef.current = index;
+                  if (focusNewIndex === index) setFocusNewIndex(null);
+                }}
+                placeholder="Phone number"
+                keyboardType="phone-pad"
+                style={styles.groupedValueInput}
+              />
+              {items.length > 1 && index < committedCount ? (
+                <InlineRemoveButton
+                  accessibilityLabel={
+                    item.number.trim()
+                      ? `Remove phone number ${item.number.trim()}`
+                      : 'Remove phone number'
+                  }
+                  onPress={() => {
+                    const next = items.filter((_, itemIndex) => itemIndex !== index);
+                    onChange(next);
+                    onPersist(withPhones(next));
+                  }}
+                />
+              ) : null}
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
       <DashedAddButton
         label="+ Add phone number"
         onPress={() => {
@@ -201,53 +253,65 @@ function EmailListEditor({
 
   return (
     <View style={styles.multiBlock}>
-      {items.map((item, index) => (
-        <View
-          key={`email-${index}`}
-          style={styles.multiRow}
-          onTouchStart={() => {
-            touchRowRef.current = index;
-          }}>
-          <View style={styles.multiInputs}>
-            <InlineInput
-              value={item.label}
-              onChangeText={(text) => updateItem(index, 'label', text)}
-              onBlur={() => persistAfterBlur(index)}
-              onPressIn={() => {
+      {items.length > 0 ? (
+        <View style={styles.groupedList}>
+          {items.map((item, index) => (
+            <View
+              key={`email-${index}`}
+              style={[styles.groupedRow, index < items.length - 1 && styles.groupedRowDivider]}
+              onTouchStart={() => {
                 touchRowRef.current = index;
-              }}
-              onFocus={() => {
-                focusedRowRef.current = index;
-              }}
-              placeholder="Label"
-              style={styles.labelInput}
-            />
-            <InlineInput
-              value={item.email}
-              onChangeText={(text) => updateItem(index, 'value', text)}
-              onBlur={() => persistAfterBlur(index)}
-              onPressIn={() => {
-                touchRowRef.current = index;
-              }}
-              autoFocus={focusNewIndex === index}
-              onFocus={() => {
-                focusedRowRef.current = index;
-                if (focusNewIndex === index) setFocusNewIndex(null);
-              }}
-              placeholder="Email address"
-            />
-          </View>
-          {items.length > 1 && index < committedCount ? (
-            <RemoveButton
-              onPress={() => {
-                const next = items.filter((_, itemIndex) => itemIndex !== index);
-                onChange(next);
-                onPersist(withEmails(next));
-              }}
-            />
-          ) : null}
+              }}>
+              <GroupedRowInput
+                value={item.label}
+                onChangeText={(text) => updateItem(index, 'label', text)}
+                onBlur={() => persistAfterBlur(index)}
+                onPressIn={() => {
+                  touchRowRef.current = index;
+                }}
+                onFocus={() => {
+                  focusedRowRef.current = index;
+                }}
+                placeholder="Label"
+                style={styles.groupedLabelInput}
+              />
+              <View style={styles.groupedVerticalDivider} />
+              <GroupedRowInput
+                value={item.email}
+                onChangeText={(text) => updateItem(index, 'value', text)}
+                onBlur={() => persistAfterBlur(index)}
+                onPressIn={() => {
+                  touchRowRef.current = index;
+                }}
+                autoFocus={focusNewIndex === index}
+                onFocus={() => {
+                  focusedRowRef.current = index;
+                  if (focusNewIndex === index) setFocusNewIndex(null);
+                }}
+                placeholder="Email address"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.groupedValueInput}
+              />
+              {items.length > 1 && index < committedCount ? (
+                <InlineRemoveButton
+                  accessibilityLabel={
+                    item.email.trim()
+                      ? `Remove email address ${item.email.trim()}`
+                      : 'Remove email address'
+                  }
+                  onPress={() => {
+                    const next = items.filter((_, itemIndex) => itemIndex !== index);
+                    onChange(next);
+                    onPersist(withEmails(next));
+                  }}
+                />
+              ) : null}
+            </View>
+          ))}
         </View>
-      ))}
+      ) : null}
       <DashedAddButton
         label="+ Add email address"
         onPress={() => {
@@ -414,7 +478,7 @@ export function ContactFieldsEditor({
             Address and website details are synced from Contacts.
           </Text>
           <Pressable style={styles.editButton} onPress={onEditInContacts}>
-            <Ionicons name="open-outline" size={16} color={theme.colors.accent} />
+            <Ionicons name="open-outline" size={16} color={theme.paper.navy} />
             <Text style={styles.editButtonLabel}>Edit in Contacts</Text>
           </Pressable>
         </View>
@@ -425,7 +489,7 @@ export function ContactFieldsEditor({
             Contacts app.
           </Text>
           <Pressable style={styles.editButton} onPress={onEditInContacts}>
-            <Ionicons name="open-outline" size={16} color={theme.colors.accent} />
+            <Ionicons name="open-outline" size={16} color={theme.paper.navy} />
             <Text style={styles.editButtonLabel}>Edit in Contacts</Text>
           </Pressable>
         </View>
@@ -439,45 +503,87 @@ const styles = StyleSheet.create({
     gap: theme.spacing[4],
   },
   multiBlock: {
-    gap: theme.spacing[3],
+    gap: 10,
   },
-  multiRow: {
-    gap: theme.spacing[2],
+  groupedList: {
+    backgroundColor: theme.paper.surfaceWarm,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 13,
+    overflow: 'hidden',
   },
-  multiInputs: {
-    gap: theme.spacing[2],
+  groupedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingLeft: 12,
+    paddingRight: 10,
+    gap: 10,
   },
-  labelInput: {
-    marginBottom: 0,
+  groupedRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
+  },
+  groupedLabelInput: {
+    width: 74,
+    paddingVertical: 10,
+    paddingHorizontal: 0,
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.text.secondary,
+  },
+  groupedVerticalDivider: {
+    width: 1,
+    height: 18,
+    backgroundColor: theme.paper.border,
+  },
+  groupedValueInput: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 10,
+    paddingHorizontal: 0,
+    fontSize: 15,
+    color: theme.paper.text.primary,
+  },
+  removeCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.claySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeCirclePressed: {
+    opacity: 0.65,
   },
   readOnlySection: {
     gap: theme.spacing[3],
     paddingTop: theme.spacing[2],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.hairline,
   },
   readOnlySectionTitle: {
-    fontSize: theme.font.sizes.caption,
+    fontSize: 11,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.9,
   },
   readOnlyRow: {
     gap: theme.spacing[1],
   },
   readOnlyLabel: {
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.tertiary,
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
   },
   readOnlyValue: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   helperText: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-    lineHeight: 20,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    lineHeight: 19,
   },
   editButton: {
     flexDirection: 'row',
@@ -486,8 +592,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   editButtonLabel: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.accent,
+    fontSize: 14,
+    color: theme.paper.navy,
     fontWeight: theme.font.weights.medium,
   },
 });

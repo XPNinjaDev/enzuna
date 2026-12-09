@@ -13,15 +13,16 @@ import {
   View,
 } from 'react-native';
 
+import { ReturnGuideOverlay, useReturnGuide } from '@/components/guide/ReturnGuideOverlay';
 import { CreateListSheet } from '@/components/people/CreateListSheet';
 import { ManageListsSheet } from '@/components/people/ManageListsSheet';
 import { PeopleFilterBar } from '@/components/people/PeopleFilterBar';
 import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { PeopleSortSheet, sortModeLabel } from '@/components/people/PeopleSortSheet';
-import { ReturnGuideOverlay, useReturnGuide } from '@/components/guide/ReturnGuideOverlay';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
+import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import {
   getContactListSummaries,
   type ContactListSummary,
@@ -32,19 +33,35 @@ import {
   type PeopleListItem,
   type SortMode,
 } from '@/lib/database/contacts';
-import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import { getTodayCheckInContactIds } from '@/lib/database/today';
-import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
+import { advanceReturnGuideToPerson, clearReturnGuide } from '@/lib/notifications/return-guide';
 import {
   contactsPermissionStep,
   permissionActionLabel,
   recoverContactsPermission,
 } from '@/lib/permissions/recover';
-import { advanceReturnGuideToPerson, clearReturnGuide } from '@/lib/notifications/return-guide';
 import { getWalkthroughState, selectWalkthroughContact } from '@/lib/storage';
+import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
+
 const SYNC_THROTTLE_MS = 30_000;
+
+type PeopleRowEntry =
+  | { type: 'header'; key: string; letter: string }
+  | { type: 'person'; key: string; person: PeopleListItem; hideBorder: boolean };
+
+function initialLetter(name: string): string {
+  // Match A–Z sort, which ignores accents. Ö/Ş/Ż stay with O/S/Z instead of '#'.
+  const base = name
+    .trim()
+    .charAt(0)
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const first = base.charAt(0);
+  return /[A-Z]/.test(first) ? first : '#';
+}
 
 export default function PeopleScreen() {
   const router = useRouter();
@@ -54,6 +71,7 @@ export default function PeopleScreen() {
   const guideSearch = returnGuide?.step === 'search';
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortMode>('az');
+  const [listSort, setListSort] = useState<SortMode>('az');
   const [lists, setLists] = useState<ContactListSummary[]>([]);
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [sortOpen, setSortOpen] = useState(false);
@@ -95,11 +113,15 @@ export default function PeopleScreen() {
     return next;
   }, []);
 
-  const refreshList = useCallback(async (nextSort: SortMode, listId: string | null = activeListIdRef.current) => {
-    const rows = await getPeopleList(nextSort, listId);
-    setPeople(rows);
-    return rows;
-  }, []);
+  const refreshList = useCallback(
+    async (nextSort: SortMode, listId: string | null = activeListIdRef.current) => {
+      const rows = await getPeopleList(nextSort, listId);
+      setPeople(rows);
+      setListSort(nextSort);
+      return rows;
+    },
+    [],
+  );
 
   const syncFromDevice = useCallback(
     async (nextSort: SortMode, options?: { force?: boolean }) => {
@@ -151,8 +173,6 @@ export default function PeopleScreen() {
   );
 
   const onRefresh = useCallback(() => {
-    // Keep RefreshControl's refreshing flag off during background sync so Android
-    // does not cover the list and swallow taps while thousands of contacts sync.
     setPullRefreshing(true);
     syncFromDevice(sort, { force: true }).finally(() => setPullRefreshing(false));
   }, [syncFromDevice, sort]);
@@ -232,6 +252,35 @@ export default function PeopleScreen() {
     [people, query],
   );
 
+  const entries = useMemo<PeopleRowEntry[]>(() => {
+    const showAlpha = sort === 'az' && listSort === 'az' && !query.trim();
+    if (!showAlpha) {
+      return filtered.map((person, index) => ({
+        type: 'person',
+        key: person.id,
+        person,
+        hideBorder: index === filtered.length - 1,
+      }));
+    }
+    const result: PeopleRowEntry[] = [];
+    let currentLetter = '';
+    for (let i = 0; i < filtered.length; i += 1) {
+      const person = filtered[i]!;
+      const letter = initialLetter(person.displayName);
+      if (letter !== currentLetter) {
+        currentLetter = letter;
+        result.push({ type: 'header', key: `alpha-${letter}`, letter });
+      }
+      result.push({
+        type: 'person',
+        key: person.id,
+        person,
+        hideBorder: i === filtered.length - 1,
+      });
+    }
+    return result;
+  }, [filtered, sort, listSort, query]);
+
   const activeList = lists.find((list) => list.id === activeListId) ?? null;
 
   function selectList(listId: string | null) {
@@ -271,13 +320,29 @@ export default function PeopleScreen() {
     ? `Syncing contacts… (${filtered.length} shown)`
     : activeList
       ? `${filtered.length} in ${activeList.name}`
-      : `${filtered.length} from your contacts`;
+      : `${filtered.length} in your notebook`;
 
   const showList = !loading && (!permissionDenied || hasCachedData.current);
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader title="People" subtitle={subtitle} />
+      <ScreenHeader
+        compact
+        title="People"
+        subtitle={subtitle}
+        right={
+          showList && !permissionDenied && lists.length > 0 ? (
+            <Pressable
+              onPress={() => setManageOpen(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Manage lists"
+              style={({ pressed }) => [pressed && styles.pressed]}>
+              <Text style={styles.manageLink}>Manage</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {walkthroughHintVisible ? (
         <View style={styles.walkthroughHint}>
@@ -287,28 +352,49 @@ export default function PeopleScreen() {
       ) : null}
 
       <View ref={searchRef} collapsable={false} style={styles.searchWrap}>
-        <View style={[styles.searchBar, guideSearch && styles.searchBarGuide]}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search by name"
-            placeholderTextColor={theme.colors.text.tertiary}
-            style={styles.searchInput}
-            autoCorrect={false}
-            ref={searchInputRef}
-            autoFocus={guideSearch}
-          />
-          {query.length > 0 ? (
+        <View style={styles.searchRow}>
+          <View style={[styles.searchBar, guideSearch && styles.searchBarGuide]}>
+            <Ionicons name="search-outline" size={16} color={theme.paper.text.tertiary} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search by name"
+              placeholderTextColor={theme.paper.text.tertiary}
+              style={styles.searchInput}
+              autoCorrect={false}
+              ref={searchInputRef}
+              autoFocus={guideSearch}
+            />
+            {query.length > 0 ? (
+              <Pressable
+                onPress={() => setQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                style={styles.searchClear}>
+                <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+              </Pressable>
+            ) : null}
+          </View>
+          {showList && !permissionDenied ? (
             <Pressable
-              onPress={() => setQuery('')}
-              hitSlop={8}
+              onPress={() => setSortOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              style={styles.searchClear}>
-              <Ionicons name="close-circle" size={20} color={theme.colors.text.tertiary} />
+              accessibilityLabel={`Sort: ${sortModeLabel(sort)}`}
+              style={({ pressed }) => [
+                styles.sortButton,
+                sort !== 'az' && styles.sortButtonActive,
+                pressed && styles.pressed,
+              ]}>
+              <Ionicons
+                name="filter-outline"
+                size={17}
+                color={sort !== 'az' ? theme.paper.navy : theme.paper.text.secondary}
+              />
             </Pressable>
           ) : null}
         </View>
+
         {guideSearch && query.trim() ? (
           <View style={styles.guideMatches}>
             {filtered.length > 0 ? (
@@ -333,35 +419,17 @@ export default function PeopleScreen() {
       </View>
 
       {showList && !permissionDenied ? (
-        <>
-          <PeopleFilterBar
-            lists={lists}
-            activeListId={activeListId}
-            onSelect={selectList}
-            onCreate={() => setCreateOpen(true)}
-          />
-          <View style={styles.listTools}>
-            <Pressable
-              onPress={() => setSortOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`Sort: ${sortModeLabel(sort)}`}>
-              <Text style={styles.sortLabel}>Sort: {sortModeLabel(sort)}</Text>
-            </Pressable>
-            {lists.length > 0 ? (
-              <Pressable
-                onPress={() => setManageOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Manage lists">
-                <Text style={styles.manageLabel}>Manage</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </>
+        <PeopleFilterBar
+          lists={lists}
+          activeListId={activeListId}
+          onSelect={selectList}
+          onCreate={() => setCreateOpen(true)}
+        />
       ) : null}
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.colors.accent} />
+          <ActivityIndicator color={theme.paper.navy} />
         </View>
       ) : permissionDenied && !hasCachedData.current ? (
         <View style={styles.centered}>
@@ -379,67 +447,77 @@ export default function PeopleScreen() {
         </View>
       ) : (
         <>
-        {permissionDenied ? (
-          <View style={styles.permissionCallout}>
-            <Text style={styles.permissionCalloutText}>
-              Enzuna needs your permission to read contacts on this phone.
-            </Text>
-            <QuickActionButton
-              label={permissionActionLabel(contactsStep, 'contacts')}
-              onPress={() => {
-                void enableContacts();
-              }}
-            />
-          </View>
-        ) : null}
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={pullRefreshing}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.accent}
-            />
-          }
-          initialNumToRender={24}
-          maxToRenderPerBatch={16}
-          windowSize={7}
-          ListEmptyComponent={
-            <View style={styles.centered}>
-              <Text style={styles.emptyBody}>
-                {syncing
-                  ? 'Syncing your contacts…'
-                  : activeList
-                    ? `No one in ${activeList.name} yet.`
-                    : 'No contacts found.'}
+          {permissionDenied ? (
+            <View style={styles.permissionCallout}>
+              <Text style={styles.permissionCalloutText}>
+                Enzuna needs your permission to read contacts on this phone.
               </Text>
-              {activeList && !syncing ? (
-                <Pressable
-                  onPress={() =>
-                    router.push({ pathname: '/list/[id]/add-people', params: { id: activeList.id } })
-                  }
-                  style={styles.retryButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add people to ${activeList.name}`}>
-                  <Text style={styles.retryLabel}>Add people</Text>
-                </Pressable>
-              ) : null}
+              <QuickActionButton
+                label={permissionActionLabel(contactsStep, 'contacts')}
+                onPress={() => {
+                  void enableContacts();
+                }}
+              />
             </View>
-          }
-          renderItem={({ item }) => (
-            <PeopleListRow
-              person={item}
-              showCheckIn={checkInContactIds.has(item.id)}
-              onPress={() => {
-                void openPerson(item.id);
-              }}
-            />
-          )}
-        />
+          ) : null}
+          <FlatList
+            data={entries}
+            keyExtractor={(item) => item.key}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={pullRefreshing}
+                onRefresh={onRefresh}
+                tintColor={theme.paper.navy}
+              />
+            }
+            initialNumToRender={24}
+            maxToRenderPerBatch={16}
+            windowSize={7}
+            ListEmptyComponent={
+              <View style={styles.centered}>
+                <Text style={styles.emptyBody}>
+                  {syncing
+                    ? 'Syncing your contacts…'
+                    : activeList
+                      ? `No one in ${activeList.name} yet.`
+                      : 'No contacts found.'}
+                </Text>
+                {activeList && !syncing ? (
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: '/list/[id]/add-people',
+                        params: { id: activeList.id },
+                      })
+                    }
+                    style={styles.retryButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add people to ${activeList.name}`}>
+                    <Text style={styles.retryLabel}>Add people</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            }
+            renderItem={({ item }) => {
+              if (item.type === 'header') {
+                return <Text style={styles.alphaHeader}>{item.letter}</Text>;
+              }
+              return (
+                <PeopleListRow
+                  person={item.person}
+                  showCheckIn={checkInContactIds.has(item.person.id)}
+                  hideBorder={item.hideBorder}
+                  onPress={() => {
+                    void openPerson(item.person.id);
+                  }}
+                />
+              );
+            }}
+          />
         </>
       )}
+
       <PeopleSortSheet
         visible={sortOpen}
         value={sort}
@@ -491,12 +569,19 @@ export default function PeopleScreen() {
 }
 
 const styles = StyleSheet.create({
+  manageLink: {
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+  },
   permissionCallout: {
-    marginHorizontal: theme.spacing[4],
+    marginHorizontal: theme.spacing[5],
     marginBottom: theme.spacing[3],
-    padding: theme.spacing[3],
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.accentSoft,
+    padding: theme.spacing[4],
+    borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surface,
     gap: theme.spacing[3],
   },
   permissionCalloutFill: {
@@ -505,130 +590,113 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   permissionCalloutText: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.primary,
-    lineHeight: 20,
+    fontSize: 14.5,
+    color: theme.paper.text.primary,
+    lineHeight: 21,
   },
   walkthroughHint: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: theme.spacing[4],
+    marginHorizontal: theme.spacing[5],
     marginBottom: theme.spacing[3],
-    padding: theme.spacing[3],
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.accentSoft,
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
+    backgroundColor: theme.paper.accentSoft,
   },
   walkthroughHintLead: {
-    fontSize: theme.font.sizes.subhead,
+    fontSize: 13.5,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
     lineHeight: 20,
   },
   walkthroughHintText: {
     flexShrink: 1,
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.secondary,
+    fontSize: 13.5,
+    color: theme.paper.text.secondary,
     lineHeight: 20,
   },
   searchWrap: {
-    paddingHorizontal: theme.spacing[4],
-    marginBottom: theme.spacing[3],
+    paddingHorizontal: theme.spacing[5],
+    paddingBottom: theme.spacing[3],
   },
-  searchBar: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
+    gap: 8,
+  },
+  searchBar: {
+    flex: 1,
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: theme.paper.surface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.paper.border,
     borderRadius: theme.radius.full,
-    paddingRight: theme.spacing[2],
+    paddingHorizontal: 14,
   },
   searchInput: {
     flex: 1,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 10,
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.primary,
+    paddingVertical: 0,
+    fontSize: 14,
+    color: theme.paper.text.primary,
   },
   searchClear: {
-    padding: theme.spacing[1],
+    padding: 2,
+  },
+  sortButton: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  sortButtonActive: {
+    borderColor: theme.paper.accentBorder,
+    backgroundColor: theme.paper.accentSoft,
   },
   searchBarGuide: {
-    borderColor: theme.colors.berry,
+    borderColor: theme.paper.berry,
   },
   guideMatches: {
     marginTop: theme.spacing[2],
     gap: theme.spacing[1],
   },
   guideMatch: {
-    backgroundColor: theme.colors.berrySoft,
+    backgroundColor: theme.paper.berrySoft,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing[3],
     paddingVertical: theme.spacing[2],
   },
   guideMatchName: {
+    fontFamily: theme.font.serifSemibold,
     fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    color: theme.paper.text.primary,
   },
   guideMatchEmpty: {
     fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
     paddingHorizontal: theme.spacing[1],
-  },
-  listTools: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing[4],
-    marginBottom: theme.spacing[2],
-  },
-  sortLabel: {
-    minHeight: 32,
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
-    textAlignVertical: 'center',
-  },
-  manageLabel: {
-    minHeight: 32,
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
   },
   listContent: {
     flexGrow: 1,
     paddingBottom: theme.spacing[8],
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-  },
-  rowText: {
-    flex: 1,
-    gap: 4,
-  },
-  rowName: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
-  },
-  metaRow: {
-    gap: 6,
-  },
-  rowMeta: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
-  },
-  badges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[1],
+  alphaHeader: {
+    paddingHorizontal: theme.spacing[6],
+    paddingTop: 10,
+    paddingBottom: 2,
+    fontSize: 11,
+    fontWeight: theme.font.weights.semibold,
+    letterSpacing: 1.1,
+    color: theme.paper.text.tertiary,
   },
   centered: {
     flex: 1,
@@ -638,20 +706,26 @@ const styles = StyleSheet.create({
     gap: theme.spacing[2],
   },
   emptyBody: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
+    fontSize: 14.5,
+    color: theme.paper.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
   },
   retryButton: {
     marginTop: theme.spacing[2],
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surface,
   },
   retryLabel: {
-    color: theme.colors.accent,
+    color: theme.paper.navy,
+    fontSize: 13.5,
     fontWeight: theme.font.weights.medium,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

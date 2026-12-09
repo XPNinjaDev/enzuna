@@ -1,18 +1,28 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ReminderBadge } from '@/components/ui/Buttons';
 import { Avatar } from '@/components/ui/Avatar';
-import { theme } from '@/constants/theme';
+import { ReminderBadge } from '@/components/ui/Buttons';
+import { paperText, theme } from '@/constants/theme';
 import type { PeopleListItem } from '@/lib/database/contacts';
 import { formatBirthdayMeta, formatLastInTouch, isBirthdayThisWeek } from '@/lib/utils/dates';
 
-function PeopleRowMeta({
-  person,
-  showCheckIn,
-}: {
+type PeopleListRowProps = {
   person: PeopleListItem;
-  showCheckIn: boolean;
-}) {
+  onPress?: () => void;
+  showCheckIn?: boolean;
+  trailing?: React.ReactNode;
+  accessibilityLabel?: string;
+  hideBorder?: boolean;
+};
+
+export function PeopleListRow({
+  person,
+  onPress,
+  showCheckIn = false,
+  trailing,
+  accessibilityLabel,
+  hideBorder = false,
+}: PeopleListRowProps) {
   const lastInTouch = formatLastInTouch(person.lastMetDate, person.lastContactedDate);
   const birthdayMeta = formatBirthdayMeta(
     person.birthdayDay,
@@ -25,38 +35,22 @@ function PeopleRowMeta({
   else if (person.phone) metaParts.push(person.phone);
   else if (birthdayMeta) metaParts.push(birthdayMeta);
 
-  return (
-    <View style={styles.metaRow}>
-      {metaParts.length > 0 ? <Text style={styles.rowMeta}>{metaParts.join(' · ')}</Text> : null}
-      {(showBirthday || showCheckIn) && (
-        <View style={styles.badges}>
-          {showBirthday ? <ReminderBadge kind="birthday" /> : null}
-          {showCheckIn ? <ReminderBadge kind="checkin" /> : null}
-        </View>
-      )}
-    </View>
-  );
-}
+  const badgeNode =
+    !trailing && (showBirthday || showCheckIn) ? (
+      <View style={styles.badges}>
+        {showBirthday ? <ReminderBadge kind="birthday" /> : null}
+        {showCheckIn ? <ReminderBadge kind="checkin" /> : null}
+      </View>
+    ) : null;
 
-type PeopleListRowProps = {
-  person: PeopleListItem;
-  onPress?: () => void;
-  showCheckIn?: boolean;
-  trailing?: React.ReactNode;
-  accessibilityLabel?: string;
-};
-
-export function PeopleListRow({
-  person,
-  onPress,
-  showCheckIn = false,
-  trailing,
-  accessibilityLabel,
-}: PeopleListRowProps) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, hideBorder && styles.rowLast]}>
       <Pressable
-        style={[styles.main, !trailing && styles.mainEnd]}
+        style={({ pressed }) => [
+          styles.main,
+          !trailing && styles.mainEnd,
+          onPress && pressed && styles.pressed,
+        ]}
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
@@ -68,11 +62,19 @@ export function PeopleListRow({
           lastName={person.lastName}
           photoUri={person.photoUri}
           cacheKey={person.updatedAt}
+          size="md"
         />
         <View style={styles.rowText}>
-          <Text style={styles.rowName}>{person.displayName}</Text>
-          <PeopleRowMeta person={person} showCheckIn={showCheckIn} />
+          <Text style={styles.rowName} numberOfLines={1}>
+            {person.displayName}
+          </Text>
+          {metaParts.length > 0 ? (
+            <Text style={styles.rowMeta} numberOfLines={1}>
+              {metaParts.join(' · ')}
+            </Text>
+          ) : null}
         </View>
+        {badgeNode}
       </Pressable>
       {trailing && onPress ? (
         <Pressable
@@ -95,11 +97,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: theme.paper.hairline,
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   trailing: {
     paddingLeft: theme.spacing[2],
-    paddingRight: theme.spacing[4],
+    paddingRight: theme.spacing[6],
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
@@ -108,32 +113,32 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[3],
-    paddingLeft: theme.spacing[4],
-    paddingVertical: theme.spacing[3],
+    gap: 13,
+    paddingLeft: theme.spacing[6],
+    paddingVertical: 10,
   },
   mainEnd: {
-    paddingRight: theme.spacing[4],
+    paddingRight: theme.spacing[6],
+  },
+  pressed: {
+    opacity: 0.72,
   },
   rowText: {
     flex: 1,
-    gap: 4,
+    minWidth: 0,
   },
   rowName: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
-  },
-  metaRow: {
-    gap: 6,
+    ...paperText.personName,
   },
   rowMeta: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    marginTop: 2,
   },
   badges: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[1],
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
 });

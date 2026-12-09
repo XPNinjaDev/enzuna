@@ -1,32 +1,65 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { OnboardingSecondaryAction, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { QuickActionButton } from '@/components/ui/Buttons';
-import { Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { trackWalkthroughChoice } from '@/lib/analytics/events';
 import { hasMeaningfulRelationshipDetails } from '@/lib/database/today';
-import { stageOnboardingDestination } from '@/lib/onboarding';
+import { completeOnboarding } from '@/lib/onboarding';
 import { startWalkthrough } from '@/lib/storage';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 
-function ProgressDots() {
+const RHYTHM_ROWS = [
+  {
+    key: 'birthdays',
+    dotColor: theme.paper.reminder,
+    title: 'Birthdays',
+    subtitle: 'Show on the day, never early clutter.',
+  },
+  {
+    key: 'followups',
+    dotColor: theme.paper.navy,
+    title: 'Follow-ups',
+    subtitle: 'Appear on the exact date you choose.',
+  },
+  {
+    key: 'checkins',
+    dotColor: theme.paper.sage,
+    title: 'Check-ins',
+    subtitle: 'After 3 months apart, changeable anytime.',
+  },
+] as const;
+
+function QuietTodayPreviewCard() {
   return (
-    <View style={styles.dots}>
-      {[0, 1, 2, 3].map((index) => (
+    <View style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardHeaderLabel}>Today · Quiet until needed</Text>
+      </View>
+
+      {RHYTHM_ROWS.map((row, index) => (
         <View
-          key={index}
-          style={[styles.dot, index === 2 ? styles.dotActive : styles.dotInactive]}
-        />
+          key={row.key}
+          style={[styles.rhythmRow, index < RHYTHM_ROWS.length - 1 && styles.rhythmRowDivider]}>
+          <View style={[styles.dot, { backgroundColor: row.dotColor }]} />
+          <View style={styles.rhythmText}>
+            <Text style={styles.rhythmTitle}>{row.title}</Text>
+            <Text style={styles.rhythmSub}>{row.subtitle}</Text>
+          </View>
+        </View>
       ))}
+
+      <View style={styles.strip}>
+        <Ionicons name="people-outline" size={14} color={theme.paper.navy} />
+        <Text style={styles.stripText}>Your contacts are already in People.</Text>
+      </View>
     </View>
   );
 }
 
 export default function IntroOnboardingScreen() {
-  const router = useRouter();
   useTrackOnboardingStep('intro');
 
   async function handleChoice(choice: 'people' | 'home') {
@@ -35,126 +68,112 @@ export default function IntroOnboardingScreen() {
     if (choice === 'people' || !hasDetails) {
       await startWalkthrough();
     }
-    await stageOnboardingDestination(choice === 'people' ? '/(tabs)/people' : '/(tabs)');
-    router.push('/onboarding/notifications');
+    await completeOnboarding(choice === 'people' ? '/(tabs)/people' : '/(tabs)');
   }
 
   return (
-    <Screen>
-      <View style={styles.topRow}>
-        <ProgressDots />
-        <Pressable
-          onPress={() => {
-            void stageOnboardingDestination('/(tabs)').then(() =>
-              router.push('/onboarding/notifications'),
-            );
-          }}>
-          <Text style={styles.skip}>Skip</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.iconTile}>
-          <Ionicons name="calendar-outline" size={28} color={theme.colors.accent} />
-        </View>
-        <Text style={styles.eyebrow}>One quiet place</Text>
-        <Text style={styles.headline}>{WALKTHROUGH_COPY.introHeadline}</Text>
-        <Text style={styles.body}>{WALKTHROUGH_COPY.introBody}</Text>
-        <View style={styles.callout}>
-          <Text style={styles.calloutText}>Your contacts are already in People.</Text>
-        </View>
-      </View>
-
-      <View style={styles.actions}>
-        <QuickActionButton label="Pick one person" onPress={() => handleChoice('people')} />
-        <Pressable onPress={() => handleChoice('home')}>
-          <Text style={styles.secondaryAction}>I'll look around</Text>
-        </Pressable>
-      </View>
-    </Screen>
+    <OnboardingStep
+      step={3}
+      eyebrow="One quiet place"
+      headline={WALKTHROUGH_COPY.introHeadline}
+      onSkip={() => {
+        void completeOnboarding('/(tabs)');
+      }}
+      preview={<QuietTodayPreviewCard />}
+      actions={
+        <>
+          <QuickActionButton
+            label="Pick one person"
+            onPress={() => {
+              void handleChoice('people');
+            }}
+          />
+          <OnboardingSecondaryAction
+            label="I'll look around"
+            onPress={() => {
+              void handleChoice('home');
+            }}
+          />
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[2],
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    overflow: 'hidden',
+    shadowColor: theme.paper.text.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    elevation: 1,
   },
-  dots: {
+  cardHeader: {
+    backgroundColor: theme.paper.surfaceWarm,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+  },
+  cardHeaderLabel: {
+    fontSize: 10.5,
+    fontWeight: theme.font.weights.semibold,
+    letterSpacing: 0.95,
+    textTransform: 'uppercase',
+    color: theme.paper.text.tertiary,
+  },
+  rhythmRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
+    alignItems: 'flex-start',
+    gap: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+  },
+  rhythmRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.hairline,
   },
   dot: {
-    height: 6,
+    width: 8,
+    height: 8,
     borderRadius: theme.radius.full,
+    marginTop: 6,
+    flexShrink: 0,
   },
-  dotActive: {
-    width: 24,
-    backgroundColor: theme.colors.accent,
-  },
-  dotInactive: {
-    width: 6,
-    backgroundColor: theme.colors.border,
-  },
-  skip: {
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
-  },
-  content: {
+  rhythmText: {
     flex: 1,
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[8],
-    gap: theme.spacing[3],
   },
-  iconTile: {
-    width: 72,
-    height: 72,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: theme.spacing[2],
-  },
-  eyebrow: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  headline: {
-    fontSize: theme.font.sizes.display,
+  rhythmTitle: {
+    fontSize: 14,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    lineHeight: 34,
+    lineHeight: 18,
+    color: theme.paper.text.primary,
   },
-  body: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 24,
+  rhythmSub: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: theme.paper.text.secondary,
+    marginTop: 1,
   },
-  callout: {
-    marginTop: theme.spacing[1],
-    padding: theme.spacing[3],
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.accentSoft,
+  strip: {
+    backgroundColor: theme.paper.surfaceWarm,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.hairline,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  calloutText: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.secondary,
-  },
-  actions: {
-    paddingHorizontal: theme.spacing[5],
-    paddingBottom: theme.spacing[6],
-    gap: theme.spacing[3],
-  },
-  secondaryAction: {
-    textAlign: 'center',
-    color: theme.colors.text.tertiary,
-    fontSize: theme.font.sizes.subhead,
+  stripText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    color: theme.paper.text.secondary,
   },
 });

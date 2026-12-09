@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -18,19 +19,10 @@ import {
 } from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowUpDoneToggle';
 import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
-import { CollapsibleSubSection } from '@/components/ui/SectionCard';
-import { Card, PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
+import { paperText, theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
 import { getCheckInIntervalMonths } from '@/lib/database';
-import {
-  completeTodayFollowUp,
-  dismissTodayAnniversary,
-  dismissTodayBirthday,
-  reopenTodayFollowUp,
-  snoozeFollowUp,
-} from '@/lib/database/today-dismissals';
-import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import {
   deleteFollowUp,
   logReachedOut,
@@ -46,8 +38,15 @@ import {
   type TodayFeed,
   type TodayFollowUp,
 } from '@/lib/database/today';
+import {
+  completeTodayFollowUp,
+  dismissTodayAnniversary,
+  dismissTodayBirthday,
+  reopenTodayFollowUp,
+  snoozeFollowUp,
+} from '@/lib/database/today-dismissals';
+import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
-import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
@@ -55,6 +54,7 @@ import {
   isoToDate,
   yearsSinceIsoDate,
 } from '@/lib/utils/dates';
+import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 
 function formatTodayDate() {
   return new Date().toLocaleDateString(undefined, {
@@ -64,28 +64,32 @@ function formatTodayDate() {
   });
 }
 
-function TodayRow({
+function HighlightCard({
+  tag,
+  tagIcon,
   name,
   firstName,
   middleName,
   lastName,
   meta,
-  badge,
   onPress,
   onDismiss,
 }: {
+  tag: string;
+  tagIcon: 'gift-outline' | 'sparkles-outline';
   name: string;
   firstName?: string | null;
   middleName?: string | null;
   lastName?: string | null;
   meta: string;
-  badge?: React.ReactNode;
   onPress: () => void;
   onDismiss: () => void;
 }) {
   return (
-    <View style={styles.row}>
-      <Pressable style={styles.rowMain} onPress={onPress}>
+    <View style={styles.highlightCard}>
+      <Pressable
+        style={({ pressed }) => [styles.highlightMain, pressed && styles.buttonPressed]}
+        onPress={onPress}>
         <Avatar
           name={name}
           firstName={firstName}
@@ -94,11 +98,12 @@ function TodayRow({
           size="md"
         />
         <View style={styles.rowText}>
-          <Text style={styles.rowName}>{name}</Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.rowMeta}>{meta}</Text>
-            {badge}
+          <View style={styles.highlightTagRow}>
+            <Ionicons name={tagIcon} size={11} color={theme.paper.sandFg} />
+            <Text style={styles.highlightTag}>{tag}</Text>
           </View>
+          <Text style={styles.rowName}>{name}</Text>
+          <Text style={styles.rowMeta}>{meta}</Text>
         </View>
       </Pressable>
       <Pressable
@@ -106,32 +111,14 @@ function TodayRow({
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={`Dismiss reminder for ${name}`}
-        style={({ pressed }) => [styles.dismissButton, pressed && styles.buttonPressed]}>
-        <Text style={styles.dismissLabel}>Dismiss</Text>
+        style={({ pressed }) => [styles.iconDismissButton, pressed && styles.buttonPressed]}>
+        <Ionicons name="close" size={15} color={theme.paper.clay} />
       </Pressable>
     </View>
   );
 }
 
-function FeedSection({
-  title,
-  children,
-  empty,
-}: {
-  title: string;
-  children: React.ReactNode;
-  empty?: boolean;
-}) {
-  if (empty) return null;
-  return (
-    <Card>
-      <Text style={styles.cardTitle}>{title}</Text>
-      {children}
-    </Card>
-  );
-}
-
-function BirthdayRows({
+function BirthdayCards({
   items,
   onOpen,
   onDismiss,
@@ -141,35 +128,38 @@ function BirthdayRows({
   onDismiss: (contactId: string) => void;
 }) {
   return (
-    <View style={styles.rowList}>
-      {items.map((item, index) => {
+    <View style={styles.highlightStack}>
+      {items.map((item) => {
         const birthday = formatBirthdayHeader(
           item.birthdayDay,
           item.birthdayMonth,
           item.birthdayYear,
         );
         const age = ageFromBirthYear(item.birthdayYear);
-        const meta = age != null ? `${birthday} · ${age}y` : (birthday ?? 'Birthday today');
+        const meta =
+          age != null && birthday
+            ? `Turning ${age} · ${birthday}`
+            : (birthday ?? 'Birthday today');
         return (
-          <View key={item.contactId}>
-            {index > 0 ? <View style={styles.rowDivider} /> : null}
-            <TodayRow
-              name={item.displayName}
-              firstName={item.firstName}
-              middleName={item.middleName}
-              lastName={item.lastName}
-              meta={meta}
-              onPress={() => onOpen(item.contactId)}
-              onDismiss={() => onDismiss(item.contactId)}
-            />
-          </View>
+          <HighlightCard
+            key={item.contactId}
+            tag="Birthday today"
+            tagIcon="gift-outline"
+            name={item.displayName}
+            firstName={item.firstName}
+            middleName={item.middleName}
+            lastName={item.lastName}
+            meta={meta}
+            onPress={() => onOpen(item.contactId)}
+            onDismiss={() => onDismiss(item.contactId)}
+          />
         );
       })}
     </View>
   );
 }
 
-function AnniversaryRows({
+function AnniversaryCards({
   items,
   onOpen,
   onDismiss,
@@ -179,30 +169,55 @@ function AnniversaryRows({
   onDismiss: (contactId: string) => void;
 }) {
   return (
-    <View style={styles.rowList}>
-      {items.map((item, index) => {
+    <View style={styles.highlightStack}>
+      {items.map((item) => {
         const date = isoToDate(item.firstMetDate);
         const header = date
           ? formatBirthdayHeader(date.getDate(), date.getMonth() + 1, null)
           : null;
         const years = yearsSinceIsoDate(item.firstMetDate);
         const meta =
-          years != null && header ? `${header} · ${years}y` : (header ?? 'Anniversary today');
+          years != null && header
+            ? `${years} ${years === 1 ? 'year' : 'years'} · ${header}`
+            : (header ?? 'Anniversary today');
         return (
-          <View key={item.contactId}>
-            {index > 0 ? <View style={styles.rowDivider} /> : null}
-            <TodayRow
-              name={item.displayName}
-              firstName={item.firstName}
-              middleName={item.middleName}
-              lastName={item.lastName}
-              meta={meta}
-              onPress={() => onOpen(item.contactId)}
-              onDismiss={() => onDismiss(item.contactId)}
-            />
-          </View>
+          <HighlightCard
+            key={item.contactId}
+            tag="Anniversary today"
+            tagIcon="sparkles-outline"
+            name={item.displayName}
+            firstName={item.firstName}
+            middleName={item.middleName}
+            lastName={item.lastName}
+            meta={meta}
+            onPress={() => onOpen(item.contactId)}
+            onDismiss={() => onDismiss(item.contactId)}
+          />
         );
       })}
+    </View>
+  );
+}
+
+function FeedSection({
+  title,
+  countText,
+  children,
+  empty,
+}: {
+  title: string;
+  countText?: string;
+  children: React.ReactNode;
+  empty?: boolean;
+}) {
+  if (empty) return null;
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionLabel}>{title}</Text>
+        {countText ? <Text style={styles.sectionCount}>{countText}</Text> : null}
+      </View>
+      {children}
     </View>
   );
 }
@@ -237,32 +252,34 @@ function FollowUpRow({
   onComplete: (item: TodayFollowUp) => void;
   onLater: (item: TodayFollowUp) => void;
 }) {
+  const dueText = formatFollowUpDue(item.dueDate);
+  const highlightDue = dueText === 'Due today' || dueText.startsWith('Overdue');
+
   return (
-    <View style={styles.row}>
-      <Pressable style={styles.rowMain} onPress={() => onOpen(item.contactId)}>
-        <Avatar
-          name={item.displayName}
-          firstName={item.firstName}
-          middleName={item.middleName}
-          lastName={item.lastName}
-          size="md"
-        />
-        <View style={styles.rowText}>
-          <Text style={styles.rowName}>{item.displayName}</Text>
-          <Text style={styles.rowMeta}>{`${item.label} · ${formatFollowUpDue(item.dueDate)}`}</Text>
-        </View>
+    <View style={styles.listRow}>
+      <FollowUpDoneToggle
+        completed={false}
+        onToggle={() => onComplete(item)}
+        accessibilityLabel={`Mark follow-up for ${item.displayName} as done`}
+      />
+      <Pressable
+        style={({ pressed }) => [styles.rowGrow, pressed && styles.buttonPressed]}
+        onPress={() => onOpen(item.contactId)}>
+        <Text style={styles.rowName}>{item.displayName}</Text>
+        <Text style={styles.rowMeta} numberOfLines={2}>
+          {item.label}
+          {dueText ? (
+            <>
+              {' · '}
+              <Text style={highlightDue ? styles.dueTag : undefined}>{dueText}</Text>
+            </>
+          ) : null}
+        </Text>
       </Pressable>
-      <View style={styles.followUpActions}>
-        <FollowUpDoneToggle
-          completed={false}
-          onToggle={() => onComplete(item)}
-          accessibilityLabel={`Mark follow-up for ${item.displayName} as done`}
-        />
-        <FollowUpLaterButton
-          onPress={() => onLater(item)}
-          accessibilityLabel={`Later for ${item.displayName}`}
-        />
-      </View>
+      <FollowUpLaterButton
+        onPress={() => onLater(item)}
+        accessibilityLabel={`Later for ${item.displayName}`}
+      />
     </View>
   );
 }
@@ -279,7 +296,7 @@ function FollowUpRows({
   onLater: (item: TodayFollowUp) => void;
 }) {
   return (
-    <View style={styles.rowList}>
+    <View>
       {items.map((item, index) => (
         <View key={item.id}>
           {index > 0 ? <View style={styles.rowDivider} /> : null}
@@ -309,18 +326,22 @@ function CheckInRow({
   onLater: (item: TodayCheckIn) => void;
 }) {
   return (
-    <View style={styles.row}>
-      <Pressable style={styles.rowMain} onPress={() => onOpen(item.contactId)}>
+    <View style={styles.listRow}>
+      <Pressable
+        style={({ pressed }) => [styles.checkInMain, pressed && styles.buttonPressed]}
+        onPress={() => onOpen(item.contactId)}>
         <Avatar
           name={item.displayName}
           firstName={item.firstName}
           middleName={item.middleName}
           lastName={item.lastName}
-          size="md"
+          size="sm"
         />
-        <View style={styles.rowText}>
+        <View style={styles.rowGrow}>
           <Text style={styles.rowName}>{item.displayName}</Text>
-          <Text style={styles.rowMeta}>{formatCheckInMeta(item)}</Text>
+          <Text style={styles.rowMeta} numberOfLines={1}>
+            {formatCheckInMeta(item)}
+          </Text>
         </View>
       </Pressable>
       <View style={styles.checkInActions}>
@@ -329,7 +350,7 @@ function CheckInRow({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Reached out to ${item.displayName}`}
-          style={({ pressed }) => [styles.reachedOutButton, pressed && styles.buttonPressed]}>
+          style={({ pressed }) => [styles.reachedOutPill, pressed && styles.buttonPressed]}>
           <Text style={styles.reachedOutLabel}>Reached out</Text>
         </Pressable>
         <Pressable
@@ -337,8 +358,8 @@ function CheckInRow({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Later for ${item.displayName}`}
-          style={({ pressed }) => [styles.laterButton, pressed && styles.buttonPressed]}>
-          <Text style={styles.laterLabel}>Later</Text>
+          style={({ pressed }) => [styles.moreIconButton, pressed && styles.buttonPressed]}>
+          <Ionicons name="ellipsis-horizontal" size={16} color={theme.paper.text.tertiary} />
         </Pressable>
       </View>
     </View>
@@ -357,7 +378,7 @@ function CheckInRows({
   onLater: (item: TodayCheckIn) => void;
 }) {
   return (
-    <View style={styles.rowList}>
+    <View>
       {items.map((item, index) => (
         <View key={item.contactId}>
           {index > 0 ? <View style={styles.rowDivider} /> : null}
@@ -384,7 +405,9 @@ export default function TodayScreen() {
   const [laterSheetItem, setLaterSheetItem] = useState<TodayCheckIn | null>(null);
   const [followUpLaterSheetItem, setFollowUpLaterSheetItem] = useState<TodayFollowUp | null>(null);
   const [hasMeaningfulDetails, setHasMeaningfulDetails] = useState(false);
+  const [showCompletedInline, setShowCompletedInline] = useState(false);
   const hasLoadedOnceRef = useRef(false);
+
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setLoading(true);
@@ -585,97 +608,162 @@ export default function TodayScreen() {
     loadFeed({ silent: true });
   }
 
-  const isEmpty =
+  const hasOpenItems =
     feed != null &&
-    feed.birthdays.length === 0 &&
-    feed.anniversaries.length === 0 &&
-    feed.followUps.length === 0 &&
-    feed.checkIns.length === 0 &&
-    feed.completedFollowUps.length === 0;
+    (feed.birthdays.length > 0 ||
+      feed.anniversaries.length > 0 ||
+      feed.followUps.length > 0 ||
+      feed.checkIns.length > 0);
+
+  const completedCount = feed?.completedFollowUps.length ?? 0;
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader title="Today" subtitle={formatTodayDate()} />
-      <Text style={styles.subtitle}>A quiet look at who you might be thinking of.</Text>
+      <ScreenHeader
+        title="Today"
+        subtitle={formatTodayDate()}
+        description="A quiet look at who you might be thinking of."
+      />
 
       {!ready || loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.colors.accent} />
+          <ActivityIndicator color={theme.paper.navy} />
         </View>
       ) : !healthy ? (
         <View style={styles.centered}>
           <Text style={styles.emptyTitle}>Something went wrong</Text>
-          <PlaceholderText>Your local data could not be read. Try restarting the app.</PlaceholderText>
+          <PlaceholderText style={styles.emptyCopy}>
+            Your local data could not be read. Try restarting the app.
+          </PlaceholderText>
         </View>
       ) : error ? (
         <View style={styles.centered}>
           <Text style={styles.emptyTitle}>Could not load Today</Text>
-          <PlaceholderText>{error}</PlaceholderText>
+          <PlaceholderText style={styles.emptyCopy}>{error}</PlaceholderText>
           <Pressable
             onPress={() => loadFeed()}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
-            <Text style={styles.retryLabel}>Try again</Text>
+            style={({ pressed }) => [styles.emptyPillButton, pressed && styles.buttonPressed]}>
+            <Text style={styles.emptyPillLabel}>Try again</Text>
           </Pressable>
         </View>
+      ) : !hasOpenItems ? (
+        <ScrollView
+          contentContainerStyle={styles.emptyScrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.paper.navy}
+            />
+          }>
+          <View style={styles.emptyStage}>
+            <View style={styles.emptyEmblem}>
+              <Ionicons name="book-outline" size={24} color={theme.paper.sandFg} />
+            </View>
+            <Text style={styles.emptyTitle}>
+              {hasMeaningfulDetails ? 'Nothing due today' : WALKTHROUGH_COPY.firstEmptyTitle}
+            </Text>
+            <Text style={styles.emptyCopy}>
+              {hasMeaningfulDetails
+                ? "You're all caught up. When a birthday, follow-up, or check-in comes up, it will quietly appear here."
+                : WALKTHROUGH_COPY.firstEmptyBody}
+            </Text>
+            <Pressable
+              onPress={() => router.push('/(tabs)/people')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.emptyPillButton, pressed && styles.buttonPressed]}>
+              <Text style={styles.emptyPillLabel}>
+                {hasMeaningfulDetails ? 'Open People notebook' : 'Pick someone'}
+              </Text>
+            </Pressable>
+          </View>
+
+          {completedCount > 0 ? (
+            <View style={styles.completedStripCard}>
+              <View style={styles.completedStripHeader}>
+                <Text style={styles.sectionLabel}>Completed today</Text>
+                <Text style={styles.sectionCount}>
+                  {`${completedCount} ${completedCount === 1 ? 'item' : 'items'}`}
+                </Text>
+              </View>
+              <CompletedFollowUpList
+                items={feed!.completedFollowUps.map(toCompletedFollowUpListItem)}
+                onOpen={(item) => {
+                  const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
+                  if (followUp) {
+                    openPerson(followUp.contactId, { followUpId: followUp.id });
+                  }
+                }}
+                onReopen={(item) => {
+                  const followUp = feed!.completedFollowUps.find((row) => row.id === item.id);
+                  if (followUp) handleReopenFollowUp(followUp);
+                }}
+              />
+            </View>
+          ) : null}
+        </ScrollView>
       ) : (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.accent} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.paper.navy}
+            />
           }>
-          {isEmpty ? (
-            <Card>
-              <Text style={styles.emptyTitle}>
-                {hasMeaningfulDetails ? 'Nothing due today' : WALKTHROUGH_COPY.firstEmptyTitle}
-              </Text>
-              <PlaceholderText>
-                {hasMeaningfulDetails
-                  ? "You're all caught up."
-                  : WALKTHROUGH_COPY.firstEmptyBody}
-              </PlaceholderText>
-              {!hasMeaningfulDetails ? (
+          {feed!.birthdays.length > 0 ? (
+            <BirthdayCards
+              items={feed!.birthdays}
+              onOpen={openPerson}
+              onDismiss={handleDismissBirthday}
+            />
+          ) : null}
+
+          {feed!.anniversaries.length > 0 ? (
+            <AnniversaryCards
+              items={feed!.anniversaries}
+              onOpen={openPerson}
+              onDismiss={handleDismissAnniversary}
+            />
+          ) : null}
+
+          <FeedSection
+            title="Follow-ups"
+            countText={feed!.followUps.length > 0 ? `${feed!.followUps.length} open` : undefined}
+            empty={feed!.followUps.length === 0 && completedCount === 0}>
+            {feed!.followUps.length > 0 ? (
+              <FollowUpRows
+                items={feed!.followUps}
+                onOpen={openPerson}
+                onComplete={handleCompleteFollowUp}
+                onLater={handleOpenFollowUpLaterSheet}
+              />
+            ) : null}
+            {completedCount > 0 ? (
+              <View style={styles.completedInlineWrap}>
                 <Pressable
-                  onPress={() => router.push('/(tabs)/people')}
+                  onPress={() => setShowCompletedInline((prev) => !prev)}
+                  hitSlop={6}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.retryButton, pressed && styles.buttonPressed]}>
-                  <Text style={styles.retryLabel}>Pick someone</Text>
-                </Pressable>
-              ) : null}
-            </Card>
-          ) : (
-            <>
-              <FeedSection title="Birthday today" empty={feed!.birthdays.length === 0}>
-                <BirthdayRows
-                  items={feed!.birthdays}
-                  onOpen={openPerson}
-                  onDismiss={handleDismissBirthday}
-                />
-              </FeedSection>
-
-              <FeedSection title="Anniversary today" empty={feed!.anniversaries.length === 0}>
-                <AnniversaryRows
-                  items={feed!.anniversaries}
-                  onOpen={openPerson}
-                  onDismiss={handleDismissAnniversary}
-                />
-              </FeedSection>
-
-              <FeedSection
-                title="Follow-ups"
-                empty={feed!.followUps.length === 0 && feed!.completedFollowUps.length === 0}>
-                {feed!.followUps.length > 0 ? (
-                  <FollowUpRows
-                    items={feed!.followUps}
-                    onOpen={openPerson}
-                    onComplete={handleCompleteFollowUp}
-                    onLater={handleOpenFollowUpLaterSheet}
+                  style={({ pressed }) => [styles.completedLinkRow, pressed && styles.buttonPressed]}>
+                  <View style={styles.completedMiniDot}>
+                    <Ionicons name="checkmark" size={10} color={theme.paper.sage} />
+                  </View>
+                  <Text style={styles.completedLinkText} numberOfLines={1}>
+                    {completedCount === 1
+                      ? `1 completed today · ${feed!.completedFollowUps[0].displayName}`
+                      : `${completedCount} completed today`}
+                  </Text>
+                  <Ionicons
+                    name={showCompletedInline ? 'chevron-up' : 'chevron-down'}
+                    size={13}
+                    color={theme.paper.text.tertiary}
                   />
-                ) : null}
-                {feed!.completedFollowUps.length > 0 ? (
-                  <CollapsibleSubSection
-                    title="Past follow ups"
-                    count={feed!.completedFollowUps.length}>
+                </Pressable>
+                {showCompletedInline ? (
+                  <View style={styles.completedInlineList}>
                     <CompletedFollowUpList
                       items={feed!.completedFollowUps.map(toCompletedFollowUpListItem)}
                       onOpen={(item) => {
@@ -689,20 +777,23 @@ export default function TodayScreen() {
                         if (followUp) handleReopenFollowUp(followUp);
                       }}
                     />
-                  </CollapsibleSubSection>
+                  </View>
                 ) : null}
-              </FeedSection>
+              </View>
+            ) : null}
+          </FeedSection>
 
-              <FeedSection title="Maybe reach out" empty={feed!.checkIns.length === 0}>
-                <CheckInRows
-                  items={feed!.checkIns}
-                  onOpen={openPerson}
-                  onReachedOut={handleReachedOut}
-                  onLater={handleOpenLaterSheet}
-                />
-              </FeedSection>
-            </>
-          )}
+          <FeedSection
+            title="Maybe reach out"
+            countText="Gentle nudges"
+            empty={feed!.checkIns.length === 0}>
+            <CheckInRows
+              items={feed!.checkIns}
+              onOpen={openPerson}
+              onReachedOut={handleReachedOut}
+              onLater={handleOpenLaterSheet}
+            />
+          </FeedSection>
         </ScrollView>
       )}
 
@@ -710,6 +801,9 @@ export default function TodayScreen() {
         visible={laterSheetItem != null}
         displayName={laterSheetItem?.displayName ?? ''}
         firstName={laterSheetItem?.firstName}
+        middleName={laterSheetItem?.middleName}
+        lastName={laterSheetItem?.lastName}
+        subtitle={laterSheetItem ? formatCheckInMeta(laterSheetItem) : undefined}
         intervalMonths={checkInMonths}
         onSnooze={handleSnoozeCheckIn}
         onMute={handleMuteCheckIn}
@@ -729,147 +823,245 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  subtitle: {
-    paddingHorizontal: theme.spacing[5],
-    marginTop: -theme.spacing[2],
-    marginBottom: theme.spacing[4],
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.secondary,
-    lineHeight: 22,
-  },
   scrollContent: {
     paddingBottom: theme.spacing[8],
   },
-  cardTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[3],
+  emptyScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: theme.spacing[5],
   },
-  rowList: {
-    marginHorizontal: -theme.spacing[1],
+  highlightStack: {
+    paddingHorizontal: theme.spacing[5],
+    gap: theme.spacing[3],
+    marginBottom: theme.spacing[5],
   },
-  row: {
+  highlightCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[2],
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[1],
+    gap: 13,
+    backgroundColor: theme.paper.sand,
+    borderWidth: 1,
+    borderColor: theme.paper.sandBorder,
+    borderRadius: theme.radius.xl,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+  },
+  highlightMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    minWidth: 0,
+  },
+  highlightTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 2,
+  },
+  highlightTag: {
+    fontSize: 10.5,
+    fontWeight: theme.font.weights.semibold,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+    color: theme.paper.sandFg,
+  },
+  iconDismissButton: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  section: {
+    paddingHorizontal: theme.spacing[6],
+    marginBottom: theme.spacing[5],
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.paper.border,
+  },
+  sectionLabel: {
+    ...paperText.eyebrow,
+  },
+  sectionCount: {
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 13,
+  },
+  rowDivider: {
+    height: 1,
+    backgroundColor: theme.paper.hairline,
+  },
+  rowText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowGrow: {
+    flex: 1,
+    minWidth: 0,
+  },
+  rowName: {
+    ...paperText.personName,
+  },
+  rowMeta: {
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  dueTag: {
+    fontSize: 12,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+  },
+  checkInMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0,
   },
   checkInActions: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: theme.spacing[1],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
   },
-  followUpActions: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: theme.spacing[1],
-  },
-  buttonPressed: {
-    opacity: 0.7,
-  },
-  reachedOutButton: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.accent,
+  reachedOutPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reachedOutLabel: {
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.onAccent,
-  },
-  laterButton: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.dismiss,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  laterLabel: {
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.onAccent,
-  },
-  rowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-  },
-  dismissButton: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dismissLabel: {
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.dismiss,
-  },
-  rowDivider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginLeft: 56,
-  },
-  rowText: {
-    flex: 1,
-    gap: 4,
-  },
-  rowName: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 12.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
+    color: theme.paper.navy,
   },
-  metaRow: {
+  moreIconButton: {
+    width: 28,
+    height: 32,
+    borderRadius: theme.radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completedInlineWrap: {
+    paddingTop: 8,
+  },
+  completedLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
+    gap: 6,
+    paddingVertical: 4,
   },
-  rowMeta: {
-    flex: 1,
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+  completedMiniDot: {
+    width: 16,
+    height: 16,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.sageSoft,
+    borderWidth: 1.5,
+    borderColor: theme.paper.sage,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completedLinkText: {
+    fontSize: 12.5,
+    color: theme.paper.text.tertiary,
+    flexShrink: 1,
+  },
+  completedInlineList: {
+    marginTop: 6,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: theme.paper.hairline,
+  },
+  completedStripCard: {
+    marginHorizontal: theme.spacing[5],
+    marginBottom: theme.spacing[2],
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 16,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+  },
+  completedStripHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing[6],
-    gap: theme.spacing[2],
+    paddingHorizontal: 36,
+    gap: 8,
+  },
+  emptyStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 36,
+    paddingVertical: 32,
+  },
+  emptyEmblem: {
+    width: 60,
+    height: 60,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.sand,
+    borderWidth: 1,
+    borderColor: theme.paper.sandBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
   },
   emptyTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[1],
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 24,
+    color: theme.paper.text.primary,
+    letterSpacing: -0.3,
+    textAlign: 'center',
+    marginBottom: 8,
   },
-  retryButton: {
-    marginTop: theme.spacing[2],
-    minHeight: 44,
-    paddingHorizontal: theme.spacing[5],
-    paddingVertical: 12,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.accent,
+  emptyCopy: {
+    fontSize: 14.5,
+    color: theme.paper.text.secondary,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  emptyPillButton: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: theme.radius.full,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryLabel: {
-    color: theme.colors.onAccent,
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.semibold,
+  emptyPillLabel: {
+    fontSize: 13.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+  },
+  buttonPressed: {
+    opacity: 0.7,
   },
 });

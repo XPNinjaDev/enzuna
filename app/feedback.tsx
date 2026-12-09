@@ -36,7 +36,7 @@ function FeedbackSubmittingView() {
       accessibilityRole="progressbar"
       accessibilityLabel="Sending your feedback">
       <Card style={styles.stateCard}>
-        <ActivityIndicator color={theme.colors.accent} size="large" />
+        <ActivityIndicator color={theme.paper.navy} size="large" />
         <Text style={styles.stateMessage}>Sending your feedback…</Text>
       </Card>
     </View>
@@ -59,7 +59,7 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
     <View style={styles.centeredState}>
       <Card style={styles.stateCard}>
         <Animated.View style={[styles.successIconWrap, animatedStyle]}>
-          <Ionicons name="checkmark-circle" size={56} color={theme.colors.success} />
+          <Ionicons name="checkmark" size={28} color={theme.paper.sage} />
         </Animated.View>
         <View accessibilityLiveRegion="polite">
           <Text style={styles.successTitle}>Thanks — your feedback was sent.</Text>
@@ -154,15 +154,16 @@ export default function FeedbackScreen() {
       ) : submitPhase === 'success' ? (
         <FeedbackSuccessView onBack={() => router.back()} />
       ) : (
-        <KeyboardAwareScrollView
-          ref={scrollRef}
-          contentContainerStyle={styles.scrollContent}>
+        <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent}>
           <View ref={formRef}>
-            <Card>
-              <Text style={styles.privacyCopy}>
-                Your message and any images you attach are sent. Nothing from your notebook is
-                included.
-              </Text>
+            <Card style={styles.formCard}>
+              <View style={styles.privacyBanner}>
+                <Ionicons name="lock-closed-outline" size={14} color={theme.paper.navy} />
+                <Text style={styles.privacyCopy}>
+                  Your message and any images you attach are sent. Nothing from your notebook is
+                  included.
+                </Text>
+              </View>
 
               <Text style={styles.fieldLabel}>Your message</Text>
               <TextInput
@@ -170,7 +171,7 @@ export default function FeedbackScreen() {
                 onChangeText={setMessage}
                 onFocus={() => scrollFormIntoView()}
                 placeholder="What's on your mind?"
-                placeholderTextColor={theme.colors.text.tertiary}
+                placeholderTextColor={theme.paper.text.tertiary}
                 style={[styles.input, styles.messageInput]}
                 multiline
                 scrollEnabled
@@ -212,6 +213,7 @@ export default function FeedbackScreen() {
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel="Add photos">
+                  <Ionicons name="image-outline" size={15} color={theme.paper.navy} />
                   <Text style={styles.addImagesLabel}>
                     {pickingImages ? 'Opening photos…' : 'Add photos'}
                   </Text>
@@ -219,13 +221,13 @@ export default function FeedbackScreen() {
               ) : null}
 
               <Text style={styles.fieldLabel}>Reply email (optional)</Text>
-              <Text style={styles.fieldHint}>If you'd like a reply</Text>
+              <Text style={styles.fieldHint}>If you&apos;d like a reply</Text>
               <TextInput
                 value={replyEmail}
                 onChangeText={setReplyEmail}
                 onFocus={() => scrollFormIntoView('bottom')}
                 placeholder="you@example.com"
-                placeholderTextColor={theme.colors.text.tertiary}
+                placeholderTextColor={theme.paper.text.tertiary}
                 style={styles.input}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -239,7 +241,7 @@ export default function FeedbackScreen() {
                 <Pressable
                   onPress={() => router.back()}
                   disabled={busy}
-                  style={styles.cancelButton}>
+                  style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}>
                   <Text style={styles.cancelLabel}>Cancel</Text>
                 </Pressable>
                 <QuickActionButton label="Send" onPress={handleSubmit} disabled={busy} flex />
@@ -254,12 +256,16 @@ export default function FeedbackScreen() {
 
 const styles = StyleSheet.create({
   scrollContent: {
+    paddingTop: theme.spacing[2],
     paddingBottom: theme.spacing[8],
+  },
+  formCard: {
+    padding: theme.spacing[4],
   },
   centeredState: {
     flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing[4],
+    paddingHorizontal: theme.spacing[5],
   },
   stateCard: {
     alignItems: 'center',
@@ -267,55 +273,78 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     marginBottom: 0,
     paddingVertical: theme.spacing[8],
+    paddingHorizontal: theme.spacing[5],
   },
   stateMessage: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
+    fontSize: 15,
+    color: theme.paper.text.secondary,
     textAlign: 'center',
   },
   successIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.sageSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.sageBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   successTitle: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+    color: theme.paper.text.primary,
     textAlign: 'center',
     marginBottom: theme.spacing[2],
   },
   successSubtitle: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
+    fontSize: 15,
+    color: theme.paper.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: theme.spacing[2],
   },
-  privacyCopy: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 22,
+  privacyBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: theme.paper.surfaceWarm,
+    borderWidth: 1,
+    borderColor: theme.paper.hairline,
+    borderRadius: theme.radius.lg,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     marginBottom: theme.spacing[4],
   },
+  privacyCopy: {
+    flex: 1,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
+    lineHeight: 19,
+  },
   fieldLabel: {
-    fontSize: theme.font.sizes.body,
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[1],
+    fontSize: 14,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.paper.text.primary,
+    marginBottom: 4,
   },
   fieldHint: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 12.5,
+    color: theme.paper.text.tertiary,
     marginBottom: theme.spacing[2],
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing[3],
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
-    backgroundColor: theme.colors.background,
+    borderColor: theme.paper.border,
+    borderRadius: 12,
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: 11,
+    fontSize: 15.5,
+    lineHeight: 22,
+    color: theme.paper.text.primary,
+    backgroundColor: theme.paper.composerSurface,
     marginBottom: theme.spacing[4],
   },
   messageInput: {
@@ -334,8 +363,10 @@ const styles = StyleSheet.create({
   imagePreview: {
     width: 88,
     height: 88,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surfaceWarm,
   },
   removeImageButton: {
     position: 'absolute',
@@ -344,54 +375,62 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.text.primary,
+    backgroundColor: theme.paper.text.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   removeImageLabel: {
-    color: theme.colors.surface,
+    color: theme.paper.surface,
     fontSize: 16,
     lineHeight: 18,
     fontWeight: theme.font.weights.semibold,
   },
   addImagesButton: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
+    borderStyle: 'dashed',
+    borderColor: theme.paper.dashedBorder,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     marginBottom: theme.spacing[4],
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.paper.surfaceWarm,
   },
   addImagesButtonPressed: {
-    opacity: 0.85,
+    opacity: 0.72,
   },
   addImagesButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.45,
   },
   addImagesLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 13.5,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
   },
   errorText: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.destructive,
+    fontSize: 13,
+    color: theme.paper.destructive,
     marginBottom: theme.spacing[3],
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[2],
+    marginTop: theme.spacing[1],
   },
   cancelButton: {
     paddingHorizontal: theme.spacing[4],
     paddingVertical: 12,
   },
   cancelLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

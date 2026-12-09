@@ -35,7 +35,7 @@ function ChecklistTask({
       ]}>
       <View style={[styles.check, completed && styles.checkCompleted]}>
         {completed ? (
-          <Ionicons name="checkmark" size={16} color={theme.colors.text.secondary} />
+          <Ionicons name="checkmark" size={15} color={theme.paper.sage} />
         ) : null}
       </View>
       <View style={styles.taskCopy}>
@@ -45,7 +45,7 @@ function ChecklistTask({
       {completed ? null : (
         <View style={styles.taskEnd}>
           {optional ? <Text style={styles.optional}>Optional</Text> : null}
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.accent} />
+          <Ionicons name="chevron-forward" size={18} color={theme.paper.navy} />
         </View>
       )}
     </Pressable>
@@ -90,7 +90,7 @@ export const ProfileSetupChecklist = forwardRef<View, ProfileSetupChecklistProps
         {phase === 'success' ? (
           <View style={styles.success}>
             <View style={styles.successIcon}>
-              <Ionicons name="checkmark" size={22} color={theme.colors.text.secondary} />
+              <Ionicons name="checkmark" size={22} color={theme.paper.sage} />
             </View>
             <Text style={styles.successTitle}>{WALKTHROUGH_COPY.successTitle}</Text>
             <Text style={styles.successBody}>{WALKTHROUGH_COPY.successBody}</Text>
@@ -150,13 +150,13 @@ export const ProfileSetupChecklist = forwardRef<View, ProfileSetupChecklistProps
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: theme.spacing[4],
+    marginHorizontal: theme.spacing[5],
     marginBottom: theme.spacing[3],
-    padding: theme.spacing[4],
+    padding: 18,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius['2xl'],
-    backgroundColor: theme.colors.surface,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.paper.surface,
   },
   header: {
     flexDirection: 'row',
@@ -168,68 +168,68 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 19,
+    color: theme.paper.text.primary,
   },
   subtitle: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.colors.text.secondary,
+    fontSize: 13,
+    color: theme.paper.text.secondary,
   },
   skip: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.tertiary,
+    fontSize: 13.5,
+    color: theme.paper.text.tertiary,
   },
   tasks: {
     marginTop: theme.spacing[2],
   },
   task: {
-    minHeight: 72,
+    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[3],
     paddingHorizontal: theme.spacing[2],
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: theme.paper.hairline,
     borderRadius: theme.radius.md,
   },
   taskCompleted: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.surfaceWarm,
   },
   taskPressed: {
     opacity: 0.72,
   },
   check: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderWidth: 1.5,
+    borderColor: theme.paper.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkCompleted: {
-    backgroundColor: theme.colors.border,
-    borderColor: theme.colors.border,
+    backgroundColor: theme.paper.sageSoft,
+    borderColor: theme.paper.sageBorder,
   },
   taskCopy: {
     flex: 1,
     gap: 2,
   },
   taskTitle: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    lineHeight: 22,
+    color: theme.paper.text.primary,
+    lineHeight: 21,
   },
   taskTitleCompleted: {
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.tertiary,
+    color: theme.paper.text.tertiary,
   },
   taskCaption: {
-    fontSize: theme.font.sizes.subhead,
-    color: theme.colors.text.tertiary,
-    lineHeight: 20,
+    fontSize: 13,
+    color: theme.paper.text.tertiary,
+    lineHeight: 19,
   },
   taskEnd: {
     flexDirection: 'row',
@@ -237,8 +237,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing[1],
   },
   optional: {
-    fontSize: theme.font.sizes.caption,
-    color: theme.colors.text.tertiary,
+    fontSize: 12,
+    color: theme.paper.text.tertiary,
   },
   done: {
     marginTop: theme.spacing[4],
@@ -250,18 +250,18 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.border,
+    backgroundColor: theme.paper.sageSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   successTitle: {
-    fontSize: theme.font.sizes.title,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 22,
+    color: theme.paper.text.primary,
   },
   successBody: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.secondary,
-    lineHeight: 24,
+    fontSize: 14.5,
+    color: theme.paper.text.secondary,
+    lineHeight: 22,
   },
 });

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
@@ -27,7 +27,6 @@ function weekdayName(anchorDate: string | null): string {
   return date.toLocaleDateString(undefined, { weekday: 'long' });
 }
 
-/** Decide which quick-pick row matches the current rule (so we can show the radio dot). */
 function selectedOption(rule: RecurrenceRule | null, anchorDate: string | null): OptionId {
   if (!rule) return 'none';
   const interval = Math.max(1, Math.floor(rule.interval || 1));
@@ -38,7 +37,6 @@ function selectedOption(rule: RecurrenceRule | null, anchorDate: string | null):
   if (rule.frequency === 'monthly') return 'monthly';
   if (rule.frequency === 'yearly') return 'yearly';
 
-  // weekly: only a "simple" weekly when it repeats on the single anchor weekday.
   const anchor = isoToDate(anchorDate);
   const days = (rule.daysOfWeek ?? []).filter((d) => d >= 0 && d <= 6);
   if (anchor && days.length === 1 && days[0] === anchor.getDay()) return 'weekly';
@@ -73,66 +71,76 @@ export function RecurrencePickerSheet({
   return (
     <BottomSheet visible={visible} onClose={onCancel} sheetStyle={styles.sheet}>
       <Text style={styles.title}>Repeat</Text>
-      {options.map((option) => {
-        const isSelected = option.id === selected;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={option.onPress}
-            style={styles.optionRow}
-            accessibilityRole="button"
-            accessibilityLabel={option.label}>
-            <Ionicons
-              name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-              size={22}
-              color={isSelected ? theme.colors.accent : theme.colors.text.tertiary}
-            />
-            <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
-              {option.label}
-            </Text>
-            {option.id === 'custom' ? (
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={theme.colors.text.tertiary}
-                style={styles.optionChevron}
-              />
-            ) : null}
-          </Pressable>
-        );
-      })}
+      <View style={styles.card}>
+        {options.map((option, index) => {
+          const isSelected = option.id === selected;
+          return (
+            <View key={option.id}>
+              {index > 0 ? <View style={styles.divider} /> : null}
+              <Pressable
+                onPress={option.onPress}
+                style={({ pressed }) => [styles.optionRow, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={option.label}>
+                <Text style={[styles.optionLabel, isSelected && styles.optionLabelSelected]}>
+                  {option.label}
+                </Text>
+                {option.id === 'custom' ? (
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={theme.paper.text.tertiary}
+                  />
+                ) : isSelected ? (
+                  <Ionicons name="checkmark" size={18} color={theme.paper.navy} />
+                ) : null}
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: {
-    paddingTop: theme.spacing[5],
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[1],
+    paddingHorizontal: 22,
   },
   title: {
-    fontSize: theme.font.sizes.section,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.primary,
-    marginBottom: theme.spacing[2],
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 21,
+    color: theme.paper.text.primary,
+    marginBottom: 14,
+  },
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.paper.hairline,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing[3],
-    paddingVertical: theme.spacing[3],
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
   optionLabel: {
     flex: 1,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   optionLabelSelected: {
-    fontWeight: theme.font.weights.medium,
-    color: theme.colors.accent,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.paper.navy,
   },
-  optionChevron: {
-    marginLeft: 'auto',
+  pressed: {
+    opacity: 0.7,
   },
 });

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 
 import { DatePickerField } from '@/components/ui/DateFields';
 import { Screen } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { paperText, theme } from '@/constants/theme';
 import {
   clearRecurrenceEditSession,
   getRecurrenceEditSession,
@@ -96,7 +96,6 @@ export default function CustomRecurrenceScreen() {
         </Pressable>
       ),
     });
-    // handleDone closes over current state; refresh the option each render.
   });
 
   function toggleDay(day: number) {
@@ -110,29 +109,31 @@ export default function CustomRecurrenceScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Repeats every</Text>
-          <View style={styles.repeatsEveryRow}>
-            <TextInput
-              value={intervalText}
-              onChangeText={(text) => setIntervalText(text.replace(/[^0-9]/g, '').slice(0, 2))}
-              onBlur={() => setIntervalText(String(interval))}
-              keyboardType="number-pad"
-              style={styles.intervalInput}
-              accessibilityLabel="Repeat interval"
-            />
-            <View style={styles.unitPills}>
-              {FREQUENCY_OPTIONS.map((option) => {
-                const active = option === frequency;
-                return (
-                  <Pressable
-                    key={option}
-                    onPress={() => setFrequency(option)}
-                    style={[styles.unitPill, active && styles.unitPillActive]}>
-                    <Text style={[styles.unitPillLabel, active && styles.unitPillLabelActive]}>
-                      {unitLabel(option, interval)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+          <View style={styles.card}>
+            <View style={styles.repeatsEveryRow}>
+              <TextInput
+                value={intervalText}
+                onChangeText={(text) => setIntervalText(text.replace(/[^0-9]/g, '').slice(0, 2))}
+                onBlur={() => setIntervalText(String(interval))}
+                keyboardType="number-pad"
+                style={styles.intervalInput}
+                accessibilityLabel="Repeat interval"
+              />
+              <View style={styles.unitPills}>
+                {FREQUENCY_OPTIONS.map((option) => {
+                  const active = option === frequency;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => setFrequency(option)}
+                      style={[styles.unitPill, active && styles.unitPillActive]}>
+                      <Text style={[styles.unitPillLabel, active && styles.unitPillLabelActive]}>
+                        {unitLabel(option, interval)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
         </View>
@@ -140,69 +141,76 @@ export default function CustomRecurrenceScreen() {
         {frequency === 'weekly' ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Repeats on</Text>
-            <View style={styles.dayRow}>
-              {WEEKDAY_ORDER.map((day) => {
-                const active = daysOfWeek.includes(day);
-                return (
-                  <Pressable
-                    key={day}
-                    onPress={() => toggleDay(day)}
-                    style={[styles.dayChip, active && styles.dayChipActive]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Toggle ${WEEKDAY_INITIALS[day]}`}>
-                    <Text style={[styles.dayChipLabel, active && styles.dayChipLabelActive]}>
-                      {WEEKDAY_INITIALS[day]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={styles.card}>
+              <View style={styles.dayRow}>
+                {WEEKDAY_ORDER.map((day) => {
+                  const active = daysOfWeek.includes(day);
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => toggleDay(day)}
+                      style={[styles.dayChip, active && styles.dayChipActive]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Toggle ${WEEKDAY_INITIALS[day]}`}>
+                      <Text style={[styles.dayChipLabel, active && styles.dayChipLabelActive]}>
+                        {WEEKDAY_INITIALS[day]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
         ) : null}
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Ends</Text>
+          <View style={styles.card}>
+            <Pressable style={styles.endRow} onPress={() => setEndType('never')}>
+              <RadioDot selected={endType === 'never'} />
+              <Text style={styles.endLabel}>Never</Text>
+            </Pressable>
 
-          <Pressable style={styles.endRow} onPress={() => setEndType('never')}>
-            <RadioDot selected={endType === 'never'} />
-            <Text style={styles.endLabel}>Never</Text>
-          </Pressable>
+            <View style={styles.divider} />
 
-          <Pressable
-            style={styles.endRow}
-            onPress={() => {
-              setEndType('on_date');
-              if (!endDate) setEndDate(defaultEndDate(anchorDate));
-            }}>
-            <RadioDot selected={endType === 'on_date'} />
-            <Text style={styles.endLabel}>On</Text>
-            <View style={styles.endControl}>
-              <DatePickerField
-                value={endDate}
-                onChange={(iso) => {
-                  setEndDate(iso);
-                  setEndType('on_date');
-                }}
-                placeholder="Pick a date"
+            <Pressable
+              style={styles.endRow}
+              onPress={() => {
+                setEndType('on_date');
+                if (!endDate) setEndDate(defaultEndDate(anchorDate));
+              }}>
+              <RadioDot selected={endType === 'on_date'} />
+              <Text style={styles.endLabel}>On</Text>
+              <View style={styles.endControl}>
+                <DatePickerField
+                  value={endDate}
+                  onChange={(iso) => {
+                    setEndDate(iso);
+                    setEndType('on_date');
+                  }}
+                  placeholder="Pick a date"
+                />
+              </View>
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable style={styles.endRow} onPress={() => setEndType('after')}>
+              <RadioDot selected={endType === 'after'} />
+              <Text style={styles.endLabel}>After</Text>
+              <TextInput
+                value={occurrencesText}
+                onChangeText={(text) => setOccurrencesText(text.replace(/[^0-9]/g, '').slice(0, 3))}
+                onFocus={() => setEndType('after')}
+                keyboardType="number-pad"
+                style={styles.occurrencesInput}
+                accessibilityLabel="Number of occurrences"
               />
-            </View>
-          </Pressable>
-
-          <Pressable style={styles.endRow} onPress={() => setEndType('after')}>
-            <RadioDot selected={endType === 'after'} />
-            <Text style={styles.endLabel}>After</Text>
-            <TextInput
-              value={occurrencesText}
-              onChangeText={(text) => setOccurrencesText(text.replace(/[^0-9]/g, '').slice(0, 3))}
-              onFocus={() => setEndType('after')}
-              keyboardType="number-pad"
-              style={styles.occurrencesInput}
-              accessibilityLabel="Number of occurrences"
-            />
-            <Text style={styles.endLabel}>
-              {Number(occurrencesText) === 1 ? 'occurrence' : 'occurrences'}
-            </Text>
-          </Pressable>
+              <Text style={styles.endLabel}>
+                {Number(occurrencesText) === 1 ? 'occurrence' : 'occurrences'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </Screen>
@@ -226,25 +234,35 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: theme.spacing[4],
-    gap: theme.spacing[5],
+    paddingHorizontal: theme.spacing[5],
+    paddingTop: theme.spacing[3],
+    gap: 18,
     paddingBottom: theme.spacing[8],
   },
   doneLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 15,
     fontWeight: theme.font.weights.semibold,
-    color: theme.colors.accent,
+    color: theme.paper.navy,
     paddingHorizontal: theme.spacing[2],
   },
   section: {
-    gap: theme.spacing[3],
+    gap: 8,
   },
   sectionLabel: {
-    fontSize: theme.font.sizes.caption,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.colors.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    ...paperText.eyebrow,
+    paddingHorizontal: 4,
+  },
+  card: {
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+    borderRadius: theme.radius.xl,
+    padding: 14,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.paper.hairline,
+    marginVertical: 8,
   },
   repeatsEveryRow: {
     flexDirection: 'row',
@@ -252,109 +270,109 @@ const styles = StyleSheet.create({
     gap: theme.spacing[3],
   },
   intervalInput: {
-    width: 56,
-    minHeight: 44,
+    width: 54,
+    minHeight: 42,
     textAlign: 'center',
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    backgroundColor: theme.paper.surfaceWarm,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   unitPills: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: theme.spacing[2],
+    gap: 6,
   },
   unitPill: {
     borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 8,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surfaceWarm,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   unitPillActive: {
-    backgroundColor: theme.colors.accentSoft,
-    borderColor: theme.colors.accent,
+    backgroundColor: theme.paper.navy,
+    borderColor: theme.paper.navy,
   },
   unitPillLabel: {
-    fontSize: theme.font.sizes.meta,
+    fontSize: 13,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
   },
   unitPillLabelActive: {
-    color: theme.colors.accent,
+    color: theme.paper.onAccent,
   },
   dayRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: theme.spacing[2],
+    gap: 8,
   },
   dayChip: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surfaceWarm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayChipActive: {
-    backgroundColor: theme.colors.accent,
-    borderColor: theme.colors.accent,
+    backgroundColor: theme.paper.navy,
+    borderColor: theme.paper.navy,
   },
   dayChipLabel: {
-    fontSize: theme.font.sizes.body,
+    fontSize: 14,
     fontWeight: theme.font.weights.medium,
-    color: theme.colors.text.secondary,
+    color: theme.paper.text.secondary,
   },
   dayChipLabelActive: {
-    color: theme.colors.onAccent,
+    color: theme.paper.onAccent,
   },
   endRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing[3],
-    minHeight: 44,
+    minHeight: 42,
   },
   endLabel: {
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   endControl: {
     flex: 1,
   },
   occurrencesInput: {
-    width: 56,
-    minHeight: 44,
+    width: 54,
+    minHeight: 40,
     textAlign: 'center',
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-    fontSize: theme.font.sizes.body,
-    color: theme.colors.text.primary,
+    borderColor: theme.paper.border,
+    borderRadius: 11,
+    backgroundColor: theme.paper.surfaceWarm,
+    fontSize: 15,
+    color: theme.paper.text.primary,
   },
   radioOuter: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: theme.colors.text.tertiary,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.75,
+    borderColor: theme.paper.text.tertiary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOuterSelected: {
-    borderColor: theme.colors.accent,
+    borderColor: theme.paper.navy,
   },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.paper.navy,
   },
 });

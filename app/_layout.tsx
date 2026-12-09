@@ -1,5 +1,7 @@
+import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
@@ -39,18 +41,24 @@ initSentry();
 SplashScreen.preventAutoHideAsync();
 
 function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    SourceSerif4: require('@/assets/fonts/SourceSerif4-Regular.ttf'),
+    'SourceSerif4-Semibold': require('@/assets/fonts/SourceSerif4-Semibold.ttf'),
+  });
   const [bootstrapped, setBootstrapped] = useState(false);
   const router = useRouter();
   const segments = useSegments();
 
-  useEffect(() => {
-    async function bootstrap() {
-      setBootstrapped(true);
-      await SplashScreen.hideAsync();
-    }
+  const ready = bootstrapped && (fontsLoaded || Boolean(fontError));
 
-    bootstrap().catch(console.error);
+  useEffect(() => {
+    setBootstrapped(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    SplashScreen.hideAsync().catch(console.error);
+  }, [ready]);
 
   useEffect(() => {
     configureNotificationHandler().catch(console.error);
@@ -66,7 +74,7 @@ function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (!bootstrapped) return;
+    if (!ready) return;
 
     async function syncOnboardingRoute() {
       const done = await isOnboardingComplete();
@@ -85,19 +93,20 @@ function RootLayout() {
     }
 
     syncOnboardingRoute().catch(console.error);
-  }, [bootstrapped, router, segments]);
+  }, [ready, router, segments]);
 
   return (
     <AnalyticsProvider>
-      {!bootstrapped ? (
+      <StatusBar style="dark" />
+      {!ready ? (
         <View style={styles.loader}>
-          <ActivityIndicator color={theme.colors.accent} />
+          <ActivityIndicator color={theme.paper.navy} />
         </View>
       ) : (
         <DatabaseProvider>
           <NotificationResponseRedirect />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-            <Stack.Screen name="onboarding" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.paper.background } }}>
+            <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="list" options={{ headerShown: false }} />
             <Stack.Screen
@@ -106,8 +115,8 @@ function RootLayout() {
                 headerShown: true,
                 headerTitle: '',
                 headerBackTitle: 'People',
-                headerTintColor: theme.colors.accent,
-                headerStyle: { backgroundColor: theme.colors.background },
+                headerTintColor: theme.paper.navy,
+                headerStyle: { backgroundColor: theme.paper.background },
                 headerShadowVisible: false,
               }}
             />
@@ -117,8 +126,8 @@ function RootLayout() {
                 headerShown: true,
                 headerTitle: 'Custom recurrence',
                 headerBackTitle: 'Back',
-                headerTintColor: theme.colors.accent,
-                headerStyle: { backgroundColor: theme.colors.background },
+                headerTintColor: theme.paper.navy,
+                headerStyle: { backgroundColor: theme.paper.background },
                 headerShadowVisible: false,
               }}
             />
@@ -128,8 +137,8 @@ function RootLayout() {
                 headerShown: true,
                 headerTitle: 'Notes',
                 headerBackTitle: 'Back',
-                headerTintColor: theme.colors.accent,
-                headerStyle: { backgroundColor: theme.colors.background },
+                headerTintColor: theme.paper.navy,
+                headerStyle: { backgroundColor: theme.paper.background },
                 headerShadowVisible: false,
               }}
             />
@@ -139,8 +148,8 @@ function RootLayout() {
                 headerShown: true,
                 headerTitle: 'Send feedback',
                 headerBackTitle: 'Settings',
-                headerTintColor: theme.colors.accent,
-                headerStyle: { backgroundColor: theme.colors.background },
+                headerTintColor: theme.paper.navy,
+                headerStyle: { backgroundColor: theme.paper.background },
                 headerShadowVisible: false,
               }}
             />
@@ -158,6 +167,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.paper.background,
   },
 });
