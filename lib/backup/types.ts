@@ -103,6 +103,7 @@ export const TABLE_COLUMNS: Record<BackupTableName, readonly string[]> = {
     'birthday_year',
     'notes',
     'sort_order',
+    'linked_contact_id',
     'created_at',
     'updated_at',
   ],

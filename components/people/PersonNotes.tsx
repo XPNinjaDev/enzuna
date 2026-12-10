@@ -1,17 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { DatePickerField } from '@/components/ui/DateFields';
 import { paperText, theme } from '@/constants/theme';
 import { trackNoteAdded } from '@/lib/analytics/events';
@@ -154,29 +145,7 @@ export function NoteComposer({
   onSave,
   onDelete,
 }: ComposerProps) {
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    if (!visible) {
-      setKeyboardHeight(0);
-      return;
-    }
-    const metrics = Keyboard.metrics();
-    if (Keyboard.isVisible() && metrics) {
-      setKeyboardHeight(metrics.height);
-    }
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [visible]);
-
+  const paperMaxHeight = useKeyboardListMaxHeight(visible, 240, 210);
   const firstName = personName?.trim().split(/\s+/)[0];
   const sheetTitle = editing
     ? 'Edit note'
@@ -185,11 +154,7 @@ export function NoteComposer({
       : 'Add note';
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onCancel}
-      keyboardHeight={keyboardHeight}
-      sheetStyle={styles.composerSheet}>
+    <BottomSheet visible={visible} onClose={onCancel} sheetStyle={styles.composerSheet}>
       <View style={styles.composerTop}>
         <View>
           <Text style={styles.composerEyebrow}>Journal entry</Text>
@@ -217,7 +182,10 @@ export function NoteComposer({
         onChangeText={onChangeBody}
         placeholder="What do you want to remember?"
         placeholderTextColor={theme.paper.text.tertiary}
-        style={styles.composerPaper}
+        style={[
+          styles.composerPaper,
+          { maxHeight: paperMaxHeight, minHeight: Math.min(140, paperMaxHeight) },
+        ]}
         multiline
         autoFocus
       />
@@ -409,6 +377,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   composerTop: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -431,10 +400,12 @@ const styles = StyleSheet.create({
     color: theme.paper.text.tertiary,
   },
   datePillWrap: {
+    flexShrink: 0,
     marginTop: 14,
     alignSelf: 'flex-start',
   },
   composerPaper: {
+    flexShrink: 1,
     marginTop: 14,
     minHeight: 140,
     maxHeight: 240,
@@ -445,6 +416,7 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   composerFooter: {
+    flexShrink: 0,
     marginTop: 16,
     paddingTop: 14,
     borderTopWidth: 1,

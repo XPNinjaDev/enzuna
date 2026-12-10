@@ -273,4 +273,49 @@ const currentWithoutNotes = JSON.parse(
 delete currentWithoutNotes.tables.notes;
 assert.equal(parseAndValidateBackup(JSON.stringify(currentWithoutNotes)).ok, false);
 
+const linkedFamily = sampleTables();
+linkedFamily.contacts.push({
+  id: 'contact-2',
+  device_contact_id: 'device-2',
+  display_name: 'William King',
+});
+linkedFamily.related_people[0]!.linked_contact_id = 'contact-2';
+const linkedFamilyResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(linkedFamily, {
+      appVersion: '1.3',
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt,
+    }),
+  ),
+);
+assert.equal(linkedFamilyResult.ok, true);
+if (linkedFamilyResult.ok) {
+  assert.equal(linkedFamilyResult.backup.tables.related_people[0]?.linked_contact_id, 'contact-2');
+}
+
+const orphanLinkedFamily = sampleTables();
+orphanLinkedFamily.related_people[0]!.linked_contact_id = 'missing-contact';
+const orphanLinkedFamilyResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(orphanLinkedFamily, {
+      appVersion: '1.3',
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt,
+    }),
+  ),
+);
+assert.equal(orphanLinkedFamilyResult.ok, false);
+if (orphanLinkedFamilyResult.ok) throw new Error('expected orphan linked_contact_id to fail');
+assert.match(orphanLinkedFamilyResult.error, /missing contact/i);
+
+const preV16Backup = buildBackup(sampleTables(), {
+  appVersion: '1.2',
+  schemaVersion: 15,
+  exportedAt,
+});
+delete preV16Backup.tables.related_people[0]!.linked_contact_id;
+const preV16Result = parseAndValidateBackup(JSON.stringify(preV16Backup));
+assert.equal(preV16Result.ok, true);
+
 console.log('backup validate tests passed');

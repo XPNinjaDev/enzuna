@@ -288,7 +288,7 @@ export function formatPickerDate(iso: string | null | undefined): string {
   });
 }
 
-/** Used when year is unknown — keeps the date picker usable without showing a fake year. */
+/** Used when year is unknown, keeping the date picker usable without showing a fake year. */
 export const BIRTHDAY_PICKER_FALLBACK_YEAR = 2000;
 
 export function birthdayToIso(

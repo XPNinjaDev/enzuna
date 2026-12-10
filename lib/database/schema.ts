@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 17;
 
 export const MIGRATIONS = [
   `
@@ -305,5 +305,46 @@ export const MIGRATIONS = [
     UPDATE person_profiles
     SET freeform_notes = NULL
     WHERE length(trim(COALESCE(freeform_notes, ''))) > 0;
+  `,
+  `
+    ALTER TABLE related_people
+      ADD COLUMN linked_contact_id TEXT REFERENCES contacts(id) ON DELETE SET NULL;
+
+    CREATE INDEX IF NOT EXISTS idx_related_people_linked_contact_id
+      ON related_people(linked_contact_id);
+  `,
+  `
+    CREATE TABLE IF NOT EXISTS related_people_v17 (
+      id TEXT PRIMARY KEY NOT NULL,
+      profile_id TEXT NOT NULL REFERENCES person_profiles(id) ON DELETE CASCADE,
+      relationship TEXT NOT NULL CHECK (relationship IN ('partner', 'parent', 'kid', 'pet', 'other')),
+      name TEXT NOT NULL,
+      birthday_day INTEGER,
+      birthday_month INTEGER,
+      birthday_year INTEGER,
+      notes TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      linked_contact_id TEXT REFERENCES contacts(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    INSERT INTO related_people_v17 (
+      id, profile_id, relationship, name,
+      birthday_day, birthday_month, birthday_year,
+      notes, sort_order, linked_contact_id, created_at, updated_at
+    )
+    SELECT
+      id, profile_id, relationship, name,
+      birthday_day, birthday_month, birthday_year,
+      notes, sort_order, linked_contact_id, created_at, updated_at
+    FROM related_people;
+
+    DROP TABLE related_people;
+
+    ALTER TABLE related_people_v17 RENAME TO related_people;
+
+    CREATE INDEX IF NOT EXISTS idx_related_people_linked_contact_id
+      ON related_people(linked_contact_id);
   `,
 ];

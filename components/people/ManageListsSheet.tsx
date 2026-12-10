@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { trackListDeleted } from '@/lib/analytics/events';
 import { deleteContactList, reorderContactLists, type ContactListSummary } from '@/lib/database/contact-lists';
@@ -71,6 +71,7 @@ export function ManageListsSheet({
   const autoRunning = useRef(false);
 
   rowsRef.current = rows;
+  const scrollMaxHeight = useKeyboardListMaxHeight(visible, 340, 120);
 
   useEffect(() => {
     if (session.current) return;
@@ -237,7 +238,7 @@ export function ManageListsSheet({
       <View style={styles.card}>
         <ScrollView
           ref={scrollRef}
-          style={styles.scroll}
+          style={[styles.scroll, { maxHeight: scrollMaxHeight }]}
           scrollEnabled={activeIndex == null}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -357,6 +358,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   header: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -372,12 +374,15 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.semibold,
   },
   subtitle: {
+    flexShrink: 0,
     marginTop: 4,
     marginBottom: 14,
     fontSize: 13,
     color: theme.paper.text.secondary,
   },
   card: {
+    flexShrink: 1,
+    minHeight: 0,
     backgroundColor: theme.paper.surface,
     borderWidth: 1,
     borderColor: theme.paper.border,
@@ -385,7 +390,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   scroll: {
-    maxHeight: 340,
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
   },
   row: {
     height: ROW_HEIGHT,

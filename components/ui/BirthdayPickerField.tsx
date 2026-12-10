@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { BirthdayWheelPicker } from '@/components/ui/BirthdayWheelPicker';
 import { MonthPicker } from '@/components/ui/DateFields';
 import { theme } from '@/constants/theme';
@@ -272,6 +272,7 @@ function FallbackBirthdayPicker({
     setOpen(false);
   }
 
+  const dayMaxHeight = useKeyboardListMaxHeight(open, 220, includeYear ? 340 : 270);
   const draftMonthLabel = draftMonth ?? 0;
   const draftDayNumber = Number.parseInt(draftDay, 10);
   const draftYearNumber = Number.parseInt(draftYear, 10);
@@ -310,7 +311,7 @@ function FallbackBirthdayPicker({
             data={dayOptions}
             keyExtractor={(item) => String(item.value)}
             numColumns={7}
-            style={styles.dayGrid}
+            style={[styles.dayGrid, { maxHeight: dayMaxHeight }]}
             renderItem={({ item }) => {
               const selected = draftDay === String(item.value);
               return (
@@ -488,6 +489,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing[4],
   },
   sheetHeader: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 22,
     color: theme.paper.text.primary,
@@ -502,6 +504,7 @@ const styles = StyleSheet.create({
     height: 216,
   },
   toggleRow: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -512,6 +515,7 @@ const styles = StyleSheet.create({
     color: theme.paper.text.primary,
   },
   actions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -544,6 +548,8 @@ const styles = StyleSheet.create({
     color: theme.paper.navy,
   },
   fallbackFields: {
+    flexShrink: 1,
+    minHeight: 0,
     gap: theme.spacing[2],
   },
   fallbackLabel: {
@@ -552,7 +558,10 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.medium,
   },
   dayGrid: {
+    flexGrow: 0,
+    flexShrink: 1,
     maxHeight: 220,
+    minHeight: 0,
   },
   dayCell: {
     flex: 1,
@@ -576,6 +585,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.semibold,
   },
   yearInput: {
+    flexShrink: 0,
     backgroundColor: theme.paper.surface,
     borderWidth: 1,
     borderColor: theme.paper.border,

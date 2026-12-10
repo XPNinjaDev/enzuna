@@ -28,6 +28,10 @@ import {
   usePersonNoteComposer,
 } from '@/components/people/PersonNotes';
 import { ProfileSetupChecklist } from '@/components/profile/ProfileSetupChecklist';
+import {
+  RelatedPersonPickerSheet,
+  type LinkableRelationship,
+} from '@/components/profile/RelatedPersonPickerSheet';
 import { Avatar } from '@/components/ui/Avatar';
 import { ContactFieldsEditor } from '@/components/ui/ContactFieldsEditor';
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
@@ -76,6 +80,7 @@ import {
   resolveContactAndProfile,
   saveContactFields,
   type ContactRow,
+  type PeopleListItem,
 } from '@/lib/database/contacts';
 import {
   addFollowUp,
@@ -87,9 +92,12 @@ import {
   deleteRelatedPerson,
   getFullProfile,
   getProfileRelations,
+  linkRelatedPerson,
+  listRelatedPeople,
   logContactedToday,
   logMetToday,
   setCheckInMuted,
+  unlinkRelatedPerson,
   updateFollowUp,
   updatePreference,
   updateProfileFields,
@@ -135,6 +143,7 @@ import {
 
 const RELATIONSHIP_OPTIONS: { value: RelatedPersonRelationship; label: string }[] = [
   { value: 'partner', label: 'Partner' },
+  { value: 'parent', label: 'Parent' },
   { value: 'kid', label: 'Kid' },
   { value: 'pet', label: 'Pet' },
   { value: 'other', label: 'Other' },
@@ -149,6 +158,19 @@ const PREFERENCE_GROUPS: { category: PreferenceCategory; label: string }[] = [
 
 function relationshipLabel(value: RelatedPersonRelationship): string {
   return RELATIONSHIP_OPTIONS.find((o) => o.value === value)?.label ?? value;
+}
+
+function newRelatedCardHeading(
+  relationship: RelatedPersonRelationship,
+  contact: ContactRow,
+): string {
+  const shortName =
+    contact.firstName?.trim() || contact.displayName.trim().split(/\s+/)[0] || contact.displayName;
+  if (relationship === 'partner') return `Add ${shortName}'s partner`;
+  if (relationship === 'parent') return `Add ${shortName}'s parent`;
+  if (relationship === 'kid') return `Add ${shortName}'s kid`;
+  if (relationship === 'pet') return `Add ${shortName}'s pet`;
+  return `Add someone for ${shortName}`;
 }
 
 function formatHeroMetaLine(
@@ -194,15 +216,19 @@ function summarizeFollowUps(activeFollowUps: FollowUp[]): string {
   return `${desc} · ${formatPickerDate(first.dueDate)}`;
 }
 
+function relatedPersonDisplayName(person: RelatedPerson): string {
+  return (person.linkedContact?.displayName ?? person.name).trim();
+}
+
 function summarizeFamily(
   relatedPeople: RelatedPerson[],
   relationshipStatus: string | null | undefined,
 ): string {
-  const named = relatedPeople.filter((p) => p.name.trim().length > 0);
-  if (named.length === 0) return relationshipStatus ?? 'Partner, kids, pets';
+  const named = relatedPeople.filter((p) => relatedPersonDisplayName(p).length > 0);
+  if (named.length === 0) return relationshipStatus ?? 'Partner, parents, kids, pets';
   return named
     .slice(0, 2)
-    .map((p) => `${relationshipLabel(p.relationship)}: ${p.name.trim()}`)
+    .map((p) => `${relationshipLabel(p.relationship)}: ${relatedPersonDisplayName(p)}`)
     .join(' · ');
 }
 
@@ -476,6 +502,15 @@ function PreferencePill({
   );
 }
 
+type RelatedPickerState =
+  | { mode: 'add'; relationship: LinkableRelationship }
+  | {
+      mode: 'link-existing';
+      relatedId: string;
+      relationship: LinkableRelationship;
+      initialQuery: string;
+    };
+
 export default function PersonProfileScreen() {
   const { id, openFollowUp: openFollowUpParam } = useLocalSearchParams<{
     id: string;
@@ -508,6 +543,7 @@ export default function PersonProfileScreen() {
   const [recurrenceSheetFollowUpId, setRecurrenceSheetFollowUpId] = useState<string | null>(null);
   const [contactLists, setContactLists] = useState<ContactListSummary[]>([]);
   const [listsSheetOpen, setListsSheetOpen] = useState(false);
+  const [relatedPicker, setRelatedPicker] = useState<RelatedPickerState | null>(null);
   const [openedPastFollowUpId, setOpenedPastFollowUpId] = useState<string | null>(
     () => openFollowUpId ?? null,
   );
@@ -819,6 +855,39 @@ export default function PersonProfileScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!profileId) return;
+      if (unsavedRelatedIdsRef.current.size > 0) return;
+      const currentRelated = dataRef.current?.relatedPeople ?? [];
+      const hasDirtyRelated = currentRelated.some((person) => {
+        const baseline = relatedBaselinesRef.current.get(person.id);
+        if (!baseline) return false;
+        return person.name !== baseline.name || (person.notes ?? '') !== baseline.notes;
+      });
+      if (hasDirtyRelated) return;
+
+      let cancelled = false;
+      listRelatedPeople(profileId)
+        .then((fresh) => {
+          if (cancelled) return;
+          setData((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev, relatedPeople: fresh };
+            dataRef.current = next;
+            return next;
+          });
+          relatedBaselinesRef.current = new Map(
+            fresh.map((person) => [person.id, relatedPersonSnapshot(person)]),
+          );
+        })
+        .catch(console.error);
+      return () => {
+        cancelled = true;
+      };
+    }, [profileId]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
       if (!id) return;
       const epoch = contactEditEpochRef.current;
       const revision = contactRevisionRef.current;
@@ -1074,6 +1143,7 @@ export default function PersonProfileScreen() {
       : person;
     const isNew = unsavedRelatedIdsRef.current.has(personId);
     const hasContent =
+      Boolean(next.linkedContactId) ||
       next.name.trim().length > 0 ||
       (next.notes ?? '').trim().length > 0 ||
       next.birthdayDay != null;
@@ -1096,6 +1166,9 @@ export default function PersonProfileScreen() {
       birthdayYear: next.birthdayYear,
     });
     markRelatedPersonSaved(next);
+    if (birthdayPatch || (baseline && next.name !== baseline.name && next.birthdayDay != null)) {
+      rescheduleNotificationsInBackground();
+    }
   };
 
   const persistPreference = async (prefId: string) => {
@@ -1197,6 +1270,7 @@ export default function PersonProfileScreen() {
       const person = dataRef.current?.relatedPeople.find((p) => p.id === id);
       if (!person) continue;
       const hasContent =
+        Boolean(person.linkedContactId) ||
         person.name.trim().length > 0 ||
         (person.notes ?? '').trim().length > 0 ||
         person.birthdayDay != null;
@@ -1207,6 +1281,73 @@ export default function PersonProfileScreen() {
       await deleteRelatedPerson(id);
       removeRelatedPersonLocally(id);
     }
+  };
+
+  const refreshRelatedPeople = async (targetProfileId: string) => {
+    const fresh = await listRelatedPeople(targetProfileId);
+    updateData((prev) => ({ ...prev, relatedPeople: fresh }));
+    relatedBaselinesRef.current = new Map(
+      fresh.map((person) => [person.id, relatedPersonSnapshot(person)]),
+    );
+  };
+
+  const handlePickerSelectContact = async (
+    selected: PeopleListItem,
+    options: { reciprocal: boolean },
+  ) => {
+    if (!profileId || !relatedPicker) return;
+    if (relatedPicker.mode === 'add') {
+      await addRelatedPerson(profileId, relatedPicker.relationship, {
+        linkedContactId: selected.id,
+        reciprocal: options.reciprocal,
+      });
+    } else {
+      await persistRelatedPerson(relatedPicker.relatedId);
+      await linkRelatedPerson(relatedPicker.relatedId, selected.id, {
+        reciprocal: options.reciprocal,
+      });
+      setUnsavedRelatedIds((current) => {
+        if (!current.has(relatedPicker.relatedId)) return current;
+        const next = new Set(current);
+        next.delete(relatedPicker.relatedId);
+        unsavedRelatedIdsRef.current = next;
+        return next;
+      });
+    }
+    await refreshRelatedPeople(profileId);
+    rescheduleNotificationsInBackground();
+    setRelatedPicker(null);
+  };
+
+  const handlePickerAddManual = async (name: string) => {
+    if (!profileId || !relatedPicker || relatedPicker.mode !== 'add') return;
+    const trimmed = name.trim();
+    const newId = await addRelatedPerson(profileId, relatedPicker.relationship, {
+      name: trimmed,
+    });
+    await refreshRelatedPeople(profileId);
+    if (!trimmed) {
+      setUnsavedRelatedIds((current) => {
+        const next = new Set(current).add(newId);
+        unsavedRelatedIdsRef.current = next;
+        return next;
+      });
+      setFocusRelatedId(newId);
+    }
+    setRelatedPicker(null);
+  };
+
+  const handleUnlinkRelatedPerson = async (person: RelatedPerson) => {
+    if (!profileId) return;
+    await persistRelatedPerson(person.id);
+    await unlinkRelatedPerson(person.id);
+    await refreshRelatedPeople(profileId);
+    rescheduleNotificationsInBackground();
+  };
+
+  const handleOpenLinkedContact = async (linkedContactId: string) => {
+    await flushPendingEditsOnLeave();
+    router.push({ pathname: '/person/[id]', params: { id: linkedContactId } });
   };
 
   const discardEmptyUnsavedFollowUps = async () => {
@@ -2061,22 +2202,150 @@ export default function PersonProfileScreen() {
           })}
         </SectionCard>
 
-        <SectionCard title="Family & People" subtitle={familySummary}>
+        <SectionCard title="Family & close ones" subtitle={familySummary}>
           {relatedPeople.map((person) => {
             const isNew = unsavedRelatedIds.has(person.id);
             const isDirty = isRelatedPersonDirty(person);
+            const linked = person.linkedContactId && person.linkedContact ? person.linkedContact : null;
+
+            if (linked && person.linkedContactId) {
+              const linkedBirthday = formatBirthdayHeader(
+                linked.birthdayDay,
+                linked.birthdayMonth,
+                linked.birthdayYear,
+              );
+              const linkedAge = ageFromBirthYear(linked.birthdayYear);
+              const linkedMeta = linkedBirthday
+                ? linkedAge != null
+                  ? `Birthday ${linkedBirthday} (${linkedAge})`
+                  : `Birthday ${linkedBirthday}`
+                : null;
+
+              return (
+                <SubCard key={person.id} saved={!isDirty && !isNew}>
+                  <View style={styles.subCardHeader}>
+                    <View style={styles.subCardHeaderLeft}>
+                      <Text style={styles.subCardTitleInline}>
+                        {relationshipLabel(person.relationship)}
+                      </Text>
+                      {person.isReciprocal ? (
+                        <View style={styles.reciprocalBadge}>
+                          <Ionicons name="swap-horizontal" size={11} color={theme.paper.sage} />
+                          <Text style={styles.reciprocalBadgeText}>Linked both ways</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.subCardActions}>
+                      <Pressable
+                        onPress={() => {
+                          void handleUnlinkRelatedPerson(person);
+                        }}
+                        hitSlop={8}
+                        style={({ pressed }) => [styles.headerLinkAction, pressed && styles.pressed]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Unlink ${linked.displayName}`}>
+                        <Text style={styles.headerLinkActionText}>Unlink</Text>
+                      </Pressable>
+                      <RemoveButton
+                        onPress={async () => {
+                          await deleteRelatedPerson(person.id);
+                          removeRelatedPersonLocally(person.id);
+                          rescheduleNotificationsInBackground();
+                        }}
+                      />
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      void handleOpenLinkedContact(person.linkedContactId!);
+                    }}
+                    style={({ pressed }) => [
+                      styles.linkedContactTile,
+                      pressed && styles.linkedContactTilePressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${linked.displayName}`}>
+                    <Avatar
+                      name={linked.displayName}
+                      firstName={linked.firstName}
+                      middleName={linked.middleName}
+                      lastName={linked.lastName}
+                      photoUri={linked.photoUri}
+                      cacheKey={linked.updatedAt}
+                      size="sm"
+                    />
+                    <View style={styles.linkedContactText}>
+                      <Text style={styles.linkedContactName} numberOfLines={1}>
+                        {linked.displayName}
+                      </Text>
+                      {linkedMeta ? (
+                        <Text style={styles.linkedContactMeta} numberOfLines={1}>
+                          {linkedMeta}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={theme.paper.text.tertiary}
+                    />
+                  </Pressable>
+                  <InlineInput
+                    value={person.notes ?? ''}
+                    onChangeText={(text) => {
+                      updateData((prev) => ({
+                        ...prev,
+                        relatedPeople: prev.relatedPeople.map((r) =>
+                          r.id === person.id ? { ...r, notes: text } : r,
+                        ),
+                      }));
+                      personAutosave.onRelatedTextChange();
+                    }}
+                    onBlur={() => personAutosave.flushRelatedText()}
+                    placeholder="Notes"
+                  />
+                </SubCard>
+              );
+            }
+
+            const canLink = person.relationship !== 'pet';
             return (
               <SubCard key={person.id} saved={!isDirty && !isNew}>
                 <View style={styles.subCardHeader}>
-                  <Text style={styles.subCardTitle}>{relationshipLabel(person.relationship)}</Text>
-                  {!isNew ? (
-                    <RemoveButton
-                      onPress={async () => {
-                        await deleteRelatedPerson(person.id);
-                        removeRelatedPersonLocally(person.id);
-                      }}
-                    />
-                  ) : null}
+                  <Text style={styles.subCardTitle}>
+                    {isNew
+                      ? newRelatedCardHeading(person.relationship, contact)
+                      : relationshipLabel(person.relationship)}
+                  </Text>
+                  <View style={styles.subCardActions}>
+                    {canLink ? (
+                      <Pressable
+                        onPress={() => {
+                          setRelatedPicker({
+                            mode: 'link-existing',
+                            relatedId: person.id,
+                            relationship: person.relationship as LinkableRelationship,
+                            initialQuery: person.name.trim(),
+                          });
+                        }}
+                        hitSlop={8}
+                        style={({ pressed }) => [styles.headerLinkAction, pressed && styles.pressed]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Link existing contact">
+                        <Ionicons name="link-outline" size={13} color={theme.paper.navy} />
+                        <Text style={styles.headerLinkActionText}>Link contact</Text>
+                      </Pressable>
+                    ) : null}
+                    {!isNew ? (
+                      <RemoveButton
+                        onPress={async () => {
+                          await deleteRelatedPerson(person.id);
+                          removeRelatedPersonLocally(person.id);
+                          rescheduleNotificationsInBackground();
+                        }}
+                      />
+                    ) : null}
+                  </View>
                 </View>
                 <InlineInput
                   value={person.name}
@@ -2134,6 +2403,10 @@ export default function PersonProfileScreen() {
                 onPress={async () => {
                   if (!profileId) return;
                   await discardEmptyUnsavedRelatedPeople();
+                  if (option.value !== 'pet') {
+                    setRelatedPicker({ mode: 'add', relationship: option.value });
+                    return;
+                  }
                   const newId = await addRelatedPerson(profileId, option.value);
                   updateData((prev) => ({
                     ...prev,
@@ -2149,6 +2422,9 @@ export default function PersonProfileScreen() {
                         birthdayYear: null,
                         notes: null,
                         sortOrder: prev.relatedPeople.length,
+                        linkedContactId: null,
+                        isReciprocal: false,
+                        linkedContact: null,
                       },
                     ],
                   }));
@@ -2283,6 +2559,26 @@ export default function PersonProfileScreen() {
           loadContactLists().catch(console.error);
         }}
       />
+
+      {relatedPicker ? (
+        <RelatedPersonPickerSheet
+          visible
+          mode={relatedPicker.mode}
+          relationship={relatedPicker.relationship}
+          ownerContactId={contact.id}
+          ownerDisplayName={contact.displayName}
+          ownerFirstName={contact.firstName}
+          excludedContactIds={relatedPeople
+            .map((person) => person.linkedContactId)
+            .filter((linkedId): linkedId is string => Boolean(linkedId))}
+          initialQuery={
+            relatedPicker.mode === 'link-existing' ? relatedPicker.initialQuery : ''
+          }
+          onClose={() => setRelatedPicker(null)}
+          onSelectContact={handlePickerSelectContact}
+          onAddManual={relatedPicker.mode === 'add' ? handlePickerAddManual : undefined}
+        />
+      ) : null}
 
       {recurrenceFollowUp ? (
         <RecurrencePickerSheet
@@ -2425,6 +2721,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing[2],
+  },
+  subCardHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  subCardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  subCardTitleInline: {
+    fontSize: 11,
+    fontWeight: theme.font.weights.semibold,
+    color: theme.paper.text.tertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.9,
+  },
+  reciprocalBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.sageSoft,
+  },
+  reciprocalBadgeText: {
+    fontSize: 11,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.sage,
+  },
+  headerLinkAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 2,
+  },
+  headerLinkActionText: {
+    fontSize: 12,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+  },
+  linkedContactTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: theme.paper.surface,
+    borderWidth: 1,
+    borderColor: theme.paper.border,
+  },
+  linkedContactTilePressed: {
+    backgroundColor: theme.paper.accentSoft,
+  },
+  linkedContactText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  linkedContactName: {
+    fontFamily: theme.font.serifSemibold,
+    fontSize: 16,
+    lineHeight: 20,
+    color: theme.paper.text.primary,
+  },
+  linkedContactMeta: {
+    fontSize: 12.5,
+    color: theme.paper.text.secondary,
+    marginTop: 1,
+  },
+  pressed: {
+    opacity: 0.65,
   },
   followUpHeader: {
     flexDirection: 'row',

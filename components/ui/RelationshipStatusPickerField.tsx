@@ -181,6 +181,7 @@ const styles = StyleSheet.create({
     maxHeight: '75%',
   },
   sheetTitle: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 20,
     color: theme.paper.text.primary,
@@ -190,8 +191,10 @@ const styles = StyleSheet.create({
   optionList: {
     flexGrow: 0,
     flexShrink: 1,
+    minHeight: 0,
   },
   sheetFooter: {
+    flexShrink: 0,
     borderTopWidth: 1,
     borderTopColor: theme.paper.hairline,
     paddingTop: theme.spacing[3],

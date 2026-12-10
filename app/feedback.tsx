@@ -62,7 +62,7 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
           <Ionicons name="checkmark" size={28} color={theme.paper.sage} />
         </Animated.View>
         <View accessibilityLiveRegion="polite">
-          <Text style={styles.successTitle}>Thanks — your feedback was sent.</Text>
+          <Text style={styles.successTitle}>Thanks, your feedback was sent.</Text>
           <Text style={styles.successSubtitle}>We appreciate you taking the time.</Text>
         </View>
         <QuickActionButton label="Back to Settings" onPress={onBack} />

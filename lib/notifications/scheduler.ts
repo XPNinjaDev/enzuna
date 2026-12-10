@@ -9,8 +9,10 @@ import {
 import { buildReturnSchedulingPlan } from '@/lib/notifications/return-context';
 import { returnNotificationCopy } from '@/lib/notifications/return-copy';
 import { returnKindToIdentifier, type ReturnKind } from '@/lib/notifications/return-schedule';
+import { relatedBirthdayNotificationCopy } from '@/lib/notifications/related-birthday-copy';
 import { dailyNudgeTimes } from '@/lib/notifications/daily-nudges';
 import { hasNotificationPermission, isExpoGo } from '@/lib/notifications/core';
+import type { RelatedPersonRelationship } from '@/lib/database/types';
 
 export type ReturnNotificationPayload = {
   type: 'return';
@@ -141,6 +143,58 @@ export async function rescheduleAllNotifications(): Promise<void> {
         },
       });
     }
+
+    const relatedBirthdays = await db.getAllAsync<{
+      id: string;
+      relationship: RelatedPersonRelationship;
+      name: string;
+      birthday_day: number;
+      birthday_month: number;
+      owner_contact_id: string;
+      owner_display_name: string;
+      owner_first_name: string | null;
+    }>(
+      `SELECT r.id, r.relationship, r.name, r.birthday_day, r.birthday_month,
+              p.contact_id AS owner_contact_id,
+              c.display_name AS owner_display_name,
+              c.first_name AS owner_first_name
+       FROM related_people r
+       JOIN person_profiles p ON p.id = r.profile_id
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE r.linked_contact_id IS NULL
+         AND r.birthday_day IS NOT NULL
+         AND r.birthday_month IS NOT NULL`,
+    );
+
+    for (const row of relatedBirthdays) {
+      const copy = relatedBirthdayNotificationCopy({
+        relatedName: row.name,
+        relationship: row.relationship,
+        ownerDisplayName: row.owner_display_name,
+        ownerFirstName: row.owner_first_name,
+      });
+
+      await Notifications.scheduleNotificationAsync({
+        identifier: `${ID_PREFIX}related-birthday:${row.id}`,
+        content: {
+          title: copy.title,
+          body: copy.body,
+          data: {
+            type: 'birthday',
+            contactId: row.owner_contact_id,
+          } satisfies NotificationPayload,
+          ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.YEARLY,
+          month: row.birthday_month - 1,
+          day: row.birthday_day,
+          hour,
+          minute,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
   }
 
   if (prefs.anniversaries) {
@@ -165,7 +219,7 @@ export async function rescheduleAllNotifications(): Promise<void> {
       await Notifications.scheduleNotificationAsync({
         identifier: `${ID_PREFIX}anniversary:${row.contact_id}`,
         content: {
-          title: `${row.display_name} — anniversary today`,
+          title: `Anniversary with ${row.display_name} today`,
           body: 'You first met on this day. A nice moment to reconnect.',
           data: {
             type: 'anniversary',

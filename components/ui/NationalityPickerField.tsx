@@ -1,17 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  FlatList,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { filterNationalities, NATIONALITIES } from '@/lib/constants/nationalities';
 
@@ -30,23 +21,7 @@ export function NationalityPickerField({
 }: NationalityPickerFieldProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    if (!open) return;
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [open]);
+  const listMaxHeight = useKeyboardListMaxHeight(open, 1200, 160);
 
   const options = useMemo(() => {
     const filtered = filterNationalities(query);
@@ -67,7 +42,6 @@ export function NationalityPickerField({
   function closePicker() {
     setOpen(false);
     setQuery('');
-    setKeyboardHeight(0);
   }
 
   function selectNationality(nationality: string | null) {
@@ -93,7 +67,6 @@ export function NationalityPickerField({
       <BottomSheet
         visible={open}
         onClose={closePicker}
-        keyboardHeight={keyboardHeight}
         sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>Nationality</Text>
             <TextInput
@@ -107,7 +80,7 @@ export function NationalityPickerField({
               clearButtonMode="while-editing"
             />
             <FlatList
-              style={styles.list}
+              style={[styles.list, { maxHeight: listMaxHeight }]}
               data={options}
               keyExtractor={(item) => item}
               keyboardShouldPersistTaps="handled"
@@ -166,9 +139,12 @@ const styles = StyleSheet.create({
     maxHeight: '75%',
   },
   list: {
+    flexGrow: 0,
     flexShrink: 1,
+    minHeight: 0,
   },
   sheetTitle: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 20,
     color: theme.paper.text.primary,
@@ -176,6 +152,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[2],
   },
   searchInput: {
+    flexShrink: 0,
     marginHorizontal: 22,
     marginBottom: theme.spacing[2],
     backgroundColor: theme.paper.surface,
@@ -205,6 +182,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.medium,
   },
   clearOption: {
+    flexShrink: 0,
     paddingHorizontal: 22,
     paddingTop: theme.spacing[3],
   },

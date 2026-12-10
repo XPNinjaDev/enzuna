@@ -23,6 +23,14 @@ assert.deepEqual(
 
 assert.deepEqual(
   staleDeviceContactIdsToPrune(
+    [{ deviceContactId: 'linked-family', hasProfile: false, hasRelatedLink: true }],
+    new Set<string>(),
+  ),
+  [],
+);
+
+assert.deepEqual(
+  staleDeviceContactIdsToPrune(
     [{ deviceContactId: 'os-1', hasProfile: true }],
     new Set(['os-1']),
   ),

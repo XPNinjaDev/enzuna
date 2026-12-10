@@ -1,0 +1,12 @@
+---
+description: Never use em dashes in any user-facing copy, notifications, or marketing text
+alwaysApply: true
+---
+
+# Copywriting: No em dashes
+
+Never use em dashes (`—` / `\u2014`) anywhere in user-facing copy.
+
+- Applies to all UI text, button labels, hints, empty states, section titles, notifications, walkthrough copy, onboarding text, and marketing/release copy.
+- Use plain punctuation instead: periods, commas, colons, parentheses, or a middle dot (`·`) for metadata separators.
+- Do not introduce em dashes in new copy or when editing existing copy.

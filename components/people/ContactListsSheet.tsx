@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { CheckBox } from '@/components/people/CreateListSheet';
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { paperText, theme } from '@/constants/theme';
 import {
   trackListCreated,
@@ -46,15 +46,11 @@ export function ContactListsSheet({
   const [nameError, setNameError] = useState<ListNameError | null>(null);
   const [addingNew, setAddingNew] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const selectedKey = selectedListIds.join('\u0000');
 
   useEffect(() => {
-    if (!visible) {
-      setKeyboardHeight(0);
-      return;
-    }
+    if (!visible) return;
     let cancelled = false;
     setLoaded(false);
     setSelected(new Set(selectedKey ? selectedKey.split('\u0000') : []));
@@ -77,20 +73,6 @@ export function ContactListsSheet({
       cancelled = true;
     };
   }, [visible, selectedKey]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [visible]);
 
   const changes = useMemo(
     () => membershipChangeCount(selectedListIds, [...selected]),
@@ -185,13 +167,10 @@ export function ContactListsSheet({
   }
 
   const trimmedNewName = newName.trim();
+  const scrollMaxHeight = useKeyboardListMaxHeight(visible, 300, addingNew ? 250 : 160);
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      keyboardHeight={keyboardHeight}
-      sheetStyle={styles.sheet}>
+    <BottomSheet visible={visible} onClose={onClose} sheetStyle={styles.sheet}>
       {isEmpty ? (
         <>
           <Text style={styles.title}>Add {firstName} to a list</Text>
@@ -256,7 +235,10 @@ export function ContactListsSheet({
           <Text style={styles.subtitle}>Choose where {firstName} appears</Text>
           {loaded ? (
             <View style={styles.card}>
-              <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+              <ScrollView
+                style={[styles.scroll, { maxHeight: scrollMaxHeight }]}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag">
                 {lists.map((list, index) => {
                   const checked = selected.has(list.id);
                   return (
@@ -377,11 +359,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   title: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 21,
     color: theme.paper.text.primary,
   },
   subtitle: {
+    flexShrink: 0,
     marginTop: 4,
     marginBottom: 14,
     fontSize: 13,
@@ -389,6 +373,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   nameInput: {
+    flexShrink: 0,
     borderWidth: 1,
     borderColor: theme.paper.border,
     borderRadius: 14,
@@ -399,16 +384,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.paper.surface,
   },
   error: {
+    flexShrink: 0,
     marginTop: 6,
     color: theme.paper.clay,
     fontSize: 13,
   },
   ideasLabel: {
+    flexShrink: 0,
     ...paperText.eyebrow,
     marginTop: 14,
     marginBottom: 8,
   },
   ideasRow: {
+    flexShrink: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
@@ -436,6 +424,8 @@ const styles = StyleSheet.create({
     color: theme.paper.navy,
   },
   card: {
+    flexShrink: 1,
+    minHeight: 0,
     backgroundColor: theme.paper.surface,
     borderWidth: 1,
     borderColor: theme.paper.border,
@@ -443,7 +433,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
     maxHeight: 300,
+    minHeight: 0,
   },
   row: {
     minHeight: 50,
@@ -463,6 +456,7 @@ const styles = StyleSheet.create({
     color: theme.paper.text.primary,
   },
   inlineAddBlock: {
+    flexShrink: 0,
     marginTop: 12,
   },
   inlineAddRow: {
@@ -498,6 +492,7 @@ const styles = StyleSheet.create({
     color: theme.paper.navy,
   },
   footerRow: {
+    flexShrink: 0,
     marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -525,6 +520,7 @@ const styles = StyleSheet.create({
     color: theme.paper.text.tertiary,
   },
   save: {
+    flexShrink: 0,
     alignSelf: 'flex-end',
     marginTop: 14,
     minHeight: 42,

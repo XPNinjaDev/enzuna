@@ -3,8 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Keyboard,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,7 +10,7 @@ import {
   View,
 } from 'react-native';
 
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { trackPlaceSearchUsed } from '@/lib/analytics/events';
 import { searchPlaces, type PlaceSuggestion } from '@/lib/places/search';
@@ -38,25 +36,9 @@ export function LocationPickerField({
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const searchRequestId = useRef(0);
+  const listMaxHeight = useKeyboardListMaxHeight(open, 1200, 170);
   const searchSessionTrackedRef = useRef(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -130,7 +112,6 @@ export function LocationPickerField({
     setResults([]);
     setLoading(false);
     setSearchError(null);
-    setKeyboardHeight(0);
   }
 
   function selectLocation(location: string | null) {
@@ -180,7 +161,6 @@ export function LocationPickerField({
       <BottomSheet
         visible={open}
         onClose={closePicker}
-        keyboardHeight={keyboardHeight}
         sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>Current location</Text>
             <TextInput
@@ -200,7 +180,7 @@ export function LocationPickerField({
               </View>
             ) : null}
             <FlatList
-              style={styles.list}
+              style={[styles.list, { maxHeight: listMaxHeight }]}
               data={listData}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
@@ -263,9 +243,12 @@ const styles = StyleSheet.create({
     maxHeight: '75%',
   },
   list: {
+    flexGrow: 0,
     flexShrink: 1,
+    minHeight: 0,
   },
   sheetTitle: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 20,
     color: theme.paper.text.primary,
@@ -273,6 +256,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing[2],
   },
   searchInput: {
+    flexShrink: 0,
     marginHorizontal: 22,
     marginBottom: theme.spacing[2],
     backgroundColor: theme.paper.surface,
@@ -285,6 +269,7 @@ const styles = StyleSheet.create({
     color: theme.paper.text.primary,
   },
   loadingRow: {
+    flexShrink: 0,
     paddingVertical: theme.spacing[3],
     alignItems: 'center',
   },
@@ -311,6 +296,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.medium,
   },
   clearOption: {
+    flexShrink: 0,
     paddingHorizontal: 22,
     paddingTop: theme.spacing[3],
   },

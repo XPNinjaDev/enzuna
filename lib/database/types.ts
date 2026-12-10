@@ -33,5 +33,5 @@ export type PersonProfile = {
   updatedAt: string;
 };
 
-export type RelatedPersonRelationship = 'partner' | 'kid' | 'pet' | 'other';
+export type RelatedPersonRelationship = 'partner' | 'parent' | 'kid' | 'pet' | 'other';
 export type PreferenceCategory = 'gifts' | 'topics' | 'places' | 'avoid';

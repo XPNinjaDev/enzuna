@@ -125,7 +125,7 @@ function BirthdayCards({
 }: {
   items: TodayBirthday[];
   onOpen: (contactId: string) => void;
-  onDismiss: (contactId: string) => void;
+  onDismiss: (birthdayId: string) => void;
 }) {
   return (
     <View style={styles.highlightStack}>
@@ -136,13 +136,14 @@ function BirthdayCards({
           item.birthdayYear,
         );
         const age = ageFromBirthYear(item.birthdayYear);
-        const meta =
-          age != null && birthday
-            ? `Turning ${age} · ${birthday}`
-            : (birthday ?? 'Birthday today');
+        const dateParts: string[] = [];
+        if (item.relationContext) dateParts.push(item.relationContext);
+        if (age != null) dateParts.push(`Turning ${age}`);
+        if (birthday) dateParts.push(birthday);
+        const meta = dateParts.length > 0 ? dateParts.join(' · ') : 'Birthday today';
         return (
           <HighlightCard
-            key={item.contactId}
+            key={item.id}
             tag="Birthday today"
             tagIcon="gift-outline"
             name={item.displayName}
@@ -151,7 +152,7 @@ function BirthdayCards({
             lastName={item.lastName}
             meta={meta}
             onPress={() => onOpen(item.contactId)}
-            onDismiss={() => onDismiss(item.contactId)}
+            onDismiss={() => onDismiss(item.id)}
           />
         );
       })}
@@ -460,11 +461,11 @@ export default function TodayScreen() {
     });
   }
 
-  function handleDismissBirthday(contactId: string) {
+  function handleDismissBirthday(birthdayId: string) {
     setFeed((prev) =>
-      prev ? { ...prev, birthdays: prev.birthdays.filter((item) => item.contactId !== contactId) } : prev,
+      prev ? { ...prev, birthdays: prev.birthdays.filter((item) => item.id !== birthdayId) } : prev,
     );
-    dismissTodayBirthday(contactId).catch((err) => {
+    dismissTodayBirthday(birthdayId).catch((err) => {
       console.error(err);
       loadFeed({ silent: true });
     });

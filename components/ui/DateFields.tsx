@@ -68,8 +68,10 @@ export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps
       <BottomSheet visible={open} onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
         <Text style={styles.sheetTitle}>Month</Text>
         <FlatList
+          style={styles.monthList}
           data={MONTH_OPTIONS}
           keyExtractor={(item) => String(item.value)}
+          keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <Pressable
               style={[styles.option, value === item.value && styles.optionSelected]}
@@ -381,7 +383,13 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: theme.paper.text.primary,
   },
+  monthList: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
+  },
   sheetTitle: {
+    flexShrink: 0,
     fontFamily: theme.font.serifSemibold,
     fontSize: 20,
     color: theme.paper.text.primary,
@@ -411,6 +419,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.semibold,
   },
   clearOption: {
+    flexShrink: 0,
     paddingHorizontal: 22,
     paddingTop: theme.spacing[3],
   },

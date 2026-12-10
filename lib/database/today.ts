@@ -1,5 +1,10 @@
 import { getDatabase, getCheckInIntervalMonths } from '@/lib/database';
 import { getDismissedKeysForToday, isFollowUpHiddenFromToday } from '@/lib/database/today-dismissals';
+import type { RelatedPersonRelationship } from '@/lib/database/types';
+import {
+  relatedBirthdayContextLabel,
+  shortContactName,
+} from '@/lib/notifications/related-birthday-copy';
 import {
   checkInReferenceDate,
   dateToIso,
@@ -20,11 +25,15 @@ type ContactNameFields = {
 };
 
 export type TodayBirthday = ContactNameFields & {
+  /** Unique Today-row key: contactId for direct contacts, `related:${id}` for unlinked family/people. */
+  id: string;
   contactId: string;
   displayName: string;
   birthdayDay: number;
   birthdayMonth: number;
   birthdayYear: number | null;
+  /** Present for unlinked entries in a contact's Family section (e.g. "Saida's kid"). */
+  relationContext?: string;
 };
 
 export type TodayAnniversary = ContactNameFields & {
@@ -138,8 +147,14 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   const checkInMonths = await getCheckInIntervalMonths();
   const todayIso = todayIsoDate();
 
-  const [birthdayRows, anniversaryRows, followUpRows, completedFollowUpRows, profileRows] =
-    await Promise.all([
+  const [
+    birthdayRows,
+    relatedBirthdayRows,
+    anniversaryRows,
+    followUpRows,
+    completedFollowUpRows,
+    profileRows,
+  ] = await Promise.all([
     db.getAllAsync<
       ContactNameRow & {
         contact_id: string;
@@ -155,6 +170,32 @@ export async function getTodayFeed(): Promise<TodayFeed> {
        WHERE c.birthday_day = ?
          AND c.birthday_month = ?
        ORDER BY c.display_name COLLATE NOCASE ASC`,
+      todayDay,
+      todayMonth,
+    ),
+    db.getAllAsync<{
+      id: string;
+      relationship: RelatedPersonRelationship;
+      name: string;
+      birthday_day: number;
+      birthday_month: number;
+      birthday_year: number | null;
+      owner_contact_id: string;
+      owner_display_name: string;
+      owner_first_name: string | null;
+    }>(
+      `SELECT r.id, r.relationship, r.name,
+              r.birthday_day, r.birthday_month, r.birthday_year,
+              p.contact_id AS owner_contact_id,
+              c.display_name AS owner_display_name,
+              c.first_name AS owner_first_name
+       FROM related_people r
+       JOIN person_profiles p ON p.id = r.profile_id
+       JOIN contacts c ON c.id = p.contact_id
+       WHERE r.linked_contact_id IS NULL
+         AND r.birthday_day = ?
+         AND r.birthday_month = ?
+       ORDER BY r.name COLLATE NOCASE ASC`,
       todayDay,
       todayMonth,
     ),
@@ -238,14 +279,34 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     ),
   ]);
 
-  const birthdays: TodayBirthday[] = birthdayRows.map((row) => ({
-    contactId: row.contact_id,
-    displayName: row.display_name,
-    birthdayDay: row.birthday_day,
-    birthdayMonth: row.birthday_month,
-    birthdayYear: row.birthday_year,
-    ...mapContactNameFields(row),
-  }));
+  const birthdays: TodayBirthday[] = [
+    ...birthdayRows.map((row) => ({
+      id: row.contact_id,
+      contactId: row.contact_id,
+      displayName: row.display_name,
+      birthdayDay: row.birthday_day,
+      birthdayMonth: row.birthday_month,
+      birthdayYear: row.birthday_year,
+      ...mapContactNameFields(row),
+    })),
+    ...relatedBirthdayRows.map((row) => {
+      const ownerShort = shortContactName(row.owner_first_name, row.owner_display_name);
+      const relationContext = relatedBirthdayContextLabel(row.relationship, ownerShort);
+      const trimmedName = row.name.trim();
+      return {
+        id: `related:${row.id}`,
+        contactId: row.owner_contact_id,
+        displayName: trimmedName || relationContext,
+        firstName: trimmedName || null,
+        middleName: null,
+        lastName: null,
+        birthdayDay: row.birthday_day,
+        birthdayMonth: row.birthday_month,
+        birthdayYear: row.birthday_year,
+        relationContext: trimmedName ? relationContext : undefined,
+      };
+    }),
+  ].sort((a, b) => a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }));
 
   const anniversaries: TodayAnniversary[] = anniversaryRows.map((row) => ({
     contactId: row.contact_id,
@@ -265,7 +326,7 @@ export async function getTodayFeed(): Promise<TodayFeed> {
   const dismissed = await getDismissedKeysForToday();
 
   const visibleBirthdays = birthdays.filter(
-    (item) => !dismissed.birthday.has(item.contactId),
+    (item) => !dismissed.birthday.has(item.id),
   );
 
   const visibleAnniversaries = anniversaries.filter(
@@ -276,7 +337,9 @@ export async function getTodayFeed(): Promise<TodayFeed> {
     (item) => !isFollowUpHiddenFromToday(item.id, dismissed),
   );
 
-  const visibleBirthdayIds = new Set(visibleBirthdays.map((b) => b.contactId));
+  const visibleBirthdayIds = new Set(
+    visibleBirthdays.filter((b) => !b.relationContext).map((b) => b.contactId),
+  );
   const visibleAnniversaryIds = new Set(visibleAnniversaries.map((a) => a.contactId));
   const visibleFollowUpIds = new Set(visibleFollowUps.map((f) => f.contactId));
 

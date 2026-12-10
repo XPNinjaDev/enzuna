@@ -1,5 +1,16 @@
-import { getDatabase } from '@/lib/database';
+import { getDatabase, runInTransaction } from '@/lib/database';
 import { listNotes, type PersonNote } from '@/lib/database/notes';
+import {
+  addRelatedPersonWithDb,
+  hasInverseRelatedLinkWithDb,
+  linkRelatedPersonWithDb,
+  listRelatedPeopleWithDb,
+  unlinkRelatedPersonWithDb,
+  type AddRelatedPersonOptions,
+  type LinkRelatedPersonOptions,
+  type RelatedLinkedContact,
+  type RelatedPerson,
+} from '@/lib/database/related-people-ops';
 import { invalidateTodayFeed } from '@/lib/today-feed-invalidation';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { createId } from '@/lib/utils/id';
@@ -27,16 +38,11 @@ export type PersonProfile = {
   updatedAt: string;
 };
 
-export type RelatedPerson = {
-  id: string;
-  profileId: string;
-  relationship: RelatedPersonRelationship;
-  name: string;
-  birthdayDay: number | null;
-  birthdayMonth: number | null;
-  birthdayYear: number | null;
-  notes: string | null;
-  sortOrder: number;
+export type {
+  AddRelatedPersonOptions,
+  LinkRelatedPersonOptions,
+  RelatedLinkedContact,
+  RelatedPerson,
 };
 
 export type Preference = {
@@ -198,23 +204,26 @@ async function ensureProfileIdForContact(contactId: string): Promise<string> {
   return profileId;
 }
 
+export async function listRelatedPeople(profileId: string): Promise<RelatedPerson[]> {
+  const db = await getDatabase();
+  return listRelatedPeopleWithDb(db, profileId);
+}
+
+export async function hasInverseRelatedLink(
+  sourceContactId: string,
+  targetContactId: string,
+): Promise<boolean> {
+  const db = await getDatabase();
+  return hasInverseRelatedLinkWithDb(db, sourceContactId, targetContactId);
+}
+
 export async function getProfileRelations(profileId: string): Promise<
   Pick<FullProfile, 'notes' | 'relatedPeople' | 'preferences' | 'followUps'>
 > {
   const db = await getDatabase();
   const [notes, relatedPeople, preferences, followUps] = await Promise.all([
     listNotes(profileId),
-    db.getAllAsync<{
-      id: string;
-      profile_id: string;
-      relationship: RelatedPersonRelationship;
-      name: string;
-      birthday_day: number | null;
-      birthday_month: number | null;
-      birthday_year: number | null;
-      notes: string | null;
-      sort_order: number;
-    }>('SELECT * FROM related_people WHERE profile_id = ? ORDER BY sort_order ASC', profileId),
+    listRelatedPeopleWithDb(db, profileId),
     db.getAllAsync<{
       id: string;
       profile_id: string;
@@ -230,17 +239,7 @@ export async function getProfileRelations(profileId: string): Promise<
 
   return {
     notes,
-    relatedPeople: relatedPeople.map((r) => ({
-      id: r.id,
-      profileId: r.profile_id,
-      relationship: r.relationship,
-      name: r.name,
-      birthdayDay: r.birthday_day,
-      birthdayMonth: r.birthday_month,
-      birthdayYear: r.birthday_year,
-      notes: r.notes,
-      sortOrder: r.sort_order,
-    })),
+    relatedPeople,
     preferences: preferences.map((p) => ({
       id: p.id,
       profileId: p.profile_id,
@@ -409,22 +408,34 @@ export async function logMetToday(profileId: string, note?: string) {
 export async function addRelatedPerson(
   profileId: string,
   relationship: RelatedPersonRelationship,
+  options?: AddRelatedPersonOptions,
 ): Promise<string> {
   const db = await getDatabase();
-  const id = createId();
-  const count = await db.getFirstAsync<{ c: number }>(
-    'SELECT COUNT(*) as c FROM related_people WHERE profile_id = ?',
-    profileId,
-  );
-  await db.runAsync(
-    `INSERT INTO related_people (id, profile_id, relationship, name, sort_order) VALUES (?, ?, ?, '', ?)`,
-    id,
-    profileId,
-    relationship,
-    count?.c ?? 0,
-  );
-  await touchProfile(profileId);
-  return id;
+  let createdId = '';
+  await runInTransaction(db, async (txn) => {
+    createdId = await addRelatedPersonWithDb(txn, profileId, relationship, options, createId);
+  });
+  return createdId;
+}
+
+export async function linkRelatedPerson(
+  id: string,
+  linkedContactId: string,
+  options?: LinkRelatedPersonOptions,
+): Promise<void> {
+  const db = await getDatabase();
+  await runInTransaction(db, async (txn) => {
+    await linkRelatedPersonWithDb(txn, id, linkedContactId, options, createId);
+  });
+  invalidateTodayFeed();
+}
+
+export async function unlinkRelatedPerson(id: string): Promise<void> {
+  const db = await getDatabase();
+  await runInTransaction(db, async (txn) => {
+    await unlinkRelatedPersonWithDb(txn, id);
+  });
+  invalidateTodayFeed();
 }
 
 export async function updateRelatedPerson(
@@ -459,6 +470,7 @@ export async function updateRelatedPerson(
   await db.runAsync(`UPDATE related_people SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`, ...values);
   const row = await db.getFirstAsync<{ profile_id: string }>('SELECT profile_id FROM related_people WHERE id = ?', id);
   if (row) await touchProfile(row.profile_id);
+  invalidateTodayFeed();
 }
 
 export async function deleteRelatedPerson(id: string) {
@@ -466,6 +478,7 @@ export async function deleteRelatedPerson(id: string) {
   const row = await db.getFirstAsync<{ profile_id: string }>('SELECT profile_id FROM related_people WHERE id = ?', id);
   await db.runAsync('DELETE FROM related_people WHERE id = ?', id);
   if (row) await touchProfile(row.profile_id);
+  invalidateTodayFeed();
 }
 
 export async function addPreference(profileId: string, category: PreferenceCategory): Promise<string> {

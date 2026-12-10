@@ -334,6 +334,13 @@ export function parseAndValidateBackup(raw: string): BackupParseResult {
     assertForeignKeys(tables.person_profiles, 'contact_id', 'person_profiles', contactIds, 'contact') ??
     assertForeignKeys(tables.notes, 'profile_id', 'notes', profileIds, 'profile') ??
     assertForeignKeys(tables.related_people, 'profile_id', 'related_people', profileIds, 'profile') ??
+    assertForeignKeys(
+      tables.related_people,
+      'linked_contact_id',
+      'related_people',
+      contactIds,
+      'contact',
+    ) ??
     assertForeignKeys(tables.preferences, 'profile_id', 'preferences', profileIds, 'profile') ??
     assertForeignKeys(tables.follow_ups, 'profile_id', 'follow_ups', profileIds, 'profile') ??
     assertForeignKeys(tables.life_events, 'profile_id', 'life_events', profileIds, 'profile') ??

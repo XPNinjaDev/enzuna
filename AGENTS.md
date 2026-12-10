@@ -11,6 +11,10 @@ This repo currently depends on Expo SDK 54 (`expo` ~54.0.36). For APIs in this t
 - Unit tests are `node:test` files with extensionless TypeScript imports. Run them with `npx tsx --test lib/**/*.test.ts lib/**/**/*.test.ts`.
 - `npx tsc --noEmit` currently fails in the unused scaffold files `components/Themed.tsx` and `components/useColorScheme.ts`, and in `components/ExternalLink.tsx`.
 
+# Copywriting: No em dashes
+
+Never use em dashes (`—`) anywhere in user-facing copy, notifications, or marketing text. Use periods, commas, colons, parentheses, or a middle dot (`·`) for metadata separators. See `.cursor/rules/no-em-dashes.mdc`.
+
 # Supabase Data API grants
 
 On 30 Oct 2026, new tables created in the `public` schema no longer receive automatic Data API grants. Existing tables are unaffected and keep their current grants. The new default also applies when a migration recreates the schema: new projects, preview branches, and local `supabase db reset`.

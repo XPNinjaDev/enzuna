@@ -1,18 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  FlatList,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PeopleListRow } from '@/components/people/PeopleListRow';
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { theme } from '@/constants/theme';
 import { trackListCreated, trackListMembersAdded } from '@/lib/analytics/events';
 import {
@@ -35,7 +26,17 @@ export function CreateListSheet({ visible, onClose, onCreated }: CreateListSheet
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<ListNameError | null>(null);
   const [saving, setSaving] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [reserved, setReserved] = useState(250);
+  const topHeight = useRef(0);
+  const bottomHeight = useRef(0);
+  const listMaxHeight = useKeyboardListMaxHeight(visible, 280, reserved);
+
+  function rememberChrome(part: 'top' | 'bottom', height: number) {
+    if (part === 'top') topHeight.current = height;
+    else bottomHeight.current = height;
+    const next = Math.ceil(topHeight.current + bottomHeight.current);
+    if (next > 0) setReserved((current) => (current === next ? current : next));
+  }
 
   useEffect(() => {
     if (!visible) return;
@@ -45,20 +46,6 @@ export function CreateListSheet({ visible, onClose, onCreated }: CreateListSheet
     setError(null);
     setSaving(false);
     getPeopleList('az').then(setPeople).catch(console.error);
-  }, [visible]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
   }, [visible]);
 
   const filtered = useMemo(() => {
@@ -99,46 +86,51 @@ export function CreateListSheet({ visible, onClose, onCreated }: CreateListSheet
   }
 
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      keyboardHeight={keyboardHeight}
-      sheetStyle={styles.sheet}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Create list</Text>
-        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cancel">
-          <Text style={styles.cancel}>Cancel</Text>
-        </Pressable>
+    <BottomSheet visible={visible} onClose={onClose} sheetStyle={styles.sheet}>
+      <View
+        style={styles.chrome}
+        onLayout={(event) => rememberChrome('top', event.nativeEvent.layout.height)}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Create list</Text>
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel">
+            <Text style={styles.cancel}>Cancel</Text>
+          </Pressable>
+        </View>
+        <TextInput
+          value={name}
+          onChangeText={(text) => {
+            setName(text);
+            setError(null);
+          }}
+          placeholder="List name"
+          placeholderTextColor={theme.paper.text.tertiary}
+          style={styles.nameInput}
+          autoCorrect={false}
+          accessibilityLabel="List name"
+        />
+        {error ? <Text style={styles.error}>{listNameErrorMessage(error)}</Text> : null}
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search people"
+          placeholderTextColor={theme.paper.text.tertiary}
+          style={styles.search}
+          autoCorrect={false}
+          accessibilityLabel="Search people"
+        />
+        <Text style={styles.count}>{selectedIds.size} selected</Text>
       </View>
-      <TextInput
-        value={name}
-        onChangeText={(text) => {
-          setName(text);
-          setError(null);
-        }}
-        placeholder="List name"
-        placeholderTextColor={theme.paper.text.tertiary}
-        style={styles.nameInput}
-        autoCorrect={false}
-        accessibilityLabel="List name"
-      />
-      {error ? <Text style={styles.error}>{listNameErrorMessage(error)}</Text> : null}
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search people"
-        placeholderTextColor={theme.paper.text.tertiary}
-        style={styles.search}
-        autoCorrect={false}
-        accessibilityLabel="Search people"
-      />
-      <Text style={styles.count}>{selectedIds.size} selected</Text>
       <View style={styles.listCard}>
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
-          style={styles.list}
+          style={[styles.list, { maxHeight: listMaxHeight }]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           renderItem={({ item, index }) => {
             const checked = selectedIds.has(item.id);
             return (
@@ -153,16 +145,20 @@ export function CreateListSheet({ visible, onClose, onCreated }: CreateListSheet
           }}
         />
       </View>
-      <Pressable
-        onPress={() => {
-          void createList();
-        }}
-        disabled={saving}
-        style={[styles.createButton, saving && styles.createButtonDisabled]}
-        accessibilityRole="button"
-        accessibilityLabel="Create list">
-        <Text style={styles.createLabel}>{saving ? 'Creating…' : 'Create list'}</Text>
-      </Pressable>
+      <View
+        style={styles.footer}
+        onLayout={(event) => rememberChrome('bottom', event.nativeEvent.layout.height)}>
+        <Pressable
+          onPress={() => {
+            void createList();
+          }}
+          disabled={saving}
+          style={[styles.createButton, saving && styles.createButtonDisabled]}
+          accessibilityRole="button"
+          accessibilityLabel="Create list">
+          <Text style={styles.createLabel}>{saving ? 'Creating…' : 'Create list'}</Text>
+        </Pressable>
+      </View>
     </BottomSheet>
   );
 }
@@ -180,7 +176,11 @@ const styles = StyleSheet.create({
     maxHeight: '88%',
     paddingHorizontal: 22,
   },
+  chrome: {
+    flexShrink: 0,
+  },
   header: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -197,6 +197,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.font.weights.medium,
   },
   nameInput: {
+    flexShrink: 0,
     borderWidth: 1,
     borderColor: theme.paper.border,
     borderRadius: 14,
@@ -207,11 +208,13 @@ const styles = StyleSheet.create({
     backgroundColor: theme.paper.surface,
   },
   error: {
+    flexShrink: 0,
     marginTop: 6,
     color: theme.paper.clay,
     fontSize: 13,
   },
   search: {
+    flexShrink: 0,
     marginTop: 10,
     borderWidth: 1,
     borderColor: theme.paper.border,
@@ -223,12 +226,15 @@ const styles = StyleSheet.create({
     backgroundColor: theme.paper.surface,
   },
   count: {
+    flexShrink: 0,
     marginTop: 10,
     marginBottom: 6,
     fontSize: 12.5,
     color: theme.paper.text.secondary,
   },
   listCard: {
+    flexShrink: 1,
+    minHeight: 56,
     backgroundColor: theme.paper.surface,
     borderWidth: 1,
     borderColor: theme.paper.border,
@@ -236,11 +242,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   list: {
-    maxHeight: 280,
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 0,
+  },
+  footer: {
+    flexShrink: 0,
+    paddingTop: 14,
   },
   createButton: {
+    flexShrink: 0,
     alignSelf: 'flex-end',
-    marginTop: 14,
     minHeight: 42,
     paddingHorizontal: 20,
     borderRadius: theme.radius.full,
