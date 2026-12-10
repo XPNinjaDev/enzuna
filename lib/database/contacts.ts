@@ -507,17 +507,7 @@ function yieldToUi(): Promise<void> {
 
 let syncInFlight: Promise<SyncContactsResult> | null = null;
 
-function debugPeople(hypothesisId: string, message: string, data: Record<string, unknown>) {
-  // #region agent log
-  fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId,location:'lib/database/contacts.ts',message,data,timestamp:Date.now()})}).catch(()=>{});
-  // #endregion
-}
-
 export function syncContactsFromDevice(): Promise<SyncContactsResult> {
-  const joined = syncInFlight != null;
-  // #region agent log
-  debugPeople('B', 'sync requested', { joined });
-  // #endregion
   if (!syncInFlight) {
     syncInFlight = runSyncContactsFromDevice().finally(() => {
       syncInFlight = null;
@@ -527,7 +517,6 @@ export function syncContactsFromDevice(): Promise<SyncContactsResult> {
 }
 
 async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
-  const syncStarted = Date.now();
   const ContactsModule = await import('expo-contacts');
   const permission = await ContactsModule.getPermissionsAsync();
 
@@ -538,14 +527,10 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const fields = DEVICE_CONTACT_FIELDS.map((field) => ContactsModule.Fields[field]);
 
   await yieldToUi();
-  const readStarted = Date.now();
   const { data } = await ContactsModule.getContactsAsync({
     fields,
     sort: ContactsModule.SortTypes.FirstName,
   });
-  // #region agent log
-  debugPeople('A', 'address book read', { ms: Date.now() - readStarted, count: data.length });
-  // #endregion
   await yieldToUi();
 
   const db = await getDatabase();
@@ -640,7 +625,6 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
   const occupiedIds = new Set(storedOrganization.map((row) => row.id));
 
   const candidates = contactsSkippingShells(data, skipDeviceIds);
-  const compareStarted = Date.now();
   const pendingWrites: { contactId: string | undefined; params: (string | number | null)[] }[] = [];
   for (let index = 0; index < candidates.length; index += 1) {
     const contact = candidates[index];
@@ -654,16 +638,8 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
     }
     if (index > 0 && index % 200 === 0) await yieldToUi();
   }
-  // #region agent log
-  debugPeople('C', 'compare finished', {
-    ms: Date.now() - compareStarted,
-    candidates: candidates.length,
-    pendingWrites: pendingWrites.length,
-  });
-  // #endregion
 
   const upsertBatches = chunkItems(pendingWrites, INTERACTIVE_SYNC_BATCH_SIZE);
-  const upsertStarted = Date.now();
   for (let batchIndex = 0; batchIndex < upsertBatches.length; batchIndex += 1) {
     const batch = upsertBatches[batchIndex];
     await runInTransaction(db, async (txn) => {
@@ -680,13 +656,6 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
     });
     if (batchIndex < upsertBatches.length - 1) await yieldToUi();
   }
-  // #region agent log
-  debugPeople('C', 'upserts finished', {
-    ms: Date.now() - upsertStarted,
-    batches: upsertBatches.length,
-    syncedCount,
-  });
-  // #endregion
 
   let deletedCount = renamePlan?.deleteContactIds.length ?? 0;
   const canPrune = permission.accessPrivileges !== 'limited';
@@ -732,14 +701,8 @@ async function runSyncContactsFromDevice(): Promise<SyncContactsResult> {
       if (batchIndex < pruneBatches.length - 1) await yieldToUi();
     }
     if (staleIds.length > 0) invalidateTodayFeed();
-    // #region agent log
-    debugPeople('C', 'prune finished', { stale: staleIds.length, deletedCount });
-    // #endregion
   }
 
-  // #region agent log
-  debugPeople('A', 'sync finished', { totalMs: Date.now() - syncStarted, syncedCount, deletedCount });
-  // #endregion
   return { permissionDenied: false, syncedCount, deletedCount };
 }
 
@@ -949,12 +912,7 @@ function personHasPhoneOrEmail(person: PeopleListItem): boolean {
 }
 
 export async function getPeopleList(sort: SortMode, listId?: string | null): Promise<PeopleListItem[]> {
-  const queuedAt = Date.now();
   return enqueueDatabase(async () => {
-    // #region agent log
-    fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'D',location:'lib/database/contacts.ts:getPeopleList',message:'people query started',data:{waitedMs:Date.now()-queuedAt},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
-    const queryStarted = Date.now();
     const db = await getDatabase();
 
     let orderBy = 'c.display_name COLLATE NOCASE ASC';
@@ -992,9 +950,6 @@ export async function getPeopleList(sort: SortMode, listId?: string | null): Pro
     const grouped = groupDuplicatePeople(mapped);
     const reachable = grouped.filter(personHasPhoneOrEmail);
     const visible = listId ? await filterGroupedPeopleByList(db, reachable, listId) : reachable;
-    // #region agent log
-    fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'D',location:'lib/database/contacts.ts:getPeopleList',message:'people query finished',data:{queryMs:Date.now()-queryStarted,rows:rows.length,visible:visible.length},timestamp:Date.now()})}).catch(()=>{});
-    // #endregion
     return sortPeople(visible, sort);
   });
 }

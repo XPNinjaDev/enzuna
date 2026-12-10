@@ -129,23 +129,13 @@ export default function PeopleScreen() {
       const force = options?.force ?? false;
 
       if (isSyncingRef.current && !force) {
-        // #region agent log
-        fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'E',location:'app/(tabs)/people.tsx',message:'people sync skipped',data:{reason:'already-syncing'},timestamp:Date.now()})}).catch(()=>{});
-        // #endregion
         return;
       }
       if (!force && Date.now() - lastSyncedAtRef.current < SYNC_THROTTLE_MS) {
-        // #region agent log
-        fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'E',location:'app/(tabs)/people.tsx',message:'people sync skipped',data:{reason:'throttled',sinceMs:Date.now()-lastSyncedAtRef.current},timestamp:Date.now()})}).catch(()=>{});
-        // #endregion
         return;
       }
 
       const generation = ++syncGeneration.current;
-      const peopleSyncStarted = Date.now();
-      // #region agent log
-      fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'B',location:'app/(tabs)/people.tsx',message:'people sync started',data:{force},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
       isSyncingRef.current = true;
       setSyncing(true);
       try {
@@ -154,9 +144,6 @@ export default function PeopleScreen() {
         if (step === 'ask' || step === 'settings') setContactsStep(step);
         if (step === 'ready') setPermissionDenied(false);
         const result = await syncContactsFromDevice();
-        // #region agent log
-        fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'B',location:'app/(tabs)/people.tsx',message:'people sync returned',data:{ms:Date.now()-peopleSyncStarted,syncedCount:result.syncedCount,deletedCount:result.deletedCount,permissionDenied:result.permissionDenied},timestamp:Date.now()})}).catch(()=>{});
-        // #endregion
         if (generation !== syncGeneration.current) return;
         if (result.permissionDenied) {
           setPermissionDenied(true);
@@ -174,11 +161,7 @@ export default function PeopleScreen() {
         }
         await refreshLists();
         if (generation !== syncGeneration.current) return;
-        const listStarted = Date.now();
         const rows = await refreshList(nextSort, activeListIdRef.current);
-        // #region agent log
-        fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'people-load',hypothesisId:'D',location:'app/(tabs)/people.tsx',message:'people list shown',data:{listMs:Date.now()-listStarted,count:rows.length,totalMs:Date.now()-peopleSyncStarted},timestamp:Date.now()})}).catch(()=>{});
-        // #endregion
         hasCachedData.current = rows.length > 0;
       } catch (error) {
         console.error(error);
@@ -207,16 +190,12 @@ export default function PeopleScreen() {
           setWalkthroughHintVisible(state.status === 'pending' && !state.peopleHintSeen);
         })
         .catch(console.error);
-      const listReadyAt = Date.now();
       refreshLists()
         .then(() => refreshList(sort, activeListIdRef.current))
         .then((rows) => {
           if (!rows || rows.length === 0) return;
           hasCachedData.current = true;
           setLoading(false);
-          // #region agent log
-          fetch('http://127.0.0.1:7611/ingest/9f4ddbca-87eb-4dbf-95cd-77b7a0159033',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'ac4db2'},body:JSON.stringify({sessionId:'ac4db2',runId:'post-fix',hypothesisId:'D',location:'app/(tabs)/people.tsx',message:'cached people shown',data:{count:rows.length,ms:Date.now()-listReadyAt},timestamp:Date.now()})}).catch(()=>{});
-          // #endregion
         })
         .catch(console.error);
       syncFromDevice(sort);
