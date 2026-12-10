@@ -23,6 +23,7 @@ export type RelinkImportedContact = {
   email: string | null;
   phonesJson: string | null;
   emailsJson: string | null;
+  photoUri?: string | null;
 };
 
 export type RelinkUpdate = {
@@ -107,9 +108,7 @@ function phoneDigits(value: string): string {
   return normalizePhoneDigits(value).replace(/^\+/, '');
 }
 
-export function phonesMatch(a: string, b: string): boolean {
-  const left = phoneDigits(a);
-  const right = phoneDigits(b);
+function phoneDigitsMatch(left: string, right: string): boolean {
   if (!left || !right) return false;
   if (left === right) return true;
   if (left.length >= 7 && right.length >= 7) {
@@ -118,20 +117,63 @@ export function phonesMatch(a: string, b: string): boolean {
   return false;
 }
 
+/** Last 7 digits, or the whole number when shorter. Matching phones always share this key. */
+function phoneMatchKey(digits: string): string {
+  if (!digits) return '';
+  return digits.length >= 7 ? digits.slice(-7) : digits;
+}
+
+export function phonesMatch(a: string, b: string): boolean {
+  return phoneDigitsMatch(phoneDigits(a), phoneDigits(b));
+}
+
+type IndexedDevicePhoneContact = {
+  contact: RelinkDeviceContact;
+  digits: string[];
+};
+
+function buildDevicePhoneIndex(
+  deviceContacts: RelinkDeviceContact[],
+): Map<string, IndexedDevicePhoneContact[]> {
+  const index = new Map<string, IndexedDevicePhoneContact[]>();
+  for (const contact of deviceContacts) {
+    if (contact.phones.length === 0) continue;
+    const digits: string[] = [];
+    const seenKeys = new Set<string>();
+    for (const phone of contact.phones) {
+      const normalized = phoneDigits(phone);
+      if (!normalized) continue;
+      digits.push(normalized);
+      const key = phoneMatchKey(normalized);
+      if (key) seenKeys.add(key);
+    }
+    if (digits.length === 0) continue;
+    const entry: IndexedDevicePhoneContact = { contact, digits };
+    for (const key of seenKeys) {
+      const bucket = index.get(key);
+      if (bucket) bucket.push(entry);
+      else index.set(key, [entry]);
+    }
+  }
+  return index;
+}
+
 function uniquePhoneMatch(
   importedPhones: string[],
-  deviceContacts: RelinkDeviceContact[],
+  phonesByKey: Map<string, IndexedDevicePhoneContact[]>,
   claimed: Set<string>,
 ): RelinkDeviceContact | null {
   let match: RelinkDeviceContact | null = null;
-  for (const device of deviceContacts) {
-    if (claimed.has(device.id)) continue;
-    const overlaps = device.phones.some((devicePhone) =>
-      importedPhones.some((importedPhone) => phonesMatch(importedPhone, devicePhone)),
-    );
-    if (!overlaps) continue;
-    if (match) return null;
-    match = device;
+  for (const importedPhone of importedPhones) {
+    const left = phoneDigits(importedPhone);
+    const key = phoneMatchKey(left);
+    if (!key) continue;
+    for (const candidate of phonesByKey.get(key) ?? []) {
+      if (claimed.has(candidate.contact.id) || candidate.contact === match) continue;
+      if (!candidate.digits.some((right) => phoneDigitsMatch(left, right))) continue;
+      if (match) return null;
+      match = candidate.contact;
+    }
   }
   return match;
 }
@@ -156,6 +198,7 @@ export function matchImportedContacts(
 
   const emailIndex = uniqueIndex(emailEntries);
   const nameIndex = uniqueIndex(nameEntries);
+  let phonesByKey: Map<string, IndexedDevicePhoneContact[]> | null = null;
 
   const claimed = new Set<string>();
   const updates: RelinkUpdate[] = [];
@@ -181,9 +224,13 @@ export function matchImportedContacts(
   for (const row of imported) {
     if (matchedIds.has(row.id)) continue;
 
+    if (!phonesByKey) {
+      phonesByKey = buildDevicePhoneIndex(deviceContacts);
+    }
+
     let device: RelinkDeviceContact | null = uniquePhoneMatch(
       importedPhoneNumbers(row),
-      deviceContacts,
+      phonesByKey,
       claimed,
     );
     if (device) {

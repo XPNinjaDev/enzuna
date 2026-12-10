@@ -125,11 +125,13 @@ type ContactRelinkRow = {
   email: string | null;
   phones_json: string | null;
   emails_json: string | null;
+  photo_uri: string | null;
 };
 
 async function loadImportedContactsForRelink(db: SQLite.SQLiteDatabase): Promise<RelinkImportedContact[]> {
   const rows = await db.getAllAsync<ContactRelinkRow>(
-    `SELECT id, device_contact_id, display_name, phone, email, phones_json, emails_json FROM contacts`,
+    `SELECT id, device_contact_id, display_name, phone, email, phones_json, emails_json, photo_uri
+     FROM contacts`,
   );
   return rows.map((row) => ({
     id: row.id,
@@ -139,16 +141,30 @@ async function loadImportedContactsForRelink(db: SQLite.SQLiteDatabase): Promise
     email: row.email,
     phonesJson: row.phones_json,
     emailsJson: row.emails_json,
+    photoUri: row.photo_uri,
   }));
 }
 
-async function applyRelinkUpdates(db: SQLite.SQLiteDatabase, updates: RelinkUpdate[]): Promise<void> {
+async function applyRelinkUpdates(
+  db: SQLite.SQLiteDatabase,
+  updates: RelinkUpdate[],
+  importedById: Map<string, RelinkImportedContact>,
+): Promise<void> {
   if (updates.length === 0) return;
 
-  const changing = updates.filter((update) => !update.deviceContactId.startsWith('relink-tmp-'));
-  if (changing.length === 0) return;
+  const idChanges: RelinkUpdate[] = [];
+  const photoBackfills: RelinkUpdate[] = [];
+  for (const update of updates) {
+    if (update.deviceContactId.startsWith('relink-tmp-')) continue;
+    const current = importedById.get(update.contactId);
+    if (!current || current.deviceContactId !== update.deviceContactId) {
+      idChanges.push(update);
+    } else if (!current.photoUri && update.photoUri) {
+      photoBackfills.push(update);
+    }
+  }
 
-  const batches = chunkItems(changing, CONTACT_SYNC_BATCH_SIZE);
+  const batches = chunkItems(idChanges, CONTACT_SYNC_BATCH_SIZE);
   for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
     const batch = batches[batchIndex]!;
     await runInTransaction(db, async (txn) => {
@@ -190,6 +206,25 @@ async function applyRelinkUpdates(db: SQLite.SQLiteDatabase, updates: RelinkUpda
       });
     }
   }
+
+  const photoBatches = chunkItems(photoBackfills, CONTACT_SYNC_BATCH_SIZE);
+  for (let batchIndex = 0; batchIndex < photoBatches.length; batchIndex += 1) {
+    const batch = photoBatches[batchIndex]!;
+    await runInTransaction(db, async (txn) => {
+      for (const update of batch) {
+        await txn.runAsync(
+          `UPDATE contacts SET photo_uri = ? WHERE id = ?`,
+          update.photoUri,
+          update.contactId,
+        );
+      }
+    });
+    if (batchIndex < photoBatches.length - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    }
+  }
 }
 
 export async function applyContactRelinkFromDeviceData(
@@ -200,7 +235,8 @@ export async function applyContactRelinkFromDeviceData(
   const imported = await loadImportedContactsForRelink(db);
   if (imported.length === 0) return 0;
   const updates = matchImportedContacts(imported, deviceContacts);
-  await applyRelinkUpdates(db, updates);
+  const importedById = new Map(imported.map((row) => [row.id, row]));
+  await applyRelinkUpdates(db, updates, importedById);
   return updates.length;
 }
 
