@@ -18,6 +18,8 @@
   - Lists: app/list/[id]/index.tsx, add-people.tsx
   - Onboarding: app/onboarding/*
   - Recurrence: app/person/recurrence.tsx
+  - What's new: app/whats-new.tsx
+  - Related people: components/profile/RelatedPersonPickerSheet.tsx
   - Theme: constants/theme.ts theme.paper
   All names and details are fictional dummy data for public marketing.
 -->
@@ -141,7 +143,7 @@
       <div class="section-card"><div class="section-head-card"><div><div class="section-title">Follow-ups</div><div class="section-sub">Ask how the new job went · 22 Dec</div></div><div class="chevron">⌄</div></div></div>
       <div class="section-card"><div class="section-head-card"><div><div class="section-title">Personal details</div><div class="section-sub">+1 555-010-8899 · British</div></div><div class="chevron">⌄</div></div></div>
       <div class="section-card"><div class="section-head-card"><div><div class="section-title">Preferences</div><div class="section-sub">Oat milk, ceramics, Lisbon</div></div><div class="chevron">⌄</div></div></div>
-      <div class="section-card"><div class="section-head-card"><div><div class="section-title">Family & close ones</div><div class="section-sub">Partner: Rina · Kid: Theo</div></div><div class="chevron">⌄</div></div></div>
+      <div class="section-card"><div class="section-head-card"><div><div class="section-title">Family & close ones</div><div class="section-sub">Partner: Rina Shah · Kid: Theo</div></div><div class="chevron">⌄</div></div></div>
       <div class="section-card"><div class="section-head-card"><div><div class="section-title">Overview</div><div class="section-sub">How you met, last catch-up</div></div><div class="chevron">⌄</div></div></div>
     </div></div>
   </div>
@@ -161,14 +163,23 @@
         <div class="section-head-card"><div class="section-title">Family & close ones</div><div class="chevron">⌃</div></div>
         <div class="section-body">
           <div class="subcard family-card">
-            <div class="subcard-top"><div class="rel">Partner</div><div class="spacer"></div><div class="linked-badge">Linked both ways</div></div>
-            <div class="people-row" style="padding:0;border:0"><div class="avatar sm pink">RI</div><div class="row-text"><div class="person-name">Rina</div><div class="row-meta">Birthday Oct 12</div></div></div>
+            <div class="subcard-top">
+              <div class="rel">Partner</div>
+              <div class="linked-badge">⇄ Linked both ways</div>
+              <div class="spacer"></div>
+              <div class="family-actions"><div class="link-action">Unlink</div><div class="remove">Remove</div></div>
+            </div>
+            <div class="linked-tile"><div class="avatar sm pink">RS</div><div class="row-text"><div class="person-name">Rina Shah</div><div class="row-meta">Birthday Oct 12</div></div><div class="chevron">›</div></div>
             <div class="input">Works in pediatric nursing</div>
           </div>
           <div class="subcard family-card">
-            <div class="subcard-top"><div class="rel">Kid</div><div class="spacer"></div><div class="remove">Remove</div></div>
+            <div class="subcard-top">
+              <div class="rel">Kid</div>
+              <div class="spacer"></div>
+              <div class="family-actions"><div class="link-action">Link contact</div><div class="remove">Remove</div></div>
+            </div>
             <div class="input">Theo</div>
-            <div class="input placeholder">Pick birthday</div>
+            <div><div class="field-label">Birthday</div><div class="input">Mar 4</div></div>
             <div class="input">6 · football obsessed</div>
           </div>
           <div class="pref-pills">
@@ -285,6 +296,12 @@
         </div>
       </div>
       <div class="settings-section">
+        <div class="section-label" style="margin-bottom:8px">Appearance</div>
+        <div class="group-card">
+          <div class="setting-row"><div class="setting-copy"><div class="setting-title">Seasonal themes</div><div class="setting-sub">Allow occasional seasonal colors and art. Turn off to always keep the default Editorial Paper look.</div></div><div class="switch"></div></div>
+        </div>
+      </div>
+      <div class="settings-section">
         <div class="section-label" style="margin-bottom:8px">Your data</div>
         <div class="group-card">
           <div class="backup-copy row-border">Save a backup file you control. It stays on this device until you choose where to send it.</div>
@@ -296,7 +313,7 @@
     <nav class="tab-bar">
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
-      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+      <div class="tab active"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><span class="unread-dot"></span></span>Settings</div>
     </nav>
   </div>
 </div>
@@ -478,7 +495,7 @@
 <div class="screen-wrap" id="screen-notes">
   <div class="phone">
     <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
-    <div class="stack-nav"><div class="back">‹ Alex</div><div class="nav-title">Notes</div></div>
+    <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">Notes</div></div>
     <div class="screen-scroll stack-scroll"><div class="screen-scroll-inner">
       <div class="notes-card">
         <div class="note-row" style="border:0;padding-top:0"><div class="note-date">Today</div><div class="note-body">Asked about the pottery class. Wants to try a weekend workshop.</div></div>
@@ -511,7 +528,7 @@
 <div class="screen-wrap" id="screen-feedback">
   <div class="phone">
     <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
-    <div class="stack-nav"><div class="back">‹ Settings</div><div class="nav-title">Send feedback</div></div>
+    <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">Send feedback</div></div>
     <div class="feedback-card">
       <div class="privacy-banner">🔒 Your message and any images you attach are sent. Nothing from your notebook is included.</div>
       <div class="field-label">Your message</div>
@@ -530,12 +547,12 @@
 <div class="screen-wrap" id="screen-feedback-success">
   <div class="phone">
     <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
-    <div class="stack-nav"><div class="back">‹ Settings</div><div class="nav-title">Send feedback</div></div>
+    <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">Send feedback</div></div>
     <div class="success-stage">
       <div class="success-mark">✓</div>
       <div class="empty-title">Thanks, your feedback was sent.</div>
       <div class="empty-copy">We appreciate you taking the time.</div>
-      <div class="primary-btn" style="width:100%">Back to Settings</div>
+      <div class="primary-btn" style="width:100%">Done</div>
     </div>
   </div>
 </div>
@@ -762,10 +779,11 @@
       <div class="eyebrow">Preferences</div>
       <div class="title">Settings</div>
     </div>
-    <div class="screen-scroll"><div class="screen-scroll-inner">
+    <div class="screen-scroll"><div class="screen-scroll-inner" style="margin-top:-28px">
       <div class="settings-section">
-        <div class="section-label" style="margin-bottom:8px">Feedback</div>
+        <div class="section-label" style="margin-bottom:8px">Updates & feedback</div>
         <div class="group-card">
+          <div class="link-row row-border"><div class="setting-copy"><div class="title-with-badge"><div class="setting-title">What's new</div><div class="setting-unread"></div></div><div class="setting-sub">v1.6 · Recently updated, and a People list that stays open</div></div><div class="chevron">›</div></div>
           <div class="link-row"><div class="setting-copy"><div class="setting-title">Send feedback</div><div class="setting-sub">Ideas, bugs, or anything that would make Enzuna gentler.</div></div><div class="chevron">›</div></div>
         </div>
       </div>
@@ -773,7 +791,7 @@
         <div class="section-label" style="margin-bottom:8px">About & privacy</div>
         <div class="group-card">
           <div class="privacy-copy">Your notebook stays on this device. No account, no ads. Contact and relationship information is not uploaded by the core notebook features. If you export a backup, you choose where that file goes.</div>
-          <div class="privacy-note">Enzuna collects anonymous usage statistics to improve the app (on by default; turn off below). Production builds automatically send crash reports to help fix defects. Feedback and online place search send data only when you use those features.</div>
+          <div class="privacy-note">Enzuna collects anonymous usage statistics to improve the app (on by default; turn off below). Production builds automatically send crash reports to help fix defects. The app also fetches public release notes and seasonal theme files from enzuna.app; no notebook data is sent. Feedback, optional update-note emails, and online place search send data only when you choose to use those features.</div>
           <div class="setting-row row-border"><div class="setting-copy"><div class="setting-title">Share anonymous usage statistics</div><div class="setting-sub">Screen views, feature usage, and install source such as a store or link campaign. No contact names, notes, or search queries.</div></div><div class="switch"></div></div>
           <div class="link-row row-border"><div class="setting-copy"><div class="setting-title">Privacy policy</div><div class="setting-sub">Full details at enzuna.app/privacy</div></div><div class="chevron">›</div></div>
           <div class="privacy-pills"><span class="privacy-pill">Device only</span><span class="privacy-pill">No sign-in</span></div>
@@ -784,8 +802,233 @@
     <nav class="tab-bar">
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
-      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+      <div class="tab active"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><span class="unread-dot"></span></span>Settings</div>
     </nav>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-whats-new">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">What's new</div></div>
+    <div class="screen-scroll stack-scroll"><div class="screen-scroll-inner whats-new-scroll">
+      <div class="whats-new-intro">
+        <div class="eyebrow">Release notes</div>
+        <div class="copy">A quiet log of what has changed in Enzuna recently.</div>
+      </div>
+      <div class="release-card">
+        <div class="release-meta"><div class="version-pill">v1.6</div><div class="release-date">Nov 19, 2026</div></div>
+        <div class="release-title">Recently updated, and a People list that stays open</div>
+        <div class="release-summary">Recently updated follows the edits you actually made, and the People list stays usable while your address book syncs.</div>
+        <div class="release-highlights">
+          <div class="release-highlight">Sorting by Recently updated uses the last change you made to someone. A sync that rewrites the whole address book no longer sends everyone to the top.</div>
+          <div class="release-highlight">Opening the app no longer sits frozen for half a minute. You can scroll and open someone while the address book is still syncing.</div>
+          <div class="release-highlight">When a rename merges two cards into one person, that person keeps the new name and phone number.</div>
+        </div>
+        <div class="release-feedback">Share what you think ›</div>
+      </div>
+      <div class="subscribe-card">
+        <div class="eyebrow">Optional</div>
+        <div class="subscribe-title">Get occasional update notes by email</div>
+        <div class="subscribe-hint">A short note only when major releases ship. No newsletter spam, unsubscribe anytime.</div>
+        <div class="subscribe-form"><div class="input placeholder">you@example.com</div><div class="subscribe-btn">Subscribe</div></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-today-whats-new">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="header">
+      <div class="eyebrow">Saturday, 19 December</div>
+      <div class="title">Today</div>
+      <p class="page-subtitle">A quiet look at who you might be thinking of.</p>
+    </div>
+    <div class="screen-scroll"><div class="screen-scroll-inner">
+      <div class="whats-new-card">
+        <div class="whats-new-main">
+          <div class="whats-new-eyebrow">✦ New in Enzuna · v1.6</div>
+          <div class="whats-new-title">Recently updated, and a People list that stays open</div>
+          <div class="whats-new-summary">Recently updated follows the edits you actually made, and the People list stays usable while your address book syncs.</div>
+          <div class="whats-new-link">Read more ›</div>
+        </div>
+        <div class="whats-new-dismiss">×</div>
+      </div>
+      <div class="highlight-stack">
+        <div class="highlight-card">
+          <div class="highlight-main">
+            <div class="avatar md sage">MR</div>
+            <div>
+              <div class="highlight-tag">Birthday today</div>
+              <div class="person-name">Maya Rosen</div>
+              <div class="row-meta">Turning 39 · Dec 19, 1987</div>
+            </div>
+          </div>
+          <div class="icon-dismiss">×</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Follow-ups</div><div class="section-count">1 open</div></div>
+        <div class="list-row">
+          <div class="done-ring"></div>
+          <div class="row-grow">
+            <div class="person-name">Daniel Kim</div>
+            <div class="row-meta">Trip to Lisbon · <span class="due">Due today</span></div>
+          </div>
+          <div class="later-btn">◷</div>
+        </div>
+      </div>
+    </div></div>
+    <nav class="tab-bar">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg><span class="unread-dot"></span></span>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-today-checkin">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="header">
+      <div class="eyebrow">Saturday, 19 December</div>
+      <div class="title">Today</div>
+      <p class="page-subtitle">A quiet look at who you might be thinking of.</p>
+    </div>
+    <div class="screen-scroll"><div class="screen-scroll-inner">
+      <div class="highlight-stack">
+        <div class="highlight-card">
+          <div class="highlight-main">
+            <div class="avatar md sage">MR</div>
+            <div>
+              <div class="highlight-tag">Birthday today</div>
+              <div class="person-name">Maya Rosen</div>
+              <div class="row-meta">Turning 39 · Dec 19, 1987</div>
+            </div>
+          </div>
+          <div class="icon-dismiss">×</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Follow-ups</div><div class="section-count">1 open</div></div>
+        <div class="list-row">
+          <div class="done-ring"></div>
+          <div class="row-grow">
+            <div class="person-name">Daniel Kim</div>
+            <div class="row-meta">Trip to Lisbon · <span class="due">Due today</span></div>
+          </div>
+          <div class="later-btn">◷</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Maybe reach out</div><div class="section-count">Gentle nudges</div></div>
+        <div class="list-row">
+          <div class="avatar sm tan">LO</div>
+          <div class="row-grow"><div class="person-name">Lee Okafor</div><div class="row-meta">Last in touch 10 months ago</div></div>
+          <div class="checkin-actions"><div class="reached-out">Reached out</div><div class="more-btn">···</div></div>
+        </div>
+      </div>
+      <div class="checkin-prompt">
+        <div class="checkin-prompt-top"><div class="eyebrow">Quick check-in</div><div class="whats-new-dismiss">×</div></div>
+        <div class="checkin-prompt-title">How has Enzuna been feeling so far?</div>
+        <div class="checkin-prompt-actions"><div class="checkin-pill primary">Really helpful</div><div class="checkin-pill secondary">Could be better</div></div>
+      </div>
+    </div></div>
+    <nav class="tab-bar">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-today-related-birthday">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="header">
+      <div class="eyebrow">Wednesday, 4 March</div>
+      <div class="title">Today</div>
+      <p class="page-subtitle">A quiet look at who you might be thinking of.</p>
+    </div>
+    <div class="screen-scroll"><div class="screen-scroll-inner">
+      <div class="highlight-stack">
+        <div class="highlight-card">
+          <div class="highlight-main">
+            <div class="avatar md gold">TH</div>
+            <div>
+              <div class="highlight-tag">Birthday today</div>
+              <div class="person-name">Theo</div>
+              <div class="row-meta">Alex's kid · Mar 4</div>
+            </div>
+          </div>
+          <div class="icon-dismiss">×</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Maybe reach out</div><div class="section-count">Gentle nudges</div></div>
+        <div class="list-row">
+          <div class="avatar sm tan">LO</div>
+          <div class="row-grow"><div class="person-name">Lee Okafor</div><div class="row-meta">Last in touch 10 months ago</div></div>
+          <div class="checkin-actions"><div class="reached-out">Reached out</div><div class="more-btn">···</div></div>
+        </div>
+      </div>
+    </div></div>
+    <nav class="tab-bar">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-related-picker">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="stack-nav dimmed"><div class="back">‹ People</div><div class="nav-right">Family</div></div>
+    <div class="hero dimmed"><div class="avatar profile blue">AM</div><div class="hero-name">Alex Morgan</div></div>
+    <div class="sheet-backdrop"></div>
+    <div class="sheet picker-sheet">
+      <div class="handle"></div>
+      <div class="sheet-title">Add Alex's partner</div>
+      <div class="sheet-sub">Pick from contacts or type any name</div>
+      <div class="picker-search">⌕ Search contacts or type a name</div>
+      <div class="picker-list">
+        <div class="picker-row selected"><div class="avatar sm pink">RS</div><div class="row-text"><div class="person-name">Rina Shah</div><div class="row-meta">Birthday Oct 12</div></div><div class="picker-check">✓</div></div>
+        <div class="picker-row"><div class="avatar sm sage">MR</div><div class="row-text"><div class="person-name">Maya Rosen</div><div class="row-meta">Birthday Dec 19 (39)</div></div><div class="chevron">›</div></div>
+        <div class="picker-row"><div class="avatar sm tan">DK</div><div class="row-text"><div class="person-name">Daniel Kim</div><div class="row-meta">Last in touch 3 days ago</div></div><div class="chevron">›</div></div>
+      </div>
+      <div class="picker-confirm">
+        <div class="picker-toggle">
+          <div>
+            <div class="picker-toggle-title">Also add Alex as Rina's partner</div>
+            <div class="picker-toggle-sub">Links both profiles so you can jump either way</div>
+          </div>
+          <div class="switch"></div>
+        </div>
+        <div class="picker-link-btn">Link Rina Shah</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="screen-wrap" id="screen-feedback-topic">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">Send feedback</div></div>
+    <div class="feedback-card">
+      <div class="privacy-banner">🔒 Your message and any images you attach are sent. Nothing from your notebook is included.</div>
+      <div class="topic-chip">🏷 About: Whats new: v1.6</div>
+      <div class="field-label">Your message</div>
+      <div class="textarea">What's on your mind?</div>
+      <div class="field-label" style="margin-top:14px">Screenshots or photos (optional)</div>
+      <div class="setting-sub">Up to 3 images, 2 MB each</div>
+      <div class="photo-add">Add photos</div>
+      <div class="field-label" style="margin-top:14px">Reply email (optional)</div>
+      <div class="setting-sub">If you'd like a reply</div>
+      <div class="input placeholder" style="margin-top:6px">you@example.com</div>
+      <div class="feedback-actions"><div class="secondary-btn">Cancel</div><div class="save-note">Send</div></div>
+    </div>
   </div>
 </div>
 

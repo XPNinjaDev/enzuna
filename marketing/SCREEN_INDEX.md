@@ -12,7 +12,7 @@ Screens are rendered from HTML mockups that mirror the **shipped Editorial Paper
 | Feature: reminders | `hero/feature-reminders.png` |
 | Feature: profiles | `hero/feature-profiles.png` |
 | Feature: privacy | `hero/feature-private.png` |
-| Screenshot gallery | `screenshots/01-today.png` … `32-settings-privacy.png` |
+| Screenshot gallery | `screenshots/01-today.png` … `38-feedback-topic.png` |
 
 ## Phone screenshots (1170×2532 @3x)
 
@@ -50,6 +50,12 @@ Screens are rendered from HTML mockups that mirror the **shipped Editorial Paper
 | `30-walkthrough.png` | Profile setup checklist | Start with one person |
 | `31-birthday-picker.png` | Birthday picker sheet | Date wheel |
 | `32-settings-privacy.png` | Settings privacy | Device-only messaging |
+| `33-whats-new.png` | What's new | Release notes and update emails |
+| `34-today-whats-new.png` | Today, What's new card | Prominent update notice |
+| `35-today-checkin.png` | Today, quick check-in | In-app feedback prompt |
+| `36-today-related-birthday.png` | Today, related birthday | Family birthday reminder |
+| `37-related-picker.png` | Related person picker | Link a partner from contacts |
+| `38-feedback-topic.png` | Feedback from What's new | Topic chip on the form |
 
 ## Historical release screens
 
@@ -90,5 +96,8 @@ npm run play-store   # Play Console screenshots and graphics
 | Lists | `app/list/[id]/index.tsx`, `app/list/[id]/add-people.tsx` |
 | Onboarding | `app/onboarding/*` |
 | Recurrence | `app/person/recurrence.tsx` |
+| What's new | `app/whats-new.tsx` |
+| Related people | `app/person/[id].tsx`, `components/profile/RelatedPersonPickerSheet.tsx` |
+| Today cards | `components/today/WhatsNewCard.tsx`, `components/today/FeedbackPromptCard.tsx` |
 
 All names and details are fictional. Safe for public marketing.

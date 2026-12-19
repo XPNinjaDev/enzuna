@@ -38,6 +38,12 @@ const SCREENS = [
   ['screen-walkthrough', '30-walkthrough.png'],
   ['screen-birthday-picker', '31-birthday-picker.png'],
   ['screen-settings-privacy', '32-settings-privacy.png'],
+  ['screen-whats-new', '33-whats-new.png'],
+  ['screen-today-whats-new', '34-today-whats-new.png'],
+  ['screen-today-checkin', '35-today-checkin.png'],
+  ['screen-today-related-birthday', '36-today-related-birthday.png'],
+  ['screen-related-picker', '37-related-picker.png'],
+  ['screen-feedback-topic', '38-feedback-topic.png'],
 ];
 
 /** Google Play listing: 1080×1920 after resize. See marketing/play-store/README.md */
