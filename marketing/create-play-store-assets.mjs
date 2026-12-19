@@ -72,8 +72,8 @@ async function createFeatureGraphic() {
     `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#0A1F44"/>
-          <stop offset="100%" stop-color="#16356B"/>
+          <stop offset="0%" stop-color="#0A2344"/>
+          <stop offset="100%" stop-color="#16325B"/>
         </linearGradient>
       </defs>
       <rect width="${width}" height="${height}" fill="url(#bg)"/>

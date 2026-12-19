@@ -63,7 +63,9 @@ function getVisibleScrollHeight(
   const windowHeight = Dimensions.get('window').height;
   const screenHeight = Dimensions.get('screen').height;
   const effectiveKeyboard =
-    keyboardHeight || Keyboard.metrics()?.height || (Platform.OS === 'android' ? DEFAULT_ANDROID_KEYBOARD : 0);
+    keyboardHeight ||
+    (typeof Keyboard.metrics === 'function' ? Keyboard.metrics()?.height : undefined) ||
+    (Platform.OS === 'android' ? DEFAULT_ANDROID_KEYBOARD : 0);
 
   if (Platform.OS === 'android') {
     const windowAlreadyAdjusted =

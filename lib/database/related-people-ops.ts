@@ -178,6 +178,7 @@ export function inverseRelationshipFor(
   relationship: RelatedPersonRelationship,
 ): RelatedPersonRelationship | null {
   if (relationship === 'partner') return 'partner';
+  if (relationship === 'sibling') return 'sibling';
   if (relationship === 'kid') return 'parent';
   if (relationship === 'parent') return 'kid';
   return null;

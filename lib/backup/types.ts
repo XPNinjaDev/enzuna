@@ -153,7 +153,7 @@ export const TABLE_COLUMNS: Record<BackupTableName, readonly string[]> = {
   contact_list_members: ['list_id', 'contact_id', 'created_at'],
 };
 
-export const RELATED_PEOPLE_RELATIONSHIPS = ['partner', 'kid', 'pet', 'other'] as const;
+export const RELATED_PEOPLE_RELATIONSHIPS = ['partner', 'parent', 'sibling', 'kid', 'pet', 'other'] as const;
 export const PREFERENCE_CATEGORIES = ['gifts', 'topics', 'places', 'avoid'] as const;
 export const TODAY_DISMISSAL_KINDS = [
   'birthday',

@@ -38,7 +38,7 @@ export function useSheetKeyboardHeight(active: boolean) {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-    const metrics = Keyboard.metrics();
+    const metrics = typeof Keyboard.metrics === 'function' ? Keyboard.metrics() : undefined;
     if (Keyboard.isVisible() && metrics?.height) {
       setKeyboardHeight(metrics.height);
     }

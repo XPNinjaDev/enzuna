@@ -1,5 +1,8 @@
 import {
   base64SizeBytes,
+  MAX_TOPIC_LENGTH,
+  feedbackMessagePlaceholder,
+  normalizeFeedbackTopic,
   validateFeedbackAttachments,
   validateFeedbackMessage,
   validateReplyEmail,
@@ -46,5 +49,37 @@ assert(
   'invalid attachment mime type',
 );
 assert(base64SizeBytes(tinyPngBase64) > 0, 'base64 size');
+
+assert(normalizeFeedbackTopic(undefined) === undefined, 'empty topic');
+assert(normalizeFeedbackTopic('   ') === undefined, 'blank topic');
+assert(
+  normalizeFeedbackTopic('  Whats new:\n v1.6  ') === 'Whats new: v1.6',
+  'trimmed whitespace topic',
+);
+assert(
+  normalizeFeedbackTopic(['First topic', 'Second']) === 'First topic',
+  'array topic picks first',
+);
+assert(
+  normalizeFeedbackTopic('a'.repeat(MAX_TOPIC_LENGTH + 20))?.length === MAX_TOPIC_LENGTH,
+  'topic truncated to max length',
+);
+
+assert(
+  feedbackMessagePlaceholder(undefined) === "What's on your mind?",
+  'default feedback placeholder',
+);
+assert(
+  feedbackMessagePlaceholder('improve') === 'What can we improve?',
+  'improve intent uses tailored placeholder',
+);
+assert(
+  feedbackMessagePlaceholder(['improve']) === 'What can we improve?',
+  'array improve intent uses tailored placeholder',
+);
+assert(
+  feedbackMessagePlaceholder('helpful') === "What's on your mind?",
+  'helpful intent keeps the default placeholder',
+);
 
 console.log('feedback tests passed');

@@ -144,6 +144,7 @@ import {
 const RELATIONSHIP_OPTIONS: { value: RelatedPersonRelationship; label: string }[] = [
   { value: 'partner', label: 'Partner' },
   { value: 'parent', label: 'Parent' },
+  { value: 'sibling', label: 'Sibling' },
   { value: 'kid', label: 'Kid' },
   { value: 'pet', label: 'Pet' },
   { value: 'other', label: 'Other' },
@@ -168,6 +169,7 @@ function newRelatedCardHeading(
     contact.firstName?.trim() || contact.displayName.trim().split(/\s+/)[0] || contact.displayName;
   if (relationship === 'partner') return `Add ${shortName}'s partner`;
   if (relationship === 'parent') return `Add ${shortName}'s parent`;
+  if (relationship === 'sibling') return `Add ${shortName}'s sibling`;
   if (relationship === 'kid') return `Add ${shortName}'s kid`;
   if (relationship === 'pet') return `Add ${shortName}'s pet`;
   return `Add someone for ${shortName}`;
@@ -225,7 +227,7 @@ function summarizeFamily(
   relationshipStatus: string | null | undefined,
 ): string {
   const named = relatedPeople.filter((p) => relatedPersonDisplayName(p).length > 0);
-  if (named.length === 0) return relationshipStatus ?? 'Partner, parents, kids, pets';
+  if (named.length === 0) return relationshipStatus ?? 'Partner, parents, siblings, kids, pets';
   return named
     .slice(0, 2)
     .map((p) => `${relationshipLabel(p.relationship)}: ${relatedPersonDisplayName(p)}`)

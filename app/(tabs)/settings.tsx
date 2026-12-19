@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { usePostHog } from 'posthog-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,6 +46,7 @@ import {
   type PermissionRecovery,
 } from '@/lib/permissions/recover';
 import { resetOnboarding } from '@/lib/storage';
+import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 
 type SettingRow = {
   key: string;
@@ -74,6 +76,8 @@ const NOTIFICATION_SETTINGS: Omit<SettingRow, 'enabled'>[] = [
 export default function SettingsScreen() {
   const router = useRouter();
   const posthog = usePostHog();
+  const { hasUnread: hasUnreadWhatsNew, latestRelease } = useWhatsNew();
+  const appVersion = Constants.expoConfig?.version ?? '1.6';
   const [rows, setRows] = useState<SettingRow[]>(
     NOTIFICATION_SETTINGS.map((row) => ({ ...row, enabled: true })),
   );
@@ -415,8 +419,31 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Feedback</Text>
+          <Text style={styles.sectionLabel}>Updates &amp; feedback</Text>
           <View style={styles.groupCard}>
+            <Pressable
+              onPress={() => router.push('/whats-new')}
+              style={({ pressed }) => [
+                styles.linkRow,
+                styles.rowBorder,
+                pressed && styles.linkRowPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="What's new">
+              <View style={styles.settingCopy}>
+                <View style={styles.titleWithBadge}>
+                  <Text style={styles.settingTitle}>What&apos;s new</Text>
+                  {hasUnreadWhatsNew ? <View style={styles.unreadDot} /> : null}
+                </View>
+                <Text style={styles.settingSubtitle}>
+                  {latestRelease
+                    ? `v${latestRelease.version} · ${latestRelease.title}`
+                    : 'Recent updates and improvements.'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+            </Pressable>
+
             <Pressable
               onPress={() => router.push('/feedback')}
               style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
@@ -445,7 +472,8 @@ export default function SettingsScreen() {
               <Text style={styles.privacyNote}>
                 Enzuna collects anonymous usage statistics to improve the app (on by default; turn
                 off below). Production builds automatically send crash reports to help fix defects.
-                Feedback and online place search send data only when you use those features.
+                Feedback, optional update-note emails, and online place search send data only when
+                you choose to use those features.
               </Text>
             </View>
 
@@ -488,7 +516,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <Text style={styles.footer}>Enzuna · v1.5</Text>
+        <Text style={styles.footer}>Enzuna · v{appVersion}</Text>
         {scheduledCount != null ? (
           <Text style={styles.scheduledCount}>
             {scheduledCount} reminder{scheduledCount === 1 ? '' : 's'} scheduled
@@ -564,6 +592,17 @@ const styles = StyleSheet.create({
   settingCopy: {
     flex: 1,
     gap: 2,
+  },
+  titleWithBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  unreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.logoDot,
   },
   settingTitle: {
     fontSize: 15,

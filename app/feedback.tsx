@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,9 +23,17 @@ import {
 } from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
 import { theme } from '@/constants/theme';
-import { trackFeedbackSubmitted } from '@/lib/analytics/events';
-import { FeedbackError, MAX_FEEDBACK_ATTACHMENTS, submitFeedback } from '@/lib/feedback';
+import { trackFeedbackSubmitted, trackUpdatesEmailSubscribed } from '@/lib/analytics/events';
+import {
+  FeedbackError,
+  MAX_FEEDBACK_ATTACHMENTS,
+  feedbackMessagePlaceholder,
+  normalizeFeedbackTopic,
+  submitFeedback,
+} from '@/lib/feedback';
+import { recordFeedbackSubmittedTimestamp } from '@/lib/feedback-prompt/storage';
 import { type FeedbackImageDraft, pickFeedbackImages } from '@/lib/feedback-images';
+import { getUpdatesSubscribed, subscribeToUpdates } from '@/lib/updates-subscribe';
 
 type SubmitPhase = 'form' | 'submitting' | 'success';
 
@@ -65,7 +73,7 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
           <Text style={styles.successTitle}>Thanks, your feedback was sent.</Text>
           <Text style={styles.successSubtitle}>We appreciate you taking the time.</Text>
         </View>
-        <QuickActionButton label="Back to Settings" onPress={onBack} />
+        <QuickActionButton label="Done" onPress={onBack} />
       </Card>
     </View>
   );
@@ -73,6 +81,12 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
 
 export default function FeedbackScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{
+    topic?: string | string[];
+    intent?: string | string[];
+  }>();
+  const topic = normalizeFeedbackTopic(params.topic);
+  const messagePlaceholder = feedbackMessagePlaceholder(params.intent);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   const formRef = useRef<View>(null);
 
@@ -85,10 +99,20 @@ export default function FeedbackScreen() {
   }
   const [message, setMessage] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
+  const [subscribeUpdates, setSubscribeUpdates] = useState(false);
+  const [alreadySubscribed, setAlreadySubscribed] = useState(false);
   const [images, setImages] = useState<FeedbackImageDraft[]>([]);
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>('form');
   const [pickingImages, setPickingImages] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    getUpdatesSubscribed()
+      .then(setAlreadySubscribed)
+      .catch(() => undefined);
+  }, []);
+
+  const showUpdatesOptIn = replyEmail.trim().length > 0 && !alreadySubscribed;
 
   const canAddImages = images.length < MAX_FEEDBACK_ATTACHMENTS;
   const busy = submitPhase === 'submitting' || pickingImages;
@@ -126,6 +150,7 @@ export default function FeedbackScreen() {
       await submitFeedback({
         message,
         replyEmail,
+        topic,
         attachments: images.map(({ fileName, mimeType, content }) => ({
           fileName,
           mimeType,
@@ -136,6 +161,15 @@ export default function FeedbackScreen() {
         attachment_count: images.length,
         has_reply_email: replyEmail.trim().length > 0,
       });
+      recordFeedbackSubmittedTimestamp().catch(() => undefined);
+      if (subscribeUpdates && replyEmail.trim().length > 0 && !alreadySubscribed) {
+        subscribeToUpdates({ email: replyEmail, source: 'feedback' })
+          .then(() => {
+            trackUpdatesEmailSubscribed('feedback');
+            setAlreadySubscribed(true);
+          })
+          .catch(() => undefined);
+      }
       setSubmitPhase('success');
     } catch (error) {
       setSubmitPhase('form');
@@ -165,12 +199,21 @@ export default function FeedbackScreen() {
                 </Text>
               </View>
 
+              {topic ? (
+                <View style={styles.topicChip}>
+                  <Ionicons name="pricetag-outline" size={13} color={theme.paper.navy} />
+                  <Text style={styles.topicChipText} numberOfLines={1}>
+                    About: {topic}
+                  </Text>
+                </View>
+              ) : null}
+
               <Text style={styles.fieldLabel}>Your message</Text>
               <TextInput
                 value={message}
                 onChangeText={setMessage}
                 onFocus={() => scrollFormIntoView()}
-                placeholder="What's on your mind?"
+                placeholder={messagePlaceholder}
                 placeholderTextColor={theme.paper.text.tertiary}
                 style={[styles.input, styles.messageInput]}
                 multiline
@@ -228,12 +271,31 @@ export default function FeedbackScreen() {
                 onFocus={() => scrollFormIntoView('bottom')}
                 placeholder="you@example.com"
                 placeholderTextColor={theme.paper.text.tertiary}
-                style={styles.input}
+                style={[styles.input, showUpdatesOptIn && styles.inputTight]}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
                 editable={!busy}
               />
+
+              {showUpdatesOptIn ? (
+                <Pressable
+                  onPress={() => setSubscribeUpdates((prev) => !prev)}
+                  disabled={busy}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: subscribeUpdates }}
+                  accessibilityLabel="Also email me when major updates ship"
+                  style={({ pressed }) => [styles.optInRow, pressed && styles.pressed]}>
+                  <View style={[styles.checkbox, subscribeUpdates && styles.checkboxChecked]}>
+                    {subscribeUpdates ? (
+                      <Ionicons name="checkmark" size={13} color={theme.paper.onAccent} />
+                    ) : null}
+                  </View>
+                  <Text style={styles.optInLabel}>
+                    Also email me when major updates ship.
+                  </Text>
+                </Pressable>
+              ) : null}
 
               {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
@@ -324,6 +386,26 @@ const styles = StyleSheet.create({
     color: theme.paper.text.secondary,
     lineHeight: 19,
   },
+  topicChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.paper.accentSoft,
+    borderWidth: 1,
+    borderColor: theme.paper.accentBorder,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    marginBottom: theme.spacing[4],
+    maxWidth: '100%',
+  },
+  topicChipText: {
+    fontSize: 12.5,
+    fontWeight: theme.font.weights.medium,
+    color: theme.paper.navy,
+    flexShrink: 1,
+  },
   fieldLabel: {
     fontSize: 14,
     fontWeight: theme.font.weights.semibold,
@@ -346,6 +428,36 @@ const styles = StyleSheet.create({
     color: theme.paper.text.primary,
     backgroundColor: theme.paper.composerSurface,
     marginBottom: theme.spacing[4],
+  },
+  inputTight: {
+    marginBottom: theme.spacing[2],
+  },
+  optInRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: theme.spacing[4],
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: theme.paper.border,
+    backgroundColor: theme.paper.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: theme.paper.navy,
+    borderColor: theme.paper.navy,
+  },
+  optInLabel: {
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 19,
+    color: theme.paper.text.secondary,
   },
   messageInput: {
     minHeight: 140,

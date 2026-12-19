@@ -57,6 +57,6 @@ Regenerate with `cd marketing && npm run play-store`. Upload from `marketing/pla
 | ------------------ | ---- |
 | App icon (512×512) | `play-store/play-icon-512.png` |
 | Feature graphic (1024×500) | `play-store/feature-graphic-1024x500.png` |
-| Phone screenshots (1080×1920) | `play-store/screenshots/01-today.png` … `05-settings.png` |
+| Phone screenshots (1080×1920) | `play-store/screenshots/01-today.png` … `08-onboarding-welcome.png` |
 
 See [`play-store/README.md`](play-store/README.md) for the full asset list.

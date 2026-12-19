@@ -16,7 +16,7 @@ On-device-only contact and notebook data is **not** “collected” under Google
 | --------------------------------- | ------- | --------- | ------ | ------------------- | ------- | ------------ |
 | App interactions | PostHog anonymous events (screen views, feature usage, Play install referrer and link UTM) | Yes | Evaluate per provider terms | Optional (opt-out in Settings) | Analytics | Settings toggle |
 | Crash logs / Diagnostics | Sentry crash reports | Yes | Evaluate per provider terms | Required for stability telemetry | App functionality / diagnostics | Automatic in production builds |
-| Email address | Optional feedback reply email | Yes | No (unless Google defines email delivery differently) | Optional | Developer communications | User chooses to provide |
+| Email address | Optional feedback reply email and optional release-note updates signup | Yes | No (unless Google defines email delivery differently) | Optional | Developer communications | User chooses to provide (unsubscribe link in every update email) |
 | Photos and videos | Optional feedback attachments | Yes | Evaluate per provider terms | Optional | Developer communications | User chooses to attach |
 | App info and performance | App version / platform in feedback and crash reports | Yes | Evaluate per provider terms | Varies by field | Support / diagnostics | Sent with feedback or crashes |
 | Device or other IDs | Random feedback device ID; PostHog anonymous ID | Yes | Evaluate per provider terms | Varies | Fraud prevention / analytics | Feedback ID on feedback use; analytics opt-out |
@@ -36,8 +36,8 @@ Before final submission, confirm contracts/terms for:
 
 - PostHog (EU) — analytics, no advertising use
 - Sentry — crash diagnostics
-- Supabase — feedback edge function + rate-limit table
-- Resend — feedback email delivery
+- Supabase: feedback and update-signup edge functions + rate-limit table
+- Resend: feedback email delivery and optional release-note email contacts/broadcasts
 - Photon/Komoot — place search queries
 
 Document whether each qualifies as a **service provider** under Google’s current “sharing” definition.

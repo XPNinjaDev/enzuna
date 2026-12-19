@@ -21,6 +21,7 @@ export function relatedBirthdayContextLabel(
   const owner = ownerName.trim();
   if (relationship === 'partner') return `${owner}'s partner`;
   if (relationship === 'parent') return `${owner}'s parent`;
+  if (relationship === 'sibling') return `${owner}'s sibling`;
   if (relationship === 'kid') return `${owner}'s kid`;
   if (relationship === 'pet') return `${owner}'s pet`;
   return `Connected to ${owner}`;
@@ -47,6 +48,11 @@ export function relatedBirthdayNotificationCopy(params: {
         return {
           title,
           body: `${owner}'s parent. Worth a quick message to ${owner}.`,
+        };
+      case 'sibling':
+        return {
+          title,
+          body: `${owner}'s sibling. Worth a quick message to ${owner}.`,
         };
       case 'kid':
         return {
@@ -76,6 +82,11 @@ export function relatedBirthdayNotificationCopy(params: {
     case 'parent':
       return {
         title: `${owner}'s parent has a birthday today`,
+        body: `Worth a quick message to ${owner}.`,
+      };
+    case 'sibling':
+      return {
+        title: `${owner}'s sibling has a birthday today`,
         body: `Worth a quick message to ${owner}.`,
       };
     case 'kid':

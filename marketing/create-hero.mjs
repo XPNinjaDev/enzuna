@@ -66,7 +66,7 @@ async function phoneShadow(w, h) {
 async function createHero3Up() {
   const width = 2400;
   const height = 1400;
-  const bg = '#FAFAF8';
+  const bg = '#F9F7F3';
 
   const today = await roundedPhone(path.join(SCREENSHOTS, '01-today.png'), 320, -8);
   const people = await roundedPhone(path.join(SCREENSHOTS, '02-people.png'), 340, 0);
@@ -104,7 +104,7 @@ async function createHero3Up() {
 async function createFeature({ filename, title, subtitle, leftFile, rightFile, leftWidth = 280, rightWidth = 280 }) {
   const width = 2400;
   const height = 1400;
-  const bg = '#FAFAF8';
+  const bg = '#F9F7F3';
 
   const left = await roundedPhone(path.join(SCREENSHOTS, leftFile), leftWidth, -4);
   const right = await roundedPhone(path.join(SCREENSHOTS, rightFile), rightWidth, 4);
@@ -114,8 +114,8 @@ async function createFeature({ filename, title, subtitle, leftFile, rightFile, l
   const titleSvg = Buffer.from(
     `<svg width="${width}" height="220">
       <style>
-        .title { fill: #1A1A1A; font: 600 56px 'DM Sans', system-ui, sans-serif; }
-        .sub { fill: #6B6B6B; font: 400 32px 'DM Sans', system-ui, sans-serif; }
+        .title { fill: #17181C; font: 600 56px 'DM Sans', system-ui, sans-serif; }
+        .sub { fill: #6E6A63; font: 400 32px 'DM Sans', system-ui, sans-serif; }
       </style>
       <text x="120" y="90" class="title">${title}</text>
       <text x="120" y="160" class="sub">${subtitle}</text>
@@ -143,7 +143,7 @@ async function main() {
   await createFeature({
     filename: 'feature-reminders.png',
     title: 'Gentle reminders',
-    subtitle: 'Birthdays, follow-ups, and quiet nudges — never spam.',
+    subtitle: 'Birthdays, follow-ups, and quiet nudges. Never spam.',
     leftFile: '01-today.png',
     rightFile: '07-onboarding-notifications.png',
   });

@@ -110,3 +110,32 @@ export function trackListMembersAdded(count: number): void {
 export function trackListMembersRemoved(count: number): void {
   trackEvent('list_members_removed', { count_bucket: bucketContactCount(count) });
 }
+
+export function trackWhatsNewViewed(releaseId?: string): void {
+  trackEvent('whats_new_viewed', releaseId ? { release_id: releaseId } : undefined);
+}
+
+export function trackWhatsNewCardDismissed(releaseId: string): void {
+  trackEvent('whats_new_card_dismissed', { release_id: releaseId });
+}
+
+export function trackWhatsNewFeedbackClicked(releaseId: string): void {
+  trackEvent('whats_new_feedback_clicked', { release_id: releaseId });
+}
+
+export type FeedbackPromptOutcome = 'helpful' | 'improve' | 'dismissed';
+
+export function trackFeedbackPromptShown(): void {
+  trackEvent('feedback_prompt_shown');
+}
+
+export function trackFeedbackPromptResponded(outcome: FeedbackPromptOutcome): void {
+  trackEvent('feedback_prompt_responded', { outcome });
+}
+
+export type UpdatesEmailSource = 'whats_new' | 'feedback' | 'settings';
+
+export function trackUpdatesEmailSubscribed(source: UpdatesEmailSource): void {
+  trackEvent('updates_email_subscribed', { source });
+}
+

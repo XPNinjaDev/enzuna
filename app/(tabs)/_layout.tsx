@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { theme } from '@/constants/theme';
+import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { hasUnread } = useWhatsNew();
 
   return (
     <Tabs
@@ -45,9 +47,31 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={21} color={color} />,
+          tabBarIcon: ({ color }) => (
+            <View style={styles.iconWrap}>
+              <Ionicons name="settings-outline" size={21} color={color} />
+              {hasUnread ? <View style={styles.unreadDot} /> : null}
+            </View>
+          ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWrap: {
+    position: 'relative',
+  },
+  unreadDot: {
+    position: 'absolute',
+    top: -1,
+    right: -3,
+    width: 7,
+    height: 7,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.paper.logoDot,
+    borderWidth: 1.2,
+    borderColor: theme.paper.background,
+  },
+});

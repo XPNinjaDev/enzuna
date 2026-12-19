@@ -1,8 +1,8 @@
 # Enzuna Marketing Screenshots
 
-High-resolution screenshots and marketing images for the Enzuna website. All screens use **fictional dummy data** (Alex Morgan, Maya Rosen, Daniel Kim, etc.) — safe for public marketing.
+High-resolution screenshots and marketing images for the Enzuna website. All screens use **fictional dummy data** (Alex Morgan, Maya Rosen, Daniel Kim, etc.). Safe for public marketing.
 
-Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (`mobile/app/`), not the original Lovable prototype. Dummy data only — no real names, phone numbers, or notes. When the app UI changes, update `screens.html` and `styles.css`, then regenerate.
+Screens are rendered from HTML mockups that mirror the **shipped Editorial Paper app UI**. Dummy data only. When the app UI changes, update `screens.html` and `styles.css`, then regenerate.
 
 ## Quick use
 
@@ -12,51 +12,48 @@ Screens are rendered from HTML mockups that mirror the **shipped Expo app UI** (
 | Feature: reminders | `hero/feature-reminders.png` |
 | Feature: profiles | `hero/feature-profiles.png` |
 | Feature: privacy | `hero/feature-private.png` |
-| Screenshot gallery | `screenshots/01-today.png` … `08-settings.png` |
+| Screenshot gallery | `screenshots/01-today.png` … `32-settings-privacy.png` |
 
 ## Phone screenshots (1170×2532 @3x)
 
 | File | Screen | Best for |
 |------|--------|----------|
-| `01-today.png` | Home tab, Today feed | Hero, “gentle nudges” section |
-| `02-people.png` | People list | Contacts sync, browse/search |
-| `03-profile.png` | Alex Morgan profile | Rich contact detail |
-| `04-profile-family.png` | Family & people | Kids, partner, pets |
-| `05-profile-preferences.png` | Preferences & follow-ups | Gift ideas, topics, tasks |
-| `06-onboarding-welcome.png` | Welcome onboarding | App positioning, first impression |
-| `07-onboarding-notifications.png` | Notifications onboarding | Reminders feature |
-| `08-settings.png` | Settings | Privacy, device-only messaging |
-| `09-profile-followup.png` | Follow-up opened from Today | Review and complete the selected to-do |
-| `10-profile-followup-done.png` | Completed follow-up | Past follow ups and Undo state |
+| `01-today.png` | Today feed | Hero, gentle nudges |
+| `02-people.png` | People list | Contacts, lists, search |
+| `03-profile.png` | Alex Morgan profile | Notes and collapsed sections |
+| `04-profile-family.png` | Family & close ones | Partner, kids, pets |
+| `05-profile-preferences.png` | Preferences | Gift ideas, topics, places, avoid |
+| `06-onboarding-welcome.png` | Welcome onboarding | First impression |
+| `07-onboarding-notifications.png` | Notifications onboarding | Reminders |
+| `08-settings.png` | Settings | Reminder controls |
+| `09-today-empty.png` | Today, all caught up | Quiet empty state |
+| `10-today-completed.png` | Today, completed expanded | Undo a finished follow-up |
+| `11-people-family.png` | People, Family list | List filter |
+| `12-people-walkthrough.png` | People walkthrough hint | First-run People |
+| `13-profile-followups.png` | Profile follow-ups | Open and past to-dos |
+| `14-profile-details.png` | Personal details | Contact fields |
+| `15-profile-overview.png` | Overview | How you met, last catch-up |
+| `16-notes.png` | Notes history | Journal entries |
+| `17-note-composer.png` | Note composer sheet | Add a private note |
+| `18-feedback.png` | Send feedback | Support form |
+| `19-feedback-success.png` | Feedback sent | Confirmation |
+| `20-onboarding-contacts.png` | Contacts onboarding | Local-first contacts |
+| `21-onboarding-intro.png` | Intro onboarding | Quiet Today metaphor |
+| `22-list.png` | Edit list | List members |
+| `23-list-add-people.png` | Add people to a list | Multi-select |
+| `24-sort-sheet.png` | Sort people sheet | A–Z, last in touch, recently updated |
+| `25-create-list.png` | Create list sheet | New list |
+| `26-manage-lists.png` | Manage lists sheet | Reorder and delete lists |
+| `27-checkin-later.png` | Check-in later sheet | Snooze or mute a nudge |
+| `28-followup-later.png` | Follow-up later sheet | Tomorrow or delete |
+| `29-recurrence.png` | Custom recurrence | Repeat rules |
+| `30-walkthrough.png` | Profile setup checklist | Start with one person |
+| `31-birthday-picker.png` | Birthday picker sheet | Date wheel |
+| `32-settings-privacy.png` | Settings privacy | Device-only messaging |
 
-## Release newsletter screens (v1.0.15+)
+## Historical release screens
 
-Each file maps 1:1 to a shipped app screen. Before each release:
-
-1. Add `MANUAL_RELEASE_NOTES` in `enzuna-web/scripts/lib/sync-app-release.ts`
-2. Add a focused `#screen-release-*` mockup (`.release-shot` crop) in `screens.html`
-3. Register in `capture.mjs` → `RELEASE_SCREENS` and re-run `npm run capture`
-
-See `.cursor/rules/release-mockups.mdc` and `enzuna-web/.cursor/rules/release-newsletter.mdc`.
-
-| File | App source |
-|------|------------|
-| `change-snooze-reminders.png` | `app/(tabs)/settings.tsx` — Check-in interval |
-| `change-keyboard-forms.png` | `components/ui/NationalityPickerField.tsx` |
-| `change-recurring-followups.png` | `app/person/recurrence.tsx` |
-| `change-current-location.png` | `components/ui/LocationPickerField.tsx` |
-| `change-first-met-anniversary.png` | `app/person/[id].tsx` — Overview, First met date |
-| `change-past-followups.png` | `app/(tabs)/index.tsx` — Past follow ups on Today |
-| `change-birthday-picker.png` | `components/ui/BirthdayPickerField.tsx` |
-| `change-feedback-photos.png` | `app/feedback.tsx` — Photo attachments |
-| `change-followup-dates.png` | `app/person/[id].tsx` — Past follow ups with completion dates |
-| `change-followup-reopen.png` | `app/person/[id].tsx` — Opened completed follow-up |
-| `change-today-due.png` | `app/(tabs)/index.tsx` — Follow-ups due today or overdue |
-| `change-notebook-backup.png` | `app/(tabs)/settings.tsx` — Export and import notebook |
-| `change-lists.png` | `app/(tabs)/people.tsx` — PeopleFilterBar, Family selected |
-| `change-recently-updated.png` | `components/people/PeopleSortSheet.tsx` — Sort, Recently updated selected |
-| `change-walkthrough.png` | `components/profile/ProfileSetupChecklist.tsx` — Start with one person |
-| `change-onboarding-intro.png` | `app/onboarding/intro.tsx` — Pick one person or look around |
+`change-*.png` files stay as shipped for past newsletters. They are no longer recaptured from the current mockups.
 
 ## Marketing composites (1200×630 or 2400×1400)
 
@@ -69,7 +66,7 @@ See `.cursor/rules/release-mockups.mdc` and `enzuna-web/.cursor/rules/release-ne
 
 ## Regenerating
 
-Mockups match Expo design tokens (`#FAFAF8` background, `#4A6FA5` accent, etc.) and component patterns from `mobile/constants/theme.ts`.
+Mockups match Editorial Paper tokens (`#F9F7F3` background, `#16325B` navy, Source Serif 4 titles).
 
 ```bash
 cd marketing
@@ -77,25 +74,21 @@ npm install
 npm run all          # screenshots + hero images
 npm run capture      # phone screenshots only
 npm run hero         # marketing composites only
+npm run play-store   # Play Console screenshots and graphics
 ```
-
-Edit dummy data in `screens.html` (see UI sync checklist comment at top of file), then re-run `npm run all`.
 
 ### UI sync sources
 
 | Mockup screen | Expo source |
 |---------------|-------------|
-| Today | `mobile/app/(tabs)/index.tsx` |
-| People | `mobile/app/(tabs)/people.tsx` |
-| Profile | `mobile/app/person/[id].tsx` |
-| Settings | `mobile/app/(tabs)/settings.tsx` |
-| Onboarding | `mobile/app/onboarding/welcome.tsx`, `notifications.tsx` |
+| Today | `app/(tabs)/index.tsx` |
+| People | `app/(tabs)/people.tsx` |
+| Profile | `app/person/[id].tsx` |
+| Notes | `app/person/notes.tsx` |
+| Settings | `app/(tabs)/settings.tsx` |
+| Feedback | `app/feedback.tsx` |
+| Lists | `app/list/[id]/index.tsx`, `app/list/[id]/add-people.tsx` |
+| Onboarding | `app/onboarding/*` |
+| Recurrence | `app/person/recurrence.tsx` |
 
-## Website suggestions
-
-- **Hero:** `hero-3-screens.png` with headline “Remember what matters about people you care about.”
-- **Gallery:** Use `01`, `02`, `03`, `05` in a horizontal scroll or grid.
-- **Privacy section:** Pair `08-settings.png` with copy about device-only storage.
-- **Social / OG:** `feature-reminders.png` or `feature-private.png` (1200×630, ready for Open Graph).
-
-All names and details are fictional — safe for public marketing.
+All names and details are fictional. Safe for public marketing.

@@ -17,6 +17,7 @@ import {
 } from '@/lib/notifications';
 import { clearCompletionDestination, pendingCompletionDestination } from '@/lib/onboarding';
 import { isOnboardingComplete } from '@/lib/storage';
+import { WhatsNewProvider } from '@/lib/whats-new/useWhatsNew';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -104,56 +105,69 @@ function RootLayout() {
         </View>
       ) : (
         <DatabaseProvider>
-          <NotificationResponseRedirect />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.paper.background } }}>
-            <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="list" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="person/[id]"
-              options={{
-                headerShown: true,
-                headerTitle: '',
-                headerBackTitle: 'People',
-                headerTintColor: theme.paper.navy,
-                headerStyle: { backgroundColor: theme.paper.background },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
-              name="person/recurrence"
-              options={{
-                headerShown: true,
-                headerTitle: 'Custom recurrence',
-                headerBackTitle: 'Back',
-                headerTintColor: theme.paper.navy,
-                headerStyle: { backgroundColor: theme.paper.background },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
-              name="person/notes"
-              options={{
-                headerShown: true,
-                headerTitle: 'Notes',
-                headerBackTitle: 'Back',
-                headerTintColor: theme.paper.navy,
-                headerStyle: { backgroundColor: theme.paper.background },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
-              name="feedback"
-              options={{
-                headerShown: true,
-                headerTitle: 'Send feedback',
-                headerBackTitle: 'Settings',
-                headerTintColor: theme.paper.navy,
-                headerStyle: { backgroundColor: theme.paper.background },
-                headerShadowVisible: false,
-              }}
-            />
-          </Stack>
+          <WhatsNewProvider>
+            <NotificationResponseRedirect />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.paper.background } }}>
+              <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="list" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="person/[id]"
+                options={{
+                  headerShown: true,
+                  headerTitle: '',
+                  headerBackTitle: 'People',
+                  headerTintColor: theme.paper.navy,
+                  headerStyle: { backgroundColor: theme.paper.background },
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="person/recurrence"
+                options={{
+                  headerShown: true,
+                  headerTitle: 'Custom recurrence',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.paper.navy,
+                  headerStyle: { backgroundColor: theme.paper.background },
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="person/notes"
+                options={{
+                  headerShown: true,
+                  headerTitle: 'Notes',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.paper.navy,
+                  headerStyle: { backgroundColor: theme.paper.background },
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="whats-new"
+                options={{
+                  headerShown: true,
+                  headerTitle: "What's new",
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.paper.navy,
+                  headerStyle: { backgroundColor: theme.paper.background },
+                  headerShadowVisible: false,
+                }}
+              />
+              <Stack.Screen
+                name="feedback"
+                options={{
+                  headerShown: true,
+                  headerTitle: 'Send feedback',
+                  headerBackTitle: 'Back',
+                  headerTintColor: theme.paper.navy,
+                  headerStyle: { backgroundColor: theme.paper.background },
+                  headerShadowVisible: false,
+                }}
+              />
+            </Stack>
+          </WhatsNewProvider>
         </DatabaseProvider>
       )}
     </AnalyticsProvider>

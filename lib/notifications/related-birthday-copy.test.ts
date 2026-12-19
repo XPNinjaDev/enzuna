@@ -36,6 +36,18 @@ test('relatedBirthdayNotificationCopy formats named reminders for each relations
 
   assert.deepEqual(
     relatedBirthdayNotificationCopy({
+      relatedName: 'Eli',
+      relationship: 'sibling',
+      ownerDisplayName: 'Saida Mammadova',
+    }),
+    {
+      title: "Eli's birthday today",
+      body: "Saida's sibling. Worth a quick message to Saida.",
+    },
+  );
+
+  assert.deepEqual(
+    relatedBirthdayNotificationCopy({
       relatedName: 'Leo',
       relationship: 'kid',
       ownerDisplayName: 'Saida',
@@ -100,6 +112,7 @@ test('relatedBirthdayNotificationCopy handles blank names gracefully', () => {
 test('relatedBirthdayContextLabel formats Today subtitle context cleanly', () => {
   assert.equal(relatedBirthdayContextLabel('partner', 'Saida'), "Saida's partner");
   assert.equal(relatedBirthdayContextLabel('parent', 'Saida'), "Saida's parent");
+  assert.equal(relatedBirthdayContextLabel('sibling', 'Saida'), "Saida's sibling");
   assert.equal(relatedBirthdayContextLabel('kid', 'Saida'), "Saida's kid");
   assert.equal(relatedBirthdayContextLabel('pet', 'Saida'), "Saida's pet");
   assert.equal(relatedBirthdayContextLabel('other', 'Saida'), 'Connected to Saida');

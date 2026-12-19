@@ -1,5 +1,6 @@
 export const MIN_MESSAGE_LENGTH = 10;
 export const MAX_MESSAGE_LENGTH = 2000;
+export const MAX_TOPIC_LENGTH = 100;
 export const MAX_FEEDBACK_ATTACHMENTS = 3;
 export const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 export const MAX_TOTAL_ATTACHMENT_BYTES = 5 * 1024 * 1024;
@@ -81,4 +82,25 @@ export function validateReplyEmail(replyEmail: string): string | null {
     return 'Please enter a valid email address.';
   }
   return null;
+}
+
+export function normalizeFeedbackTopic(
+  topic: string | string[] | undefined | null,
+): string | undefined {
+  const raw = Array.isArray(topic) ? topic[0] : topic;
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return undefined;
+  return cleaned.slice(0, MAX_TOPIC_LENGTH);
+}
+
+export const DEFAULT_FEEDBACK_PLACEHOLDER = "What's on your mind?";
+export const IMPROVE_FEEDBACK_PLACEHOLDER = 'What can we improve?';
+
+export function feedbackMessagePlaceholder(
+  intent: string | string[] | undefined | null,
+): string {
+  const raw = Array.isArray(intent) ? intent[0] : intent;
+  if (raw === 'improve') return IMPROVE_FEEDBACK_PLACEHOLDER;
+  return DEFAULT_FEEDBACK_PLACEHOLDER;
 }

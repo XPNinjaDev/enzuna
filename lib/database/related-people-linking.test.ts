@@ -162,6 +162,46 @@ test('reciprocal partner link creates target profile, inverse link, and avoids d
   assert.equal(alexRelatedAfter.length, 1);
 });
 
+test('sibling link is reciprocal on both profiles, matching partner', async () => {
+  const { raw, db } = createMigratedDb();
+  const nextId = makeIdGenerator();
+
+  raw
+    .prepare(`INSERT INTO contacts (id, device_contact_id, display_name) VALUES (?, ?, ?)`)
+    .run('c-maya', 'dev-maya', 'Maya Lin');
+  raw
+    .prepare(`INSERT INTO contacts (id, device_contact_id, display_name) VALUES (?, ?, ?)`)
+    .run('c-eli', 'dev-eli', 'Eli Lin');
+  raw
+    .prepare(`INSERT INTO person_profiles (id, contact_id) VALUES (?, ?)`)
+    .run('p-maya', 'c-maya');
+
+  await addRelatedPersonWithDb(
+    db,
+    'p-maya',
+    'sibling',
+    { linkedContactId: 'c-eli', reciprocal: true },
+    nextId,
+  );
+
+  const eliProfile = raw
+    .prepare('SELECT id FROM person_profiles WHERE contact_id = ?')
+    .get('c-eli') as { id: string } | undefined;
+  assert.ok(eliProfile?.id);
+
+  const mayaRelated = await listRelatedPeopleWithDb(db, 'p-maya');
+  assert.equal(mayaRelated.length, 1);
+  assert.equal(mayaRelated[0]?.relationship, 'sibling');
+  assert.equal(mayaRelated[0]?.linkedContactId, 'c-eli');
+  assert.equal(mayaRelated[0]?.isReciprocal, true);
+
+  const eliRelated = await listRelatedPeopleWithDb(db, eliProfile.id);
+  assert.equal(eliRelated.length, 1);
+  assert.equal(eliRelated[0]?.relationship, 'sibling');
+  assert.equal(eliRelated[0]?.linkedContactId, 'c-maya');
+  assert.equal(eliRelated[0]?.isReciprocal, true);
+});
+
 test('kid and parent link reciprocally with inverse relationship, other stays 1-way, and self-linking is rejected', async () => {
   const { raw, db } = createMigratedDb();
   const nextId = makeIdGenerator();

@@ -14,40 +14,42 @@ const SCREENS = [
   ['screen-onboarding-welcome', '06-onboarding-welcome.png'],
   ['screen-onboarding-notifications', '07-onboarding-notifications.png'],
   ['screen-settings', '08-settings.png'],
-  ['screen-profile-followup', '09-profile-followup.png'],
-  ['screen-profile-followup-done', '10-profile-followup-done.png'],
+  ['screen-today-empty', '09-today-empty.png'],
+  ['screen-today-completed', '10-today-completed.png'],
+  ['screen-people-family', '11-people-family.png'],
+  ['screen-people-walkthrough', '12-people-walkthrough.png'],
+  ['screen-profile-followups', '13-profile-followups.png'],
+  ['screen-profile-details', '14-profile-details.png'],
+  ['screen-profile-overview', '15-profile-overview.png'],
+  ['screen-notes', '16-notes.png'],
+  ['screen-note-composer', '17-note-composer.png'],
+  ['screen-feedback', '18-feedback.png'],
+  ['screen-feedback-success', '19-feedback-success.png'],
+  ['screen-onboarding-contacts', '20-onboarding-contacts.png'],
+  ['screen-onboarding-intro', '21-onboarding-intro.png'],
+  ['screen-list', '22-list.png'],
+  ['screen-list-add-people', '23-list-add-people.png'],
+  ['screen-sort-sheet', '24-sort-sheet.png'],
+  ['screen-create-list', '25-create-list.png'],
+  ['screen-manage-lists', '26-manage-lists.png'],
+  ['screen-checkin-later', '27-checkin-later.png'],
+  ['screen-followup-later', '28-followup-later.png'],
+  ['screen-recurrence', '29-recurrence.png'],
+  ['screen-walkthrough', '30-walkthrough.png'],
+  ['screen-birthday-picker', '31-birthday-picker.png'],
+  ['screen-settings-privacy', '32-settings-privacy.png'],
 ];
 
-/** Feature-specific screens for release newsletters (one per change). Default crop: .release-shot */
-const RELEASE_SCREENSHOT_SELECTOR = '.release-shot';
-
-const RELEASE_SCREENS = [
-  // Legacy full-phone captures — prefer .release-shot for new releases
-  ['screen-release-snooze', 'change-snooze-reminders.png', '.phone'],
-  ['screen-release-keyboard', 'change-keyboard-forms.png', '.phone'],
-  ['screen-release-recurrence', 'change-recurring-followups.png', '.phone'],
-  ['screen-release-location', 'change-current-location.png', '.phone'],
-  ['screen-release-first-met', 'change-first-met-anniversary.png', '.phone'],
-  ['screen-release-past-followups', 'change-past-followups.png'],
-  ['screen-release-birthday-picker', 'change-birthday-picker.png'],
-  ['screen-release-feedback-photos', 'change-feedback-photos.png'],
-  ['screen-release-followup-dates', 'change-followup-dates.png'],
-  ['screen-release-followup-reopen', 'change-followup-reopen.png'],
-  ['screen-release-today-due', 'change-today-due.png'],
-  ['screen-release-notebook-backup', 'change-notebook-backup.png'],
-  ['screen-release-lists', 'change-lists.png'],
-  ['screen-release-sort', 'change-recently-updated.png'],
-  ['screen-release-walkthrough', 'change-walkthrough.png'],
-  ['screen-release-intro', 'change-onboarding-intro.png'],
-];
-
-/** Google Play listing — 1080×1920 (360×640 viewport @ 3×). See marketing/play-store/README.md */
+/** Google Play listing: 1080×1920 after resize. See marketing/play-store/README.md */
 const PLAY_STORE_SCREENS = [
   ['screen-today', '01-today.png'],
   ['screen-people', '02-people.png'],
   ['screen-profile', '03-profile.png'],
   ['screen-profile-family', '04-profile-family.png'],
-  ['screen-settings', '05-settings.png'],
+  ['screen-notes', '05-notes.png'],
+  ['screen-settings', '06-settings.png'],
+  ['screen-list', '07-list.png'],
+  ['screen-onboarding-welcome', '08-onboarding-welcome.png'],
 ];
 
 async function main() {
@@ -67,28 +69,27 @@ async function main() {
 
   const htmlFile = path.join(__dirname, 'screens.html');
   await page.goto(`file://${htmlFile}`, { waitUntil: 'load', timeout: 60_000 });
+  await page.evaluateHandle('document.fonts.ready');
+  if (playStoreMode) {
+    await page.addStyleTag({
+      content: `
+        .phone { width: 360px; height: 640px; }
+        .onboard-body { padding: 16px 24px 8px; }
+        .brand-mark { width: 52px; height: 52px; margin-bottom: 14px; }
+        .onboard-headline { font-size: 26px; line-height: 31px; }
+        .onboard-copy { margin-top: 8px; }
+        .feature-list { margin-top: 14px; }
+        .feature-row { padding: 10px 0; }
+        .onboard-actions { padding: 4px 24px 16px; }
+      `,
+    });
+  }
 
-  const jobs = playStoreMode
-    ? PLAY_STORE_SCREENS.map(([screenId, file]) => [screenId, file, '.phone'])
-    : [
-        ...SCREENS.map(([screenId, file]) => [screenId, file, '.phone']),
-        ...RELEASE_SCREENS.map(([screenId, file, selector]) => [
-          screenId,
-          file,
-          selector ?? RELEASE_SCREENSHOT_SELECTOR,
-        ]),
-      ];
+  const jobs = playStoreMode ? PLAY_STORE_SCREENS : SCREENS;
 
-  for (const entry of jobs) {
-    const [id, filename, selector] = entry;
-    const handle = await page.$(`#${id} ${selector}`);
-    if (!handle) throw new Error(`Missing #${id} ${selector}`);
-    if (id === 'screen-release-first-met') {
-      await page.evaluate((screenId) => {
-        const scroll = document.querySelector(`#${screenId} .screen-scroll-inner`);
-        if (scroll) scroll.scrollTop = 168;
-      }, id);
-    }
+  for (const [id, filename] of jobs) {
+    const handle = await page.$(`#${id} .phone`);
+    if (!handle) throw new Error(`Missing #${id} .phone`);
     await handle.screenshot({ path: path.join(outDir, filename) });
     const prefix = playStoreMode ? 'play-store/screenshots/' : 'screenshots/';
     console.log(`Wrote ${prefix}${filename}`);

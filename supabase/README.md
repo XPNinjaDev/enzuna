@@ -21,10 +21,11 @@ Keep RLS policies as they are. See `.cursor/rules/supabase-grants.mdc`.
 
 ## Status
 
-- `feedback_rate_limits` table — applied
-- `send-feedback` edge function — deployed (`verify_jwt: false`)
-- Secrets — `RESEND_API_KEY`, `FEEDBACK_TO_EMAIL`, `FEEDBACK_FROM_EMAIL` configured
-- Mobile app — set `EXPO_PUBLIC_FEEDBACK_API_URL` (see `.env.example`)
+- `feedback_rate_limits` table: applied
+- `send-feedback` edge function: deployed (`verify_jwt: false`)
+- `subscribe-updates` edge function: deployed (`verify_jwt: false`)
+- Secrets: `RESEND_API_KEY`, `FEEDBACK_TO_EMAIL`, `FEEDBACK_FROM_EMAIL`, `RESEND_UPDATES_SEGMENT_ID` configured
+- Mobile app: set `EXPO_PUBLIC_FEEDBACK_API_URL` and `EXPO_PUBLIC_UPDATES_SUBSCRIBE_URL` (see `.env.example`)
 
 ## One-time setup (already done for Enzuna)
 

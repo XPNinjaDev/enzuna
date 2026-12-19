@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -19,10 +20,19 @@ import {
 } from '@/components/ui/CompletedFollowUpList';
 import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowUpDoneToggle';
 import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
+import { FeedbackPromptCard } from '@/components/today/FeedbackPromptCard';
+import { WhatsNewCard } from '@/components/today/WhatsNewCard';
 import { PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { paperText, theme } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
+import {
+  trackFeedbackPromptResponded,
+  trackFeedbackPromptShown,
+  trackWhatsNewCardDismissed,
+} from '@/lib/analytics/events';
 import { getCheckInIntervalMonths } from '@/lib/database';
+import { getLocalEngagementCount } from '@/lib/database/engagement';
+import { getFirstOpenAtIso } from '@/lib/database/first-open';
 import {
   deleteFollowUp,
   logReachedOut,
@@ -45,8 +55,22 @@ import {
   reopenTodayFollowUp,
   snoozeFollowUp,
 } from '@/lib/database/today-dismissals';
+import {
+  EMPTY_FEEDBACK_PROMPT_STATE,
+  isFeedbackPromptEligible,
+  shouldRequestStoreReview,
+  type FeedbackPromptState,
+} from '@/lib/feedback-prompt/eligibility';
+import {
+  loadFeedbackPromptState,
+  recordFeedbackPromptDismissed,
+  recordFeedbackPromptResponded,
+} from '@/lib/feedback-prompt/storage';
+import { requestStoreReviewIfAvailable } from '@/lib/feedback-prompt/store-review';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
+import { getWalkthroughState, isOnboardingComplete } from '@/lib/storage';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
+import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 import {
   ageFromBirthYear,
   formatBirthdayHeader,
@@ -398,6 +422,7 @@ function CheckInRows({
 export default function TodayScreen() {
   const router = useRouter();
   const { ready, healthy } = useDatabase();
+  const { prominentBannerRelease, dismissProminentBanner } = useWhatsNew();
   const [feed, setFeed] = useState<TodayFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -407,6 +432,15 @@ export default function TodayScreen() {
   const [followUpLaterSheetItem, setFollowUpLaterSheetItem] = useState<TodayFollowUp | null>(null);
   const [hasMeaningfulDetails, setHasMeaningfulDetails] = useState(false);
   const [showCompletedInline, setShowCompletedInline] = useState(false);
+  const [onboardingReady, setOnboardingReady] = useState(false);
+  const [walkthroughActive, setWalkthroughActive] = useState(false);
+  const [firstOpenAtIso, setFirstOpenAtIso] = useState<string | null>(null);
+  const [engagementCount, setEngagementCount] = useState(0);
+  const [feedbackPromptState, setFeedbackPromptState] = useState<FeedbackPromptState>(
+    EMPTY_FEEDBACK_PROMPT_STATE,
+  );
+  const [promptPhase, setPromptPhase] = useState<'ask' | 'thankyou' | 'hidden'>('ask');
+  const promptShownTrackedRef = useRef(false);
   const hasLoadedOnceRef = useRef(false);
 
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
@@ -415,12 +449,23 @@ export default function TodayScreen() {
     }
     setError(null);
     try {
-      const [next, hasDetails] = await Promise.all([
-        getTodayFeed(),
-        hasMeaningfulRelationshipDetails(),
-      ]);
+      const [next, hasDetails, onboardingDone, walkthrough, openedIso, engagement, promptState] =
+        await Promise.all([
+          getTodayFeed(),
+          hasMeaningfulRelationshipDetails(),
+          isOnboardingComplete(),
+          getWalkthroughState(),
+          getFirstOpenAtIso().catch(() => null),
+          getLocalEngagementCount().catch(() => 0),
+          loadFeedbackPromptState(),
+        ]);
       setFeed(next);
       setHasMeaningfulDetails(hasDetails);
+      setOnboardingReady(onboardingDone);
+      setWalkthroughActive(walkthrough.status === 'pending');
+      setFirstOpenAtIso(openedIso);
+      setEngagementCount(engagement);
+      setFeedbackPromptState(promptState);
     } catch (err) {
       console.error(err);
       setError('Could not load your Today feed.');
@@ -618,6 +663,88 @@ export default function TodayScreen() {
 
   const completedCount = feed?.completedFollowUps.length ?? 0;
 
+  const activeWhatsNewBanner =
+    onboardingReady && !walkthroughActive ? prominentBannerRelease : null;
+
+  const feedbackPromptEligible =
+    (__DEV__ && onboardingReady && !walkthroughActive) ||
+    isFeedbackPromptEligible({
+      onboardingComplete: onboardingReady,
+      walkthroughActive,
+      hasProminentWhatsNew: activeWhatsNewBanner != null,
+      firstOpenAtIso,
+      engagementCount,
+      state: feedbackPromptState,
+      nowMs: Date.now(),
+    });
+
+  const showFeedbackPrompt =
+    promptPhase === 'thankyou' || (promptPhase === 'ask' && feedbackPromptEligible);
+
+  useEffect(() => {
+    if (!showFeedbackPrompt || promptPhase !== 'ask' || promptShownTrackedRef.current) return;
+    promptShownTrackedRef.current = true;
+    trackFeedbackPromptShown();
+  }, [showFeedbackPrompt, promptPhase]);
+
+  function handleReadWhatsNew() {
+    router.push('/whats-new');
+  }
+
+  function handleDismissWhatsNew() {
+    if (!activeWhatsNewBanner) return;
+    trackWhatsNewCardDismissed(activeWhatsNewBanner.id);
+    dismissProminentBanner().catch(console.error);
+  }
+
+  async function handleFeedbackPromptHelpful() {
+    trackFeedbackPromptResponded('helpful');
+    setPromptPhase('thankyou');
+    const appVersion = Constants.expoConfig?.version ?? '';
+    let requestedVersion: string | undefined;
+    if (shouldRequestStoreReview(feedbackPromptState, appVersion)) {
+      const requested = await requestStoreReviewIfAvailable();
+      if (requested) {
+        requestedVersion = appVersion;
+      }
+    }
+    const nextState = await recordFeedbackPromptResponded('helpful', {
+      storeReviewVersion: requestedVersion,
+    });
+    setFeedbackPromptState(nextState);
+  }
+
+  function handleFeedbackPromptImprove() {
+    trackFeedbackPromptResponded('improve');
+    setPromptPhase('hidden');
+    recordFeedbackPromptResponded('improve')
+      .then(setFeedbackPromptState)
+      .catch(console.error);
+    router.push({
+      pathname: '/feedback',
+      params: { topic: 'Quick check-in', intent: 'improve' },
+    });
+  }
+
+  function handleFeedbackPromptShareThought() {
+    setPromptPhase('hidden');
+    router.push({
+      pathname: '/feedback',
+      params: { topic: 'Quick check-in' },
+    });
+  }
+
+  function handleDismissFeedbackPrompt() {
+    const wasAsk = promptPhase === 'ask';
+    setPromptPhase('hidden');
+    if (wasAsk) {
+      trackFeedbackPromptResponded('dismissed');
+      recordFeedbackPromptDismissed()
+        .then(setFeedbackPromptState)
+        .catch(console.error);
+    }
+  }
+
   return (
     <Screen edges={['top']}>
       <ScreenHeader
@@ -658,6 +785,14 @@ export default function TodayScreen() {
               tintColor={theme.paper.navy}
             />
           }>
+          {activeWhatsNewBanner ? (
+            <WhatsNewCard
+              release={activeWhatsNewBanner}
+              onReadMore={handleReadWhatsNew}
+              onDismiss={handleDismissWhatsNew}
+            />
+          ) : null}
+
           <View style={styles.emptyStage}>
             <View style={styles.emptyEmblem}>
               <Ionicons name="book-outline" size={24} color={theme.paper.sandFg} />
@@ -703,6 +838,18 @@ export default function TodayScreen() {
               />
             </View>
           ) : null}
+
+          {showFeedbackPrompt ? (
+            <FeedbackPromptCard
+              phase={promptPhase === 'thankyou' ? 'thankyou' : 'ask'}
+              onHelpful={() => {
+                void handleFeedbackPromptHelpful();
+              }}
+              onImprove={handleFeedbackPromptImprove}
+              onShareThought={handleFeedbackPromptShareThought}
+              onDismiss={handleDismissFeedbackPrompt}
+            />
+          ) : null}
         </ScrollView>
       ) : (
         <ScrollView
@@ -714,6 +861,14 @@ export default function TodayScreen() {
               tintColor={theme.paper.navy}
             />
           }>
+          {activeWhatsNewBanner ? (
+            <WhatsNewCard
+              release={activeWhatsNewBanner}
+              onReadMore={handleReadWhatsNew}
+              onDismiss={handleDismissWhatsNew}
+            />
+          ) : null}
+
           {feed!.birthdays.length > 0 ? (
             <BirthdayCards
               items={feed!.birthdays}
@@ -795,6 +950,18 @@ export default function TodayScreen() {
               onLater={handleOpenLaterSheet}
             />
           </FeedSection>
+
+          {showFeedbackPrompt ? (
+            <FeedbackPromptCard
+              phase={promptPhase === 'thankyou' ? 'thankyou' : 'ask'}
+              onHelpful={() => {
+                void handleFeedbackPromptHelpful();
+              }}
+              onImprove={handleFeedbackPromptImprove}
+              onShareThought={handleFeedbackPromptShareThought}
+              onDismiss={handleDismissFeedbackPrompt}
+            />
+          ) : null}
         </ScrollView>
       )}
 

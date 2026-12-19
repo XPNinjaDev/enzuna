@@ -7,6 +7,7 @@ const corsHeaders = {
 
 const MIN_MESSAGE_LENGTH = 10;
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_TOPIC_LENGTH = 100;
 const RATE_LIMIT_MAX = 3;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const MAX_FEEDBACK_ATTACHMENTS = 3;
@@ -31,6 +32,7 @@ type FeedbackAttachment = {
 type FeedbackRequest = {
   message?: string;
   replyEmail?: string;
+  topic?: string;
   attachments?: FeedbackAttachment[];
   deviceId?: string;
   appVersion?: string;
@@ -210,12 +212,16 @@ function validateBody(body: FeedbackRequest):
     return attachments;
   }
 
+  const rawTopic = typeof body.topic === 'string' ? body.topic.replace(/\s+/g, ' ').trim() : '';
+  const topic = rawTopic ? rawTopic.slice(0, MAX_TOPIC_LENGTH) : undefined;
+
   return {
     ok: true,
     data: {
       message,
       deviceId,
       replyEmail: replyEmail || undefined,
+      topic,
       appVersion: body.appVersion?.trim() || undefined,
       platform: body.platform?.trim() || undefined,
       attachments: attachments.data,
@@ -226,6 +232,7 @@ function validateBody(body: FeedbackRequest):
 async function sendEmail(payload: {
   message: string;
   replyEmail?: string;
+  topic?: string;
   appVersion?: string;
   platform?: string;
   deviceId: string;
@@ -242,18 +249,21 @@ async function sendEmail(payload: {
   const versionPart = payload.appVersion ? `v${payload.appVersion}` : null;
   const platformPart = payload.platform ?? null;
   const meta = [versionPart, platformPart].filter(Boolean).join(', ');
-  const subject = meta ? `Enzuna feedback (${meta})` : 'Enzuna feedback';
+  const subjectBase = payload.topic ? `Enzuna feedback · ${payload.topic}` : 'Enzuna feedback';
+  const subject = meta ? `${subjectBase} (${meta})` : subjectBase;
 
-  const footer = [
+  const footerLines = [
     '',
     '---',
+    ...(payload.topic ? [`Topic: ${payload.topic}`] : []),
     `App version: ${payload.appVersion ?? 'unknown'}`,
     `Platform: ${payload.platform ?? 'unknown'}`,
     `Device ID: ${payload.deviceId}`,
     payload.attachments.length > 0
       ? `Attachments: ${payload.attachments.length}`
       : 'Attachments: 0',
-  ].join('\n');
+  ];
+  const footer = footerLines.join('\n');
 
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',

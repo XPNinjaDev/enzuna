@@ -62,6 +62,7 @@ function sheetTitleFor(
   if (mode === 'link-existing') return 'Link contact';
   if (relationship === 'partner') return `Add ${ownerShortName}'s partner`;
   if (relationship === 'parent') return `Add ${ownerShortName}'s parent`;
+  if (relationship === 'sibling') return `Add ${ownerShortName}'s sibling`;
   if (relationship === 'kid') return `Add ${ownerShortName}'s kid`;
   return `Add someone for ${ownerShortName}`;
 }

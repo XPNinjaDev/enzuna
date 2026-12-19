@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import {
   type FeedbackAttachmentPayload,
+  normalizeFeedbackTopic,
   validateFeedbackAttachments,
   validateFeedbackMessage,
   validateReplyEmail,
@@ -33,8 +34,11 @@ export {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_FEEDBACK_ATTACHMENTS,
+  MAX_TOPIC_LENGTH,
   MAX_TOTAL_ATTACHMENT_BYTES,
   type FeedbackAttachmentPayload,
+  feedbackMessagePlaceholder,
+  normalizeFeedbackTopic,
   validateFeedbackAttachments,
   validateFeedbackMessage,
   validateReplyEmail,
@@ -80,6 +84,7 @@ function mapApiError(status: number, body: { error?: string }): FeedbackError {
 export async function submitFeedback(input: {
   message: string;
   replyEmail?: string;
+  topic?: string;
   attachments?: FeedbackAttachmentPayload[];
 }): Promise<void> {
   if (!FEEDBACK_API_URL) {
@@ -103,6 +108,7 @@ export async function submitFeedback(input: {
     throw new FeedbackError('validation', attachmentsError);
   }
 
+  const topic = normalizeFeedbackTopic(input.topic);
   const deviceId = await getOrCreateFeedbackDeviceId();
 
   let response: Response;
@@ -113,6 +119,7 @@ export async function submitFeedback(input: {
       body: JSON.stringify({
         message: input.message.trim(),
         replyEmail: replyEmail || undefined,
+        topic,
         attachments: attachments.length > 0 ? attachments : undefined,
         deviceId,
         appVersion: getAppVersion(),

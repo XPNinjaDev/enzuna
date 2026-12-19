@@ -318,4 +318,30 @@ delete preV16Backup.tables.related_people[0]!.linked_contact_id;
 const preV16Result = parseAndValidateBackup(JSON.stringify(preV16Backup));
 assert.equal(preV16Result.ok, true);
 
+const siblingFamily = sampleTables();
+siblingFamily.related_people[0]!.relationship = 'sibling';
+const siblingFamilyResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(siblingFamily, {
+      appVersion: '1.3',
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt,
+    }),
+  ),
+);
+assert.equal(siblingFamilyResult.ok, true);
+
+const parentFamily = sampleTables();
+parentFamily.related_people[0]!.relationship = 'parent';
+const parentFamilyResult = parseAndValidateBackup(
+  JSON.stringify(
+    buildBackup(parentFamily, {
+      appVersion: '1.3',
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt,
+    }),
+  ),
+);
+assert.equal(parentFamilyResult.ok, true);
+
 console.log('backup validate tests passed');
