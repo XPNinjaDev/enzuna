@@ -85,7 +85,7 @@ function UpdatesEmailCard({
 }: {
   onFocusInput: () => void;
 }) {
-  const [subscribed, setSubscribed] = useState(false);
+  const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -93,7 +93,7 @@ function UpdatesEmailCard({
   useEffect(() => {
     getUpdatesSubscribed()
       .then(setSubscribed)
-      .catch(() => undefined);
+      .catch(() => setSubscribed(false));
   }, []);
 
   async function handleSubscribe() {
@@ -116,22 +116,8 @@ function UpdatesEmailCard({
     }
   }
 
-  if (subscribed) {
-    return (
-      <Card style={styles.subscribeCard}>
-        <View style={styles.subscribedRow}>
-          <View style={styles.subscribedIcon}>
-            <Ionicons name="checkmark" size={14} color={theme.paper.sage} />
-          </View>
-          <View style={styles.subscribedCopy}>
-            <Text style={styles.subscribeTitle}>You&apos;re subscribed to update notes.</Text>
-            <Text style={styles.subscribeHint}>
-              Only for major releases. Unsubscribe anytime from any email.
-            </Text>
-          </View>
-        </View>
-      </Card>
-    );
+  if (subscribed !== false) {
+    return null;
   }
 
   return (
@@ -256,19 +242,25 @@ export default function WhatsNewScreen() {
             </Text>
           </Card>
         ) : (
-          releases.map((release, index) => (
-            <ReleaseCard
-              key={release.id}
-              release={release}
-              isLatest={index === 0}
-              onShareFeedback={handleShareFeedback}
-            />
-          ))
+          <ReleaseCard
+            release={releases[0]}
+            isLatest
+            onShareFeedback={handleShareFeedback}
+          />
         )}
 
         <View ref={subscribeRef}>
           <UpdatesEmailCard onFocusInput={scrollSubscribeIntoView} />
         </View>
+
+        {releases.slice(1).map((release) => (
+          <ReleaseCard
+            key={release.id}
+            release={release}
+            isLatest={false}
+            onShareFeedback={handleShareFeedback}
+          />
+        ))}
       </KeyboardAwareScrollView>
     </Screen>
   );
@@ -429,26 +421,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: theme.font.weights.semibold,
     color: theme.paper.onAccent,
-  },
-  subscribedRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  subscribedIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.sageSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.sageBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  subscribedCopy: {
-    flex: 1,
-    gap: 2,
   },
   errorText: {
     fontSize: 12.5,
