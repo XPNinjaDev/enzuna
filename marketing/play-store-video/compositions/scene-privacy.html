@@ -1,0 +1,306 @@
+<template>
+  <style>
+    .s5-privacy-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 34px;
+      padding: 32px 30px;
+    }
+    .s5-privacy-head {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+    .s5-shield-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: var(--navy-soft);
+      border: 2px solid var(--navy-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--navy);
+      flex-shrink: 0;
+    }
+    .s5-privacy-title {
+      font-family: var(--font-serif);
+      font-size: 40px;
+      font-weight: 600;
+      color: var(--ink-1);
+      line-height: 1.1;
+    }
+    .s5-privacy-copy {
+      font-size: 24px;
+      line-height: 1.46;
+      color: var(--ink-2);
+      text-wrap: balance;
+    }
+    .s5-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 26px;
+    }
+    .s5-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      background: var(--navy-soft);
+      border: 2px solid var(--navy-border);
+      color: var(--navy);
+      font-size: 22px;
+      font-weight: 600;
+    }
+    .s5-pill-sage {
+      background: var(--sage-soft);
+      border-color: var(--sage-border);
+      color: var(--sage);
+    }
+
+    .s5-setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 24px 28px;
+      border-bottom: 2px solid var(--hairline);
+    }
+    .s5-setting-row:last-child { border-bottom: none; }
+    .s5-setting-title {
+      font-size: 27px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+    .s5-setting-sub {
+      font-size: 22px;
+      color: var(--ink-2);
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+    .s5-toggle {
+      width: 84px;
+      height: 48px;
+      border-radius: 999px;
+      background: #E2DDD2;
+      padding: 5px;
+      flex-shrink: 0;
+    }
+    .s5-toggle-knob {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Final Brand Lockup (End Card) */
+    .s5-endcard {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 96px;
+      z-index: 25;
+    }
+    .s5-app-icon {
+      width: 196px;
+      height: 196px;
+      border-radius: 46px;
+      box-shadow:
+        0 34px 72px rgba(4, 12, 26, 0.50),
+        0 0 0 2px rgba(255, 255, 255, 0.16);
+      margin-bottom: 42px;
+    }
+    .s5-brand-name {
+      font-family: var(--font-serif);
+      font-size: 98px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: #F9F7F3;
+      line-height: 1.05;
+    }
+    .s5-brand-tagline {
+      margin-top: 24px;
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.42;
+      color: #C7D6EA;
+      max-width: 720px;
+    }
+    .s5-brand-meta {
+      margin-top: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 32px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      font-size: 23px;
+      font-weight: 500;
+      color: #E8AC82;
+      letter-spacing: 0.02em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-privacy" data-width="1080" data-height="1920">
+    <div id="s5-clip" class="clip" data-start="0" data-duration="5" data-track-index="0">
+      <div class="scene-stage ground-navy">
+        <!-- Part A: Privacy Settings UI -->
+        <div class="hero-header" id="s5-header">
+          <div class="hero-eyebrow">
+            <span class="hero-eyebrow-dot"></span>
+            <span>LOCAL FIRST</span>
+          </div>
+          <h1 class="hero-title">
+            <span class="word-span">Private.</span><br />
+            <span class="word-span hero-accent">On your device.</span>
+          </h1>
+        </div>
+
+        <div class="phone-wrap" id="s5-phone">
+          <div class="phone-chassis">
+            <div class="phone-screen" data-layout-allow-overflow>
+              <div class="android-status">
+                <span class="status-time">10:00</span>
+                <div class="status-icons">
+                  <svg width="32" height="24" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zM4.6 7.3a4.8 4.8 0 016.8 0l1.1-1.1a6.4 6.4 0 00-9 0l1.1 1.1zM1.6 4.4a9 9 0 0112.8 0l1.1-1.1a10.6 10.6 0 00-15 0l1.1 1.1z" fill="currentColor"/></svg>
+                  <svg width="26" height="24" viewBox="0 0 14 12" fill="none"><path d="M1 11h12V1L1 11z" fill="currentColor"/></svg>
+                  <svg width="36" height="24" viewBox="0 0 18 12" fill="none"><rect x="1" y="1" width="14" height="10" rx="2.4" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="10" height="6" rx="1" fill="currentColor"/><rect x="16" y="3.8" width="1.8" height="4.4" rx="0.8" fill="currentColor"/></svg>
+                </div>
+              </div>
+
+              <div class="app-body">
+                <div class="app-eyebrow">PREFERENCES</div>
+                <div class="app-page-title">Settings</div>
+
+                <div class="section-header">
+                  <span class="section-label">ABOUT &amp; PRIVACY</span>
+                </div>
+
+                <div class="s5-privacy-card">
+                  <div class="s5-privacy-head">
+                    <div class="s5-shield-box">
+                      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                    </div>
+                    <div class="s5-privacy-title">Your notebook,<br />on your device.</div>
+                  </div>
+                  <div class="s5-privacy-copy">Your notebook stays on this device. No account, no ads.</div>
+
+                  <div class="s5-pills">
+                    <span class="s5-pill" id="s5-p1">Device only</span>
+                    <span class="s5-pill" id="s5-p2">No sign-in</span>
+                    <span class="s5-pill s5-pill-sage" id="s5-p3">No ads</span>
+                  </div>
+                </div>
+
+                <div class="section-header">
+                  <span class="section-label">YOUR DATA</span>
+                </div>
+
+                <div class="card" style="padding: 0;">
+                  <div class="s5-setting-row">
+                    <div>
+                      <div class="s5-setting-title">Export notebook backup</div>
+                      <div class="s5-setting-sub">Save a JSON copy you control</div>
+                    </div>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8E939E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </div>
+                  <div class="s5-setting-row">
+                    <div>
+                      <div class="s5-setting-title">Share anonymous usage statistics</div>
+                      <div class="s5-setting-sub">Off by default · Never includes names or notes</div>
+                    </div>
+                    <div class="s5-toggle"><div class="s5-toggle-knob"></div></div>
+                  </div>
+                </div>
+
+                <div style="margin-top: 28px; text-align: center; font-size: 21px; color: #8E939E;">
+                  Enzuna · Local SQLite database on this device
+                </div>
+              </div>
+
+              <!-- Bottom Tab Bar -->
+              <div class="tab-bar">
+                <div class="tab-item">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span class="tab-label">Today</span>
+                </div>
+                <div class="tab-item">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span class="tab-label">People</span>
+                </div>
+                <div class="tab-item active">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  <span class="tab-label">Settings</span>
+                </div>
+                <div class="home-pill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Part B: Clean Editorial End Card (2.6s -> 5.0s) -->
+        <div class="s5-endcard" id="s5-endcard">
+          <img class="s5-app-icon" id="s5-icon" src="assets/play-icon-512.png" alt="Enzuna app icon" />
+          <div class="s5-brand-name" id="s5-wordmark">Enzuna</div>
+          <div class="s5-brand-tagline" id="s5-tagline">A quiet, private relationship notebook.</div>
+          <div class="s5-brand-meta" id="s5-meta">Device only · No sign-in · No ads</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set('#s5-endcard', { autoAlpha: 0 });
+      gsap.set(['#s5-icon', '#s5-wordmark', '#s5-tagline', '#s5-meta'], { autoAlpha: 0, y: 18 });
+      gsap.set(['#s5-p1', '#s5-p2', '#s5-p3'], { scale: 0.88, opacity: 0.4 });
+
+      // Part A: Settings Privacy entrance
+      tl.fromTo('#s5-phone',
+        { y: 20, opacity: 0.9 },
+        { y: 0, opacity: 1, duration: 0.42, ease: 'power3.out' },
+        0
+      );
+      tl.fromTo('#s5-header',
+        { opacity: 0, filter: 'blur(8px)' },
+        { opacity: 1, filter: 'blur(0px)', duration: 0.42, ease: 'power3.out' },
+        0.04
+      );
+
+      // 0.55s: Privacy pills pop crisply in sequence
+      tl.to(['#s5-p1', '#s5-p2', '#s5-p3'], {
+        scale: 1,
+        opacity: 1,
+        duration: 0.34,
+        stagger: 0.14,
+        ease: 'back.out(1.8)'
+      }, 0.55);
+
+      // 2.40s: Smooth handoff from phone to centered Enzuna end card
+      tl.to('#s5-header', { autoAlpha: 0, y: -20, duration: 0.36, ease: 'power2.in' }, 2.38);
+      tl.to('#s5-phone', { autoAlpha: 0, y: 80, scale: 0.94, duration: 0.42, ease: 'power3.in' }, 2.40);
+
+      // 2.70s: End card settles cleanly and holds dead still until 5.0s
+      tl.to('#s5-endcard', { autoAlpha: 1, duration: 0.15 }, 2.66);
+      tl.to('#s5-icon', { autoAlpha: 1, y: 0, duration: 0.46, ease: 'power3.out' }, 2.70);
+      tl.to('#s5-wordmark', { autoAlpha: 1, y: 0, duration: 0.44, ease: 'power3.out' }, 2.84);
+      tl.to('#s5-tagline', { autoAlpha: 1, y: 0, duration: 0.42, ease: 'power3.out' }, 2.98);
+      tl.to('#s5-meta', { autoAlpha: 1, y: 0, duration: 0.40, ease: 'power3.out' }, 3.12);
+
+      tl.set({}, {}, 5.0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['scene-privacy'] = tl;
+    })();
+  </script>
+</template>

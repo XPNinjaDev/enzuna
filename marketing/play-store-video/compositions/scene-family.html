@@ -1,0 +1,353 @@
+<template>
+  <style>
+    .s4-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .s4-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 25px;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .s4-person-mini {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 20px 24px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 30px;
+    }
+    .s4-person-mini-name {
+      font-family: var(--font-serif);
+      font-size: 38px;
+      font-weight: 600;
+      color: var(--ink-1);
+      line-height: 1.1;
+    }
+    .s4-person-mini-sub {
+      font-size: 22px;
+      color: var(--ink-2);
+      margin-top: 4px;
+    }
+
+    .s4-rel-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 32px;
+      padding: 26px 28px;
+      margin-bottom: 18px;
+    }
+    .s4-rel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .s4-rel-type {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .s4-linked-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: var(--navy-soft);
+      border: 2px solid var(--navy-border);
+      color: var(--navy);
+      font-size: 19px;
+      font-weight: 600;
+    }
+    .s4-linked-tile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 18px 20px;
+      border-radius: 24px;
+      background: var(--surface-warm);
+      border: 2px solid var(--hairline);
+    }
+    .s4-rel-name {
+      font-family: var(--font-serif);
+      font-size: 34px;
+      font-weight: 600;
+      color: var(--ink-1);
+      line-height: 1.15;
+    }
+    .s4-rel-meta {
+      font-size: 22px;
+      color: var(--ink-2);
+      margin-top: 4px;
+    }
+    .s4-bday-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: var(--sand);
+      border: 2px solid var(--sand-border);
+      color: var(--sand-ink);
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .s4-add-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .s4-add-pill {
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    /* Overlay Today Reminder Card (object carry from Theo's birthday) */
+    .s4-overlay-dim {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 38, 0.34);
+      z-index: 20;
+    }
+    .s4-today-popup {
+      position: absolute;
+      left: 34px;
+      right: 34px;
+      top: 410px;
+      background: var(--bg-paper);
+      border: 2px solid var(--sand-border);
+      border-radius: 42px;
+      padding: 34px 32px;
+      box-shadow: 0 32px 76px rgba(10, 25, 48, 0.32);
+      z-index: 30;
+    }
+    .s4-popup-date {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 16px;
+    }
+    .s4-popup-card {
+      background: var(--sand);
+      border: 2px solid var(--sand-border);
+      border-radius: 30px;
+      padding: 26px 26px;
+    }
+    .s4-popup-eyebrow {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      color: var(--sand-ink);
+      margin-bottom: 8px;
+    }
+    .s4-popup-title {
+      font-family: var(--font-serif);
+      font-size: 42px;
+      font-weight: 600;
+      color: var(--ink-1);
+      line-height: 1.12;
+    }
+    .s4-popup-sub {
+      font-size: 24px;
+      color: var(--ink-2);
+      margin-top: 8px;
+    }
+    .s4-popup-caption {
+      margin-top: 20px;
+      font-size: 22px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-family" data-width="1080" data-height="1920">
+    <div id="s4-clip" class="clip" data-start="0" data-duration="5.5" data-track-index="0">
+      <div class="scene-stage ground-slate">
+        <!-- Editorial Header -->
+        <div class="hero-header" id="s4-header">
+          <div class="hero-eyebrow">
+            <span class="hero-eyebrow-dot"></span>
+            <span>FAMILY &amp; CLOSE ONES</span>
+          </div>
+          <h1 class="hero-title">
+            <span class="word-span">Partners, kids,</span><br />
+            <span class="word-span hero-accent">birthdays.</span>
+          </h1>
+        </div>
+
+        <!-- Phone Frame -->
+        <div class="phone-wrap" id="s4-phone">
+          <div class="phone-chassis">
+            <div class="phone-screen" data-layout-allow-overflow>
+              <div class="android-status">
+                <span class="status-time">10:00</span>
+                <div class="status-icons">
+                  <svg width="32" height="24" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zM4.6 7.3a4.8 4.8 0 016.8 0l1.1-1.1a6.4 6.4 0 00-9 0l1.1 1.1zM1.6 4.4a9 9 0 0112.8 0l1.1-1.1a10.6 10.6 0 00-15 0l1.1 1.1z" fill="currentColor"/></svg>
+                  <svg width="26" height="24" viewBox="0 0 14 12" fill="none"><path d="M1 11h12V1L1 11z" fill="currentColor"/></svg>
+                  <svg width="36" height="24" viewBox="0 0 18 12" fill="none"><rect x="1" y="1" width="14" height="10" rx="2.4" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="10" height="6" rx="1" fill="currentColor"/><rect x="16" y="3.8" width="1.8" height="4.4" rx="0.8" fill="currentColor"/></svg>
+                </div>
+              </div>
+
+              <div class="app-body" id="s4-body" data-layout-allow-occlusion data-layout-allow-overlap>
+                <div class="s4-topbar">
+                  <div class="s4-back">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                    <span>Alex Morgan</span>
+                  </div>
+                </div>
+
+                <!-- Mini Profile Header -->
+                <div class="s4-person-mini">
+                  <div class="avatar av-md av-navy">AM</div>
+                  <div>
+                    <div class="s4-person-mini-name">Alex Morgan</div>
+                    <div class="s4-person-mini-sub">Lisbon · Family &amp; close ones</div>
+                  </div>
+                </div>
+
+                <div class="section-header" style="margin-top: 26px;">
+                  <span class="section-label">FAMILY &amp; CLOSE ONES</span>
+                  <span class="section-meta">2 people</span>
+                </div>
+
+                <!-- Partner Card (Linked Both Ways) -->
+                <div class="s4-rel-card" id="s4-rina-card">
+                  <div class="s4-rel-head">
+                    <span class="s4-rel-type">PARTNER</span>
+                    <span class="s4-linked-badge" id="s4-linked-badge">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                      <span>Linked both ways</span>
+                    </span>
+                  </div>
+                  <div class="s4-linked-tile">
+                    <div class="avatar av-sm av-sage">RS</div>
+                    <div>
+                      <div class="s4-rel-name">Rina Shah</div>
+                      <div class="s4-rel-meta">Birthday Oct 12 · Pediatric nursing</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Kid Card (Theo) -->
+                <div class="s4-rel-card" id="s4-theo-card">
+                  <div class="s4-rel-head">
+                    <span class="s4-rel-type">KID</span>
+                    <span class="s4-bday-tag">Birthday · Mar 4</span>
+                  </div>
+                  <div class="s4-rel-name">Theo</div>
+                  <div class="s4-rel-meta">6 · Football obsessed · Loves Lego trains</div>
+                </div>
+
+                <!-- Add Relationship Pills -->
+                <div class="s4-add-row">
+                  <span class="s4-add-pill">+ Partner</span>
+                  <span class="s4-add-pill">+ Parent</span>
+                  <span class="s4-add-pill">+ Sibling</span>
+                  <span class="s4-add-pill">+ Kid</span>
+                  <span class="s4-add-pill">+ Pet</span>
+                </div>
+
+                <!-- Recent Note peek for balanced profile composition -->
+                <div class="section-header" style="margin-top: 30px;">
+                  <span class="section-label">RECENT NOTE</span>
+                  <span class="section-meta">Today</span>
+                </div>
+                <div class="card" style="padding: 22px 26px;">
+                  <div style="font-size: 25px; line-height: 1.42; color: #17181C;">Asked about pottery class. Wants a weekend workshop.</div>
+                </div>
+              </div>
+              <div class="home-pill" style="z-index: 10;"></div>
+
+              <!-- Today Surface Overlay showing Theo's automatic birthday reminder -->
+              <div class="s4-overlay-dim" id="s4-dim" data-layout-allow-occlusion></div>
+              <div class="s4-today-popup" id="s4-popup" data-layout-allow-occlusion data-layout-allow-overlap>
+                <div class="s4-popup-date">TODAY · WEDNESDAY, 4 MARCH</div>
+                <div class="s4-popup-card">
+                  <div class="s4-popup-eyebrow">RELATED BIRTHDAY TODAY</div>
+                  <div class="s4-popup-title">Theo</div>
+                  <div class="s4-popup-sub">Alex Morgan's kid · Turning 7 · Mar 4</div>
+                </div>
+                <div class="s4-popup-caption">Related birthdays surface on Today automatically.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set('#s4-dim', { autoAlpha: 0 });
+      gsap.set('#s4-popup', { autoAlpha: 0, y: 70, scale: 0.94 });
+
+      // Entrance
+      tl.fromTo('#s4-phone',
+        { y: 20, opacity: 0.92 },
+        { y: 0, opacity: 1, duration: 0.42, ease: 'power3.out' },
+        0
+      );
+      tl.fromTo('#s4-header',
+        { opacity: 0, y: 14 },
+        { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out' },
+        0.04
+      );
+
+      // 0.90s: Spotlight Rina's two-way link
+      tl.to('#s4-rina-card', {
+        scale: 1.024,
+        borderColor: '#16325B',
+        boxShadow: '0 14px 30px rgba(22, 50, 91, 0.12)',
+        duration: 0.34,
+        ease: 'power3.out'
+      }, 0.85);
+      tl.to('#s4-rina-card', {
+        scale: 1,
+        borderColor: '#E8E3D9',
+        boxShadow: '0 0px 0px rgba(22, 50, 91, 0)',
+        duration: 0.32,
+        ease: 'power2.inOut'
+      }, 1.80);
+
+      // 2.05s: Highlight Theo's Kid card, then surface Today reminder card
+      tl.to('#s4-theo-card', {
+        borderColor: '#876736',
+        backgroundColor: '#FAF4E9',
+        duration: 0.28,
+        ease: 'power2.out'
+      }, 2.05);
+
+      tl.to('#s4-dim', { autoAlpha: 1, duration: 0.36, ease: 'power2.out' }, 2.50);
+      tl.to('#s4-popup', { autoAlpha: 1, y: 0, scale: 1, duration: 0.48, ease: 'power4.out' }, 2.54);
+
+      // 5.05s: Clean exit into Scene 5 Navy
+      tl.to('#s4-header', { opacity: 0, y: -12, duration: 0.34, ease: 'power2.in' }, 5.05);
+      tl.to('#s4-phone', { scale: 0.96, opacity: 0.82, duration: 0.38, ease: 'power2.in' }, 5.08);
+
+      tl.set({}, {}, 5.5);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['scene-family'] = tl;
+    })();
+  </script>
+</template>

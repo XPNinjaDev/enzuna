@@ -47,3 +47,7 @@ marketing/downloads/*.apk
 marketing/downloads/*.aab
 marketing/downloads/*copy*
 app-debug.apk
+
+# HyperFrames local check cache and render state
+.hyperframes/
+

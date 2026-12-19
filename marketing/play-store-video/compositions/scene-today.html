@@ -1,0 +1,367 @@
+<template>
+  <style>
+    .s1-bday-row {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+    .s1-bday-eyebrow {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      color: var(--sand-ink);
+      margin-bottom: 6px;
+    }
+    .s1-bday-name {
+      font-family: var(--font-serif);
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1.12;
+      color: var(--ink-1);
+    }
+    .s1-bday-sub {
+      font-size: 24px;
+      color: var(--ink-2);
+      margin-top: 6px;
+    }
+    .s1-bday-chip {
+      margin-top: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid var(--sand-border);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--sand-ink);
+    }
+
+    .s1-fu-row {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      padding: 24px 28px;
+      border-bottom: 2px solid var(--hairline);
+    }
+    .s1-fu-row:last-child { border-bottom: none; }
+    .s1-check {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      border: 3px solid var(--navy);
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .s1-check-fill {
+      position: absolute;
+      inset: -3px;
+      border-radius: 999px;
+      background: var(--sage);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .s1-fu-title {
+      font-size: 29px;
+      font-weight: 600;
+      color: var(--ink-1);
+      line-height: 1.25;
+    }
+    .s1-fu-meta {
+      font-size: 23px;
+      color: var(--ink-2);
+      margin-top: 4px;
+    }
+    .s1-due-pill {
+      margin-left: auto;
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--clay);
+      background: var(--clay-soft);
+      padding: 8px 18px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .s1-done-pill {
+      position: absolute;
+      right: 28px;
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--sage);
+      background: var(--sage-soft);
+      padding: 8px 18px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .s1-ci-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 24px 28px;
+      border-bottom: 2px solid var(--hairline);
+    }
+    .s1-ci-row:last-child { border-bottom: none; }
+    .s1-ci-name {
+      font-size: 29px;
+      font-weight: 600;
+      color: var(--ink-1);
+    }
+    .s1-ci-sub {
+      font-size: 23px;
+      color: var(--ink-2);
+      margin-top: 4px;
+    }
+    .s1-ci-action-wrap {
+      margin-left: auto;
+      position: relative;
+      height: 54px;
+      width: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .s1-ci-btn {
+      position: absolute;
+      right: 0;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 22px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .s1-ci-btn-idle {
+      background: var(--navy-soft);
+      color: var(--navy);
+      border: 2px solid var(--navy-border);
+    }
+    .s1-ci-btn-done {
+      background: var(--sage-soft);
+      color: var(--sage);
+      border: 2px solid var(--sage-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .s1-completed-note {
+      margin-top: 16px;
+      padding-left: 8px;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--ink-3);
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-today" data-width="1080" data-height="1920">
+    <div id="s1-clip" class="clip" data-start="0" data-duration="6" data-track-index="0">
+      <div class="scene-stage ground-navy">
+        <!-- Editorial Header -->
+        <div class="hero-header" id="s1-header">
+          <div class="hero-eyebrow" id="s1-eyebrow">
+            <span class="hero-eyebrow-dot"></span>
+            <span>TODAY</span>
+          </div>
+          <h1 class="hero-title">
+            <span class="word-span" id="s1-w1">Remember</span>
+            <span class="word-span" id="s1-w2">who</span><br />
+            <span class="word-span hero-accent" id="s1-w3">matters.</span>
+          </h1>
+        </div>
+
+        <!-- Phone Frame -->
+        <div class="phone-wrap" id="s1-phone">
+          <div class="phone-chassis">
+            <div class="phone-screen" data-layout-allow-overflow>
+              <!-- Android Status Bar -->
+              <div class="android-status">
+                <span class="status-time">10:00</span>
+                <div class="status-icons">
+                  <svg width="32" height="24" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zM4.6 7.3a4.8 4.8 0 016.8 0l1.1-1.1a6.4 6.4 0 00-9 0l1.1 1.1zM1.6 4.4a9 9 0 0112.8 0l1.1-1.1a10.6 10.6 0 00-15 0l1.1 1.1z" fill="currentColor"/></svg>
+                  <svg width="26" height="24" viewBox="0 0 14 12" fill="none"><path d="M1 11h12V1L1 11z" fill="currentColor"/></svg>
+                  <svg width="36" height="24" viewBox="0 0 18 12" fill="none"><rect x="1" y="1" width="14" height="10" rx="2.4" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="10" height="6" rx="1" fill="currentColor"/><rect x="16" y="3.8" width="1.8" height="4.4" rx="0.8" fill="currentColor"/></svg>
+                </div>
+              </div>
+
+              <!-- App Content -->
+              <div class="app-body">
+                <div class="app-eyebrow">SATURDAY, 19 DECEMBER</div>
+                <div class="app-page-title">Today</div>
+
+                <!-- Birthday Section -->
+                <div class="section-header">
+                  <span class="section-label">BIRTHDAYS</span>
+                  <span class="section-meta">Today</span>
+                </div>
+
+                <div class="card-warm" id="s1-bday-card">
+                  <div class="s1-bday-row">
+                    <div class="avatar av-md av-sand">MR</div>
+                    <div>
+                      <div class="s1-bday-eyebrow">BIRTHDAY TODAY</div>
+                      <div class="s1-bday-name">Maya Rosen</div>
+                      <div class="s1-bday-sub">Turning 39 · Dec 19, 1987</div>
+                    </div>
+                  </div>
+                  <div class="s1-bday-chip">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/></svg>
+                    <span>Send a birthday note</span>
+                  </div>
+                </div>
+
+                <!-- Follow-ups Section -->
+                <div class="section-header">
+                  <span class="section-label">FOLLOW-UPS</span>
+                  <span class="section-meta" id="s1-fu-count">1 open</span>
+                </div>
+
+                <div class="card" style="padding: 0; position: relative;" id="s1-fu-card">
+                  <div class="s1-fu-row" style="position: relative;">
+                    <div class="s1-check" id="s1-check-ring">
+                      <div class="s1-check-fill" id="s1-check-fill">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      </div>
+                    </div>
+                    <div id="s1-fu-text">
+                      <div class="s1-fu-title" id="s1-fu-title">Trip to Lisbon</div>
+                      <div class="s1-fu-meta">Daniel Kim · Due today</div>
+                    </div>
+                    <span class="s1-due-pill" id="s1-due-pill">Due today</span>
+                    <span class="s1-done-pill" id="s1-done-pill">Done</span>
+                  </div>
+                </div>
+                <div class="s1-completed-note" id="s1-completed-note">1 completed today</div>
+
+                <!-- Check-ins Section -->
+                <div class="section-header">
+                  <span class="section-label">WORTH A MESSAGE</span>
+                  <span class="section-meta">Check-ins</span>
+                </div>
+
+                <div class="card" style="padding: 0;">
+                  <div class="s1-ci-row">
+                    <div class="avatar av-sm av-navy">LO</div>
+                    <div>
+                      <div class="s1-ci-name">Lee Okafor</div>
+                      <div class="s1-ci-sub">Last spoke 5 weeks ago</div>
+                    </div>
+                    <div class="s1-ci-action-wrap">
+                      <div class="s1-ci-btn s1-ci-btn-idle" id="s1-lee-idle">Reached out</div>
+                      <div class="s1-ci-btn s1-ci-btn-done" id="s1-lee-done">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Logged today</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="s1-ci-row">
+                    <div class="avatar av-sm av-sage">SC</div>
+                    <div>
+                      <div class="s1-ci-name">Sam Chen</div>
+                      <div class="s1-ci-sub">Last spoke 3 weeks ago</div>
+                    </div>
+                    <div class="s1-ci-action-wrap">
+                      <div class="s1-ci-btn s1-ci-btn-idle">Reached out</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bottom Tab Bar -->
+              <div class="tab-bar">
+                <div class="tab-item active" id="s1-tab-today">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <span class="tab-label">Today</span>
+                </div>
+                <div class="tab-item" id="s1-tab-people">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span class="tab-label">People</span>
+                </div>
+                <div class="tab-item">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  <span class="tab-label">Settings</span>
+                </div>
+                <div class="home-pill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      const countEl = document.getElementById('s1-fu-count');
+      const doneNoteEl = document.getElementById('s1-completed-note');
+      const fuTitleEl = document.getElementById('s1-fu-title');
+      const state = { fuDone: 0 };
+
+      function syncFollowUpText() {
+        const isDone = state.fuDone >= 0.5;
+        countEl.textContent = isDone ? '0 open' : '1 open';
+        doneNoteEl.textContent = isDone ? '2 completed today' : '1 completed today';
+        fuTitleEl.style.textDecoration = isDone ? 'line-through' : 'none';
+      }
+
+      // Frame 0: crisp, already populated with a gentle micro-settle so t=0 is never empty
+      gsap.set('#s1-check-fill', { autoAlpha: 0, scale: 0.4 });
+      gsap.set('#s1-done-pill', { autoAlpha: 0, scale: 0.85 });
+      gsap.set('#s1-lee-done', { autoAlpha: 0, scale: 0.88 });
+
+      tl.fromTo('#s1-phone',
+        { y: 12, scale: 0.994 },
+        { y: 0, scale: 1, duration: 0.42, ease: 'power3.out' },
+        0
+      );
+
+      // 0.85s: Maya Rosen Birthday card gently spotlights
+      tl.to('#s1-bday-card', {
+        scale: 1.028,
+        boxShadow: '0 18px 36px rgba(135, 103, 54, 0.18)',
+        duration: 0.36,
+        ease: 'power3.out'
+      }, 0.85);
+      tl.to('#s1-bday-card', {
+        scale: 1,
+        boxShadow: '0 0px 0px rgba(135, 103, 54, 0)',
+        duration: 0.34,
+        ease: 'power2.inOut'
+      }, 1.95);
+
+      // 2.25s: Daniel Kim follow-up checks off live
+      tl.to('#s1-check-ring', { scale: 0.88, duration: 0.09, ease: 'power2.in' }, 2.22);
+      tl.to('#s1-check-ring', { scale: 1, duration: 0.24, ease: 'back.out(2.2)' }, 2.31);
+      tl.to('#s1-check-fill', { autoAlpha: 1, scale: 1, duration: 0.26, ease: 'back.out(2.4)' }, 2.30);
+      tl.to('#s1-due-pill', { autoAlpha: 0, scale: 0.88, duration: 0.18, ease: 'power2.in' }, 2.30);
+      tl.to('#s1-done-pill', { autoAlpha: 1, scale: 1, duration: 0.24, ease: 'power3.out' }, 2.36);
+      tl.to('#s1-fu-text', { opacity: 0.52, duration: 0.24, ease: 'power2.out' }, 2.34);
+      tl.to(state, { fuDone: 1, duration: 0.1, onUpdate: syncFollowUpText }, 2.32);
+
+      // 3.80s: Lee Okafor "Reached out" pill toggles to "Logged today"
+      tl.to('#s1-lee-idle', { scale: 0.92, duration: 0.09, ease: 'power2.in' }, 3.76);
+      tl.to('#s1-lee-idle', { autoAlpha: 0, scale: 0.88, duration: 0.16, ease: 'power2.in' }, 3.85);
+      tl.to('#s1-lee-done', { autoAlpha: 1, scale: 1, duration: 0.26, ease: 'back.out(2.0)' }, 3.88);
+
+      // 5.25s: People tab highlights before transitioning to Scene 2
+      tl.to('#s1-tab-today', { color: '#8E939E', duration: 0.22, ease: 'power2.out' }, 5.25);
+      tl.to('#s1-tab-people', { color: '#16325B', scale: 1.06, duration: 0.22, ease: 'power2.out' }, 5.25);
+
+      // 5.60s: Clean blur-fade exit on header while phone nudges gently
+      tl.to('#s1-header', { opacity: 0, filter: 'blur(8px)', y: -12, duration: 0.34, ease: 'power2.in' }, 5.60);
+      tl.to('#s1-phone', { scale: 0.97, opacity: 0.88, duration: 0.36, ease: 'power2.in' }, 5.62);
+
+      tl.set({}, {}, 6.0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['scene-today'] = tl;
+    })();
+  </script>
+</template>

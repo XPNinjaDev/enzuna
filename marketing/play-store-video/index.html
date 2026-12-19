@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enzuna: Google Play Store Preview Video</title>
+  <link rel="stylesheet" href="assets/editorial.css" />
+  <style>
+    @font-face {
+      font-family: 'Source Serif 4';
+      src: url('assets/fonts/SourceSerif4-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: 'Source Serif 4';
+      src: url('assets/fonts/SourceSerif4-Semibold.ttf') format('truetype');
+      font-weight: 600;
+      font-style: normal;
+      font-display: block;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #0A2344;
+    }
+
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+    }
+
+    .scene-host {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"
+    data-composition-id="main"
+    data-start="0"
+    data-duration="28"
+    data-width="1080"
+    data-height="1920"
+  >
+    <!-- Scene 1: Today (0s -> 6s) -->
+    <div id="host-today" class="clip scene-host"
+      data-composition-src="compositions/scene-today.html"
+      data-composition-id="scene-today"
+      data-start="0"
+      data-duration="6"
+      data-track-index="0"
+      data-track-kind="graphics"
+    ></div>
+
+    <!-- Scene 2: People (6s -> 11s) -->
+    <div id="host-people" class="clip scene-host"
+      data-composition-src="compositions/scene-people.html"
+      data-composition-id="scene-people"
+      data-start="6"
+      data-duration="5"
+      data-track-index="0"
+      data-track-kind="graphics"
+    ></div>
+
+    <!-- Scene 3: Profile & Notes (11s -> 17.5s) -->
+    <div id="host-notes" class="clip scene-host"
+      data-composition-src="compositions/scene-notes.html"
+      data-composition-id="scene-notes"
+      data-start="11"
+      data-duration="6.5"
+      data-track-index="0"
+      data-track-kind="graphics"
+    ></div>
+
+    <!-- Scene 4: Family & Related Birthdays (17.5s -> 23s) -->
+    <div id="host-family" class="clip scene-host"
+      data-composition-src="compositions/scene-family.html"
+      data-composition-id="scene-family"
+      data-start="17.5"
+      data-duration="5.5"
+      data-track-index="0"
+      data-track-kind="graphics"
+    ></div>
+
+    <!-- Scene 5: Privacy & Enzuna End Card (23s -> 28s) -->
+    <div id="host-privacy" class="clip scene-host"
+      data-composition-src="compositions/scene-privacy.html"
+      data-composition-id="scene-privacy"
+      data-start="23"
+      data-duration="5"
+      data-track-index="0"
+      data-track-kind="graphics"
+    ></div>
+
+    <!-- Original royalty-free ambient acoustic/Rhodes soundtrack -->
+    <audio id="ambient-score" class="clip"
+      src="assets/ambient.wav"
+      data-start="0"
+      data-duration="28"
+      data-track-index="1"
+      data-track-kind="audio"
+      data-volume="0.85"
+    ></audio>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.set({}, {}, 28);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+    })();
+  </script>
+</body>
+</html>
