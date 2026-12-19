@@ -5,7 +5,8 @@
   "scripts": {
     "capture": "node capture.mjs",
     "capture:play-store": "node capture.mjs --play-store",
-    "play-store": "node capture.mjs --play-store && node create-play-store-assets.mjs",
+    "play-store": "node create-play-store-assets.mjs && node create-play-store-variants.mjs && node create-play-store-variants.mjs --apply panorama",
+    "play-store:variants": "node create-play-store-variants.mjs",
     "hero": "node create-hero.mjs",
     "all": "node capture.mjs && node create-hero.mjs"
   },

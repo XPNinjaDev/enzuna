@@ -80,7 +80,7 @@ npm install
 npm run all          # screenshots + hero images
 npm run capture      # phone screenshots only
 npm run hero         # marketing composites only
-npm run play-store   # Play Console screenshots and graphics
+npm run play-store   # Play Console icon, panorama screenshots, and feature graphic
 ```
 
 ### UI sync sources

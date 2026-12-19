@@ -137,8 +137,11 @@ async function resizePlayScreenshots() {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   await createPlayIcon();
-  await createFeatureGraphic();
-  await resizePlayScreenshots();
+  // Feature graphic and phone screenshots now come from create-play-store-variants.mjs.
+  if (process.argv.includes('--legacy-graphics')) {
+    await createFeatureGraphic();
+    await resizePlayScreenshots();
+  }
 }
 
 main().catch((err) => {
