@@ -6,8 +6,9 @@ import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } fro
 import { BirthdayPickerField } from '@/components/ui/BirthdayPickerField';
 import { useKeyboardScroll } from '@/components/ui/KeyboardAwareScrollView';
 import { DashedAddButton, FieldLabel, InlineInput } from '@/components/ui/SectionCard';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import type { ContactRow } from '@/lib/database/contacts';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import type { StoredEmail, StoredPhone } from '@/lib/utils/contact-sync';
 
 type ContactFieldsEditorProps = {
@@ -23,6 +24,8 @@ type ContactFieldsEditorProps = {
 };
 
 function ReadOnlyRow({ label, value }: { label: string; value: string }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.readOnlyRow}>
       <Text style={styles.readOnlyLabel}>{label}</Text>
@@ -36,6 +39,7 @@ function GroupedRowInput({
   style,
   ...props
 }: TextInputProps) {
+  const { paper } = useTheme();
   const inputRef = useRef<TextInput>(null);
   const keyboardScroll = useKeyboardScroll();
 
@@ -43,7 +47,7 @@ function GroupedRowInput({
     <TextInput
       ref={inputRef}
       {...props}
-      placeholderTextColor={theme.paper.text.tertiary}
+      placeholderTextColor={paper.text.tertiary}
       onFocus={(event) => {
         keyboardScroll?.scrollToFocusedInput(inputRef.current);
         onFocus?.(event);
@@ -60,6 +64,9 @@ function InlineRemoveButton({
   accessibilityLabel: string;
   onPress: () => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -67,7 +74,7 @@ function InlineRemoveButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.removeCircle, pressed && styles.removeCirclePressed]}>
-      <Ionicons name="remove" size={14} color={theme.paper.clay} />
+      <Ionicons name="remove" size={14} color={paper.clay} />
     </Pressable>
   );
 }
@@ -85,6 +92,7 @@ function PhoneListEditor({
   onChange: (items: StoredPhone[]) => void;
   onPersist: (next?: ContactRow) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
   const touchRowRef = useRef<number | null>(null);
   const focusedRowRef = useRef<number | null>(null);
@@ -210,6 +218,7 @@ function EmailListEditor({
   onChange: (items: StoredEmail[]) => void;
   onPersist: (next?: ContactRow) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [focusNewIndex, setFocusNewIndex] = useState<number | null>(null);
   const touchRowRef = useRef<number | null>(null);
   const focusedRowRef = useRef<number | null>(null);
@@ -371,6 +380,8 @@ export function ContactFieldsEditor({
   committedPhoneCount,
   committedEmailCount,
 }: ContactFieldsEditorProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const hasReadOnlyExtras =
     Boolean(contact.department) ||
     Boolean(contact.nickname) ||
@@ -478,7 +489,7 @@ export function ContactFieldsEditor({
             Address and website details are synced from Contacts.
           </Text>
           <Pressable style={styles.editButton} onPress={onEditInContacts}>
-            <Ionicons name="open-outline" size={16} color={theme.paper.navy} />
+            <Ionicons name="open-outline" size={16} color={paper.navy} />
             <Text style={styles.editButtonLabel}>Edit in Contacts</Text>
           </Pressable>
         </View>
@@ -489,7 +500,7 @@ export function ContactFieldsEditor({
             Contacts app.
           </Text>
           <Pressable style={styles.editButton} onPress={onEditInContacts}>
-            <Ionicons name="open-outline" size={16} color={theme.paper.navy} />
+            <Ionicons name="open-outline" size={16} color={paper.navy} />
             <Text style={styles.editButtonLabel}>Edit in Contacts</Text>
           </Pressable>
         </View>
@@ -498,102 +509,103 @@ export function ContactFieldsEditor({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    gap: theme.spacing[4],
-  },
-  multiBlock: {
-    gap: 10,
-  },
-  groupedList: {
-    backgroundColor: theme.paper.surfaceWarm,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 13,
-    overflow: 'hidden',
-  },
-  groupedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    paddingLeft: 12,
-    paddingRight: 10,
-    gap: 10,
-  },
-  groupedRowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  groupedLabelInput: {
-    width: 74,
-    paddingVertical: 10,
-    paddingHorizontal: 0,
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  groupedVerticalDivider: {
-    width: 1,
-    height: 18,
-    backgroundColor: theme.paper.border,
-  },
-  groupedValueInput: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 10,
-    paddingHorizontal: 0,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  removeCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.claySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeCirclePressed: {
-    opacity: 0.65,
-  },
-  readOnlySection: {
-    gap: theme.spacing[3],
-    paddingTop: theme.spacing[2],
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-  },
-  readOnlySectionTitle: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.9,
-  },
-  readOnlyRow: {
-    gap: theme.spacing[1],
-  },
-  readOnlyLabel: {
-    fontSize: 12,
-    color: theme.paper.text.tertiary,
-  },
-  readOnlyValue: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  helperText: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-  },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    alignSelf: 'flex-start',
-  },
-  editButtonLabel: {
-    fontSize: 14,
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    container: {
+      gap: theme.spacing[4],
+    },
+    multiBlock: {
+      gap: 10,
+    },
+    groupedList: {
+      backgroundColor: paper.surfaceWarm,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 13,
+      overflow: 'hidden',
+    },
+    groupedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 44,
+      paddingLeft: 12,
+      paddingRight: 10,
+      gap: 10,
+    },
+    groupedRowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    groupedLabelInput: {
+      width: 74,
+      paddingVertical: 10,
+      paddingHorizontal: 0,
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    groupedVerticalDivider: {
+      width: 1,
+      height: 18,
+      backgroundColor: paper.border,
+    },
+    groupedValueInput: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 10,
+      paddingHorizontal: 0,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    removeCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.claySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    removeCirclePressed: {
+      opacity: 0.65,
+    },
+    readOnlySection: {
+      gap: theme.spacing[3],
+      paddingTop: theme.spacing[2],
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+    },
+    readOnlySectionTitle: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.tertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.9,
+    },
+    readOnlyRow: {
+      gap: theme.spacing[1],
+    },
+    readOnlyLabel: {
+      fontSize: 12,
+      color: paper.text.tertiary,
+    },
+    readOnlyValue: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    helperText: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+    },
+    editButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      alignSelf: 'flex-start',
+    },
+    editButtonLabel: {
+      fontSize: 14,
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+  });

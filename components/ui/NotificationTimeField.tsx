@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { formatNotificationTime } from '@/lib/database';
 import { loadDateTimePicker } from '@/lib/native/datetimepicker';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type DateTimePickerEvent = import('@react-native-community/datetimepicker').DateTimePickerEvent;
 
@@ -28,6 +29,8 @@ export function NotificationTimeField({
   onChange,
   style,
 }: NotificationTimeFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const DateTimePicker = useMemo(() => loadDateTimePicker(), []);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(() => timeToDate(hour, minute));
@@ -71,7 +74,7 @@ export function NotificationTimeField({
         hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel="Pick reminder time">
-        <Ionicons name="time-outline" size={14} color={theme.paper.navy} />
+        <Ionicons name="time-outline" size={14} color={paper.navy} />
         <Text style={styles.controlText}>{formatNotificationTime(hour, minute)}</Text>
       </Pressable>
 
@@ -111,50 +114,51 @@ export function NotificationTimeField({
   );
 }
 
-const styles = StyleSheet.create({
-  control: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: theme.paper.pillNeutral,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    minHeight: 34,
-  },
-  controlPressed: {
-    opacity: 0.72,
-  },
-  controlText: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  fallbackText: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  sheet: {
-    paddingTop: theme.spacing[2],
-    paddingHorizontal: theme.spacing[5],
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing[2],
-  },
-  sheetTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 20,
-    color: theme.paper.text.primary,
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    control: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: paper.pillNeutral,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      minHeight: 34,
+    },
+    controlPressed: {
+      opacity: 0.72,
+    },
+    controlText: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    fallbackText: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    sheet: {
+      paddingTop: theme.spacing[2],
+      paddingHorizontal: theme.spacing[5],
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: theme.spacing[2],
+    },
+    sheetTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 20,
+      color: paper.text.primary,
+    },
+    doneLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+  });

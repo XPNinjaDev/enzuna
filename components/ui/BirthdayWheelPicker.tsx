@@ -9,7 +9,8 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { daysInMonth, monthShort } from '@/lib/utils/dates';
 
 const ITEM_HEIGHT = 44;
@@ -41,6 +42,7 @@ function clampIndex(index: number, length: number): number {
 }
 
 function WheelColumn<T>({ data, selectedIndex, onSelect, label, flex = 1 }: WheelColumnProps<T>) {
+  const styles = useThemedStyles(createStyles);
   const listRef = useRef<FlatList<T>>(null);
   const safeIndex = clampIndex(selectedIndex, data.length);
 
@@ -107,6 +109,7 @@ export function BirthdayWheelPicker({
   yearMax,
   onChange,
 }: BirthdayWheelPickerProps) {
+  const styles = useThemedStyles(createStyles);
   const leapYear = includeYear ? year : 2000;
   const maxDay = daysInMonth(month, leapYear);
   const safeDay = Math.min(day, maxDay);
@@ -168,48 +171,49 @@ export function BirthdayWheelPicker({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    height: PICKER_HEIGHT,
-    justifyContent: 'center',
-  },
-  columns: {
-    flexDirection: 'row',
-    height: PICKER_HEIGHT,
-    overflow: 'hidden',
-  },
-  wheelColumn: {
-    height: PICKER_HEIGHT,
-  },
-  wheelList: {
-    flex: 1,
-  },
-  wheelContent: {
-    paddingVertical: WHEEL_PAD,
-  },
-  wheelItem: {
-    height: ITEM_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wheelItemText: {
-    fontSize: theme.font.sizes.body,
-    color: theme.paper.text.tertiary,
-  },
-  wheelItemTextSelected: {
-    color: theme.paper.text.primary,
-    fontWeight: theme.font.weights.semibold,
-  },
-  selectionOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectionBand: {
-    width: '100%',
-    height: ITEM_HEIGHT,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.paper.border,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    wrap: {
+      height: PICKER_HEIGHT,
+      justifyContent: 'center',
+    },
+    columns: {
+      flexDirection: 'row',
+      height: PICKER_HEIGHT,
+      overflow: 'hidden',
+    },
+    wheelColumn: {
+      height: PICKER_HEIGHT,
+    },
+    wheelList: {
+      flex: 1,
+    },
+    wheelContent: {
+      paddingVertical: WHEEL_PAD,
+    },
+    wheelItem: {
+      height: ITEM_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    wheelItemText: {
+      fontSize: theme.font.sizes.body,
+      color: paper.text.tertiary,
+    },
+    wheelItemTextSelected: {
+      color: paper.text.primary,
+      fontWeight: theme.font.weights.semibold,
+    },
+    selectionOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectionBand: {
+      width: '100%',
+      height: ITEM_HEIGHT,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: paper.border,
+    },
+  });

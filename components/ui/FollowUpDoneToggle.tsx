@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type FollowUpDoneToggleProps = {
   completed: boolean;
@@ -16,6 +17,8 @@ export function FollowUpDoneToggle({
   accessibilityLabel,
   size = 'md',
 }: FollowUpDoneToggleProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const dimension = size === 'sm' ? 18 : 22;
   const iconSize = size === 'sm' ? 11 : 13;
 
@@ -35,7 +38,7 @@ export function FollowUpDoneToggle({
         pressed && styles.pressed,
       ]}>
       {completed ? (
-        <Ionicons name="checkmark" size={iconSize} color={theme.paper.sage} />
+        <Ionicons name="checkmark" size={iconSize} color={paper.sage} />
       ) : null}
     </Pressable>
   );
@@ -47,6 +50,9 @@ type FollowUpLaterButtonProps = {
 };
 
 export function FollowUpLaterButton({ onPress, accessibilityLabel }: FollowUpLaterButtonProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -54,36 +60,37 @@ export function FollowUpLaterButton({ onPress, accessibilityLabel }: FollowUpLat
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? 'Later'}
       style={({ pressed }) => [styles.laterIconButton, pressed && styles.pressed]}>
-      <Ionicons name="time-outline" size={18} color={theme.paper.text.tertiary} />
+      <Ionicons name="time-outline" size={18} color={paper.text.tertiary} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  ring: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  ringOpen: {
-    borderWidth: 1.75,
-    borderColor: theme.paper.navy,
-    backgroundColor: 'transparent',
-  },
-  ringDone: {
-    borderWidth: 1.5,
-    borderColor: theme.paper.sage,
-    backgroundColor: theme.paper.sageSoft,
-  },
-  laterIconButton: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    ring: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    ringOpen: {
+      borderWidth: 1.75,
+      borderColor: paper.navy,
+      backgroundColor: 'transparent',
+    },
+    ringDone: {
+      borderWidth: 1.5,
+      borderColor: paper.sage,
+      backgroundColor: paper.sageSoft,
+    },
+    laterIconButton: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    pressed: {
+      opacity: 0.65,
+    },
+  });

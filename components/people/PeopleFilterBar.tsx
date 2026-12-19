@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type ListChip = {
   id: string;
@@ -16,6 +17,7 @@ type PeopleFilterBarProps = {
 };
 
 export function PeopleFilterBar({ lists, activeListId, onSelect, onCreate }: PeopleFilterBarProps) {
+  const styles = useThemedStyles(createStyles);
   const scrollRef = useRef<ScrollView>(null);
   const offsets = useRef<Record<string, number>>({});
 
@@ -78,6 +80,7 @@ function TabLink({
   onPress: () => void;
   accessibilityLabel: string;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -92,55 +95,56 @@ function TabLink({
   );
 }
 
-const styles = StyleSheet.create({
-  strip: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.border,
-  },
-  scroll: {
-    flexGrow: 0,
-  },
-  scrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-    paddingHorizontal: theme.spacing[6],
-  },
-  tab: {
-    paddingTop: 4,
-    paddingBottom: 10,
-    position: 'relative',
-  },
-  tabLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.tertiary,
-  },
-  tabLabelActive: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.semibold,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: theme.paper.navy,
-  },
-  addButton: {
-    paddingTop: 4,
-    paddingBottom: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    strip: {
+      borderBottomWidth: 1,
+      borderBottomColor: paper.border,
+    },
+    scroll: {
+      flexGrow: 0,
+    },
+    scrollContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 20,
+      paddingHorizontal: theme.spacing[6],
+    },
+    tab: {
+      paddingTop: 4,
+      paddingBottom: 10,
+      position: 'relative',
+    },
+    tabLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.tertiary,
+    },
+    tabLabelActive: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.semibold,
+    },
+    activeIndicator: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 2,
+      borderRadius: 2,
+      backgroundColor: paper.navy,
+    },
+    addButton: {
+      paddingTop: 4,
+      paddingBottom: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    pressed: {
+      opacity: 0.65,
+    },
+  });

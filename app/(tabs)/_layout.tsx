@@ -3,22 +3,25 @@ import { Tabs } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { hasUnread } = useWhatsNew();
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.paper.navy,
-        tabBarInactiveTintColor: theme.paper.text.tertiary,
+        tabBarActiveTintColor: paper.navy,
+        tabBarInactiveTintColor: paper.text.tertiary,
         tabBarStyle: {
-          backgroundColor: theme.paper.background,
-          borderTopColor: theme.paper.border,
+          backgroundColor: paper.background,
+          borderTopColor: paper.border,
           borderTopWidth: 1,
           height: (Platform.OS === 'ios' ? 56 : 60) + insets.bottom,
           paddingTop: 8,
@@ -59,19 +62,20 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  iconWrap: {
-    position: 'relative',
-  },
-  unreadDot: {
-    position: 'absolute',
-    top: -1,
-    right: -3,
-    width: 7,
-    height: 7,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.logoDot,
-    borderWidth: 1.2,
-    borderColor: theme.paper.background,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    iconWrap: {
+      position: 'relative',
+    },
+    unreadDot: {
+      position: 'absolute',
+      top: -1,
+      right: -3,
+      width: 7,
+      height: 7,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.logoDot,
+      borderWidth: 1.2,
+      borderColor: paper.background,
+    },
+  });

@@ -15,7 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const SHEET_BASE_PADDING_BOTTOM = theme.spacing[6];
 const DISMISS_DISTANCE = 80;
@@ -134,6 +135,7 @@ export function BottomSheet({
   hideHandle = false,
   swipeToDismiss = true,
 }: BottomSheetProps) {
+  const styles = useThemedStyles(createStyles);
   const trackedKeyboardHeight = useSheetKeyboardHeight(visible);
   const resolvedKeyboardHeight = Math.max(keyboardHeight, trackedKeyboardHeight);
   const { insets, backdropPaddingBottom, sheetPaddingBottom } =
@@ -253,40 +255,41 @@ export function BottomSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(23, 24, 28, 0.34)',
-  },
-  contentArea: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  dismissArea: {
-    flex: 1,
-  },
-  sheet: {
-    maxHeight: '100%',
-    backgroundColor: theme.paper.background,
-    borderTopLeftRadius: theme.radius['2xl'],
-    borderTopRightRadius: theme.radius['2xl'],
-    paddingTop: 0,
-  },
-  /** Fill the space above the keyboard so pinned actions stay on screen and the list can shrink. */
-  sheetWithKeyboard: {
-    maxHeight: '96%',
-    flexShrink: 1,
-  },
-  handleTouchArea: {
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 14,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.handle,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: paper.overlayScrim,
+    },
+    contentArea: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    dismissArea: {
+      flex: 1,
+    },
+    sheet: {
+      maxHeight: '100%',
+      backgroundColor: paper.background,
+      borderTopLeftRadius: theme.radius['2xl'],
+      borderTopRightRadius: theme.radius['2xl'],
+      paddingTop: 0,
+    },
+    /** Fill the space above the keyboard so pinned actions stay on screen and the list can shrink. */
+    sheetWithKeyboard: {
+      maxHeight: '96%',
+      flexShrink: 1,
+    },
+    handleTouchArea: {
+      width: '100%',
+      alignItems: 'center',
+      paddingTop: 10,
+      paddingBottom: 14,
+    },
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.handle,
+    },
+  });

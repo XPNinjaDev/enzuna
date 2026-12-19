@@ -4,10 +4,11 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 
 import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { DatePickerField } from '@/components/ui/DateFields';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import { trackNoteAdded } from '@/lib/analytics/events';
 import { createNote, deleteNote, updateNote, type PersonNote } from '@/lib/database/notes';
 import { formatNoteDate, previewNotes, seeAllNotesLabel } from '@/lib/notes/format';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { todayIsoDate } from '@/lib/utils/dates';
 
 function latestSelectableNoteDay(): Date {
@@ -26,6 +27,7 @@ export function PersonNoteList({
   onSeeAll: () => void;
   showHeader?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   const preview = previewNotes(notes);
   const seeAll = seeAllNotesLabel(notes.length);
 
@@ -75,6 +77,7 @@ export function NoteHistoryList({
   notes: PersonNote[];
   onPressNote: (note: PersonNote) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.historyCard}>
       {notes.map((note, index) => (
@@ -114,6 +117,8 @@ function NoteRow({
   last: boolean;
   numberOfLines?: number;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const date = formatNoteDate(note.notedOn);
   return (
     <Pressable
@@ -123,7 +128,7 @@ function NoteRow({
       accessibilityLabel={`Edit note, ${date}. ${note.body}`}>
       <View style={styles.noteTop}>
         <Text style={styles.date}>{date}</Text>
-        <Ionicons name="pencil-outline" size={14} color={theme.paper.text.tertiary} />
+        <Ionicons name="pencil-outline" size={14} color={paper.text.tertiary} />
       </View>
       <Text style={styles.body} numberOfLines={numberOfLines}>
         {note.body}
@@ -145,6 +150,8 @@ export function NoteComposer({
   onSave,
   onDelete,
 }: ComposerProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const paperMaxHeight = useKeyboardListMaxHeight(visible, 240, 210);
   const firstName = personName?.trim().split(/\s+/)[0];
   const sheetTitle = editing
@@ -181,7 +188,7 @@ export function NoteComposer({
         value={body}
         onChangeText={onChangeBody}
         placeholder="What do you want to remember?"
-        placeholderTextColor={theme.paper.text.tertiary}
+        placeholderTextColor={paper.text.tertiary}
         style={[
           styles.composerPaper,
           { maxHeight: paperMaxHeight, minHeight: Math.min(140, paperMaxHeight) },
@@ -303,153 +310,154 @@ export function usePersonNoteComposer(profileId: string | null, onSaved: () => v
   };
 }
 
-const styles = StyleSheet.create({
-  journalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  journalEyebrow: {
-    ...paperText.eyebrow,
-  },
-  journalAllLink: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  empty: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: theme.paper.text.tertiary,
-    paddingTop: 6,
-  },
-  note: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  noteLast: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
-  },
-  noteTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-    marginBottom: 3,
-  },
-  date: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: theme.paper.text.tertiary,
-  },
-  body: {
-    fontSize: 14.5,
-    lineHeight: 21,
-    color: theme.paper.text.primary,
-  },
-  seeAll: {
-    minHeight: 38,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  seeAllLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  historyCard: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.xl,
-    marginHorizontal: theme.spacing[5],
-    marginTop: theme.spacing[3],
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  composerSheet: {
-    backgroundColor: theme.paper.composerSurface,
-    paddingHorizontal: 22,
-  },
-  composerTop: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.border,
-  },
-  composerEyebrow: {
-    ...paperText.eyebrow,
-    marginBottom: 2,
-  },
-  composerTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 21,
-    color: theme.paper.text.primary,
-  },
-  cancelLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.tertiary,
-  },
-  datePillWrap: {
-    flexShrink: 0,
-    marginTop: 14,
-    alignSelf: 'flex-start',
-  },
-  composerPaper: {
-    flexShrink: 1,
-    marginTop: 14,
-    minHeight: 140,
-    maxHeight: 240,
-    fontSize: 16,
-    lineHeight: 25,
-    color: theme.paper.text.primary,
-    textAlignVertical: 'top',
-    padding: 0,
-  },
-  composerFooter: {
-    flexShrink: 0,
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  privateCaption: {
-    fontSize: 12,
-    color: theme.paper.text.tertiary,
-  },
-  deleteLabel: {
-    color: theme.paper.clay,
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-  },
-  saveButton: {
-    backgroundColor: theme.paper.navy,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  saveButtonDisabled: {
-    opacity: 0.55,
-  },
-  saveButtonLabel: {
-    color: theme.paper.onAccent,
-    fontWeight: theme.font.weights.semibold,
-    fontSize: 14,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    journalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+    },
+    journalEyebrow: {
+      ...paperText.eyebrow,
+    },
+    journalAllLink: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    empty: {
+      fontSize: 14,
+      lineHeight: 21,
+      color: paper.text.tertiary,
+      paddingTop: 6,
+    },
+    note: {
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    noteLast: {
+      borderBottomWidth: 0,
+      paddingBottom: 0,
+    },
+    noteTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+      marginBottom: 3,
+    },
+    date: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+      color: paper.text.tertiary,
+    },
+    body: {
+      fontSize: 14.5,
+      lineHeight: 21,
+      color: paper.text.primary,
+    },
+    seeAll: {
+      minHeight: 38,
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
+    },
+    seeAllLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    historyCard: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.xl,
+      marginHorizontal: theme.spacing[5],
+      marginTop: theme.spacing[3],
+      paddingHorizontal: 18,
+      paddingVertical: 12,
+    },
+    composerSheet: {
+      backgroundColor: paper.composerSurface,
+      paddingHorizontal: 22,
+    },
+    composerTop: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.border,
+    },
+    composerEyebrow: {
+      ...paperText.eyebrow,
+      marginBottom: 2,
+    },
+    composerTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 21,
+      color: paper.text.primary,
+    },
+    cancelLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.tertiary,
+    },
+    datePillWrap: {
+      flexShrink: 0,
+      marginTop: 14,
+      alignSelf: 'flex-start',
+    },
+    composerPaper: {
+      flexShrink: 1,
+      marginTop: 14,
+      minHeight: 140,
+      maxHeight: 240,
+      fontSize: 16,
+      lineHeight: 25,
+      color: paper.text.primary,
+      textAlignVertical: 'top',
+      padding: 0,
+    },
+    composerFooter: {
+      flexShrink: 0,
+      marginTop: 16,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: paper.border,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    privateCaption: {
+      fontSize: 12,
+      color: paper.text.tertiary,
+    },
+    deleteLabel: {
+      color: paper.clay,
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+    },
+    saveButton: {
+      backgroundColor: paper.navy,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+    },
+    saveButtonDisabled: {
+      opacity: 0.55,
+    },
+    saveButtonLabel: {
+      color: paper.onAccent,
+      fontWeight: theme.font.weights.semibold,
+      fontSize: 14,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  });

@@ -1,20 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { DEFAULT_PAPER_PALETTE, theme, type PaperBadgeColors } from '@/constants/theme';
+import { useTheme } from '@/lib/theme-pack/useTheme';
 import { getContactInitials } from '@/lib/utils/contact-initials';
 
-export function getAvatarPalette(seed: string): { bg: string; fg: string } {
+export function getAvatarPalette(
+  seed: string,
+  palettes: readonly PaperBadgeColors[] = DEFAULT_PAPER_PALETTE.avatarTints,
+): { bg: string; fg: string } {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) {
     hash = seed.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const palettes = theme.paper.avatarTints;
-  return palettes[Math.abs(hash) % palettes.length];
+  const source = palettes.length > 0 ? palettes : DEFAULT_PAPER_PALETTE.avatarTints;
+  return source[Math.abs(hash) % source.length];
 }
 
-export function getAvatarTint(seed: string): string {
-  return getAvatarPalette(seed).bg;
+export function getAvatarTint(
+  seed: string,
+  palettes: readonly PaperBadgeColors[] = DEFAULT_PAPER_PALETTE.avatarTints,
+): string {
+  return getAvatarPalette(seed, palettes).bg;
 }
 
 type AvatarProps = {
@@ -41,7 +48,8 @@ function InitialsAvatar({
   size: keyof typeof SIZES;
   dimension: number;
 }) {
-  const palette = getAvatarPalette(seed);
+  const { paper } = useTheme();
+  const palette = getAvatarPalette(seed, paper.avatarTints);
   const useSerif = size === 'lg' || size === 'profile' || size === 'xl';
 
   return (

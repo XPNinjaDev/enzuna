@@ -8,7 +8,7 @@ import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { NotificationTimeField } from '@/components/ui/NotificationTimeField';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import {
   getAnalyticsSharingEnabled,
   setAnalyticsSharingEnabled,
@@ -46,6 +46,7 @@ import {
   type PermissionRecovery,
 } from '@/lib/permissions/recover';
 import { resetOnboarding } from '@/lib/storage';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 
 type SettingRow = {
@@ -76,6 +77,8 @@ const NOTIFICATION_SETTINGS: Omit<SettingRow, 'enabled'>[] = [
 export default function SettingsScreen() {
   const router = useRouter();
   const posthog = usePostHog();
+  const { paper, seasonalThemesEnabled, setSeasonalThemesEnabled } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { hasUnread: hasUnreadWhatsNew, latestRelease } = useWhatsNew();
   const appVersion = Constants.expoConfig?.version ?? '1.6';
   const [rows, setRows] = useState<SettingRow[]>(
@@ -328,8 +331,8 @@ export default function SettingsScreen() {
                 <Switch
                   value={row.enabled}
                   onValueChange={(value) => toggleSetting(row.key, value)}
-                  trackColor={{ false: theme.paper.switchTrackOff, true: theme.paper.navy }}
-                  thumbColor={theme.paper.surface}
+                  trackColor={{ false: paper.switchTrackOff, true: paper.navy }}
+                  thumbColor={paper.surface}
                 />
               </View>
             ))}
@@ -372,6 +375,30 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Appearance</Text>
+          <View style={styles.groupCard}>
+            <View style={styles.settingRow}>
+              <View style={styles.settingCopy}>
+                <Text style={styles.settingTitle}>Seasonal themes</Text>
+                <Text style={styles.settingSubtitle}>
+                  Allow occasional seasonal colors and art. Turn off to always keep the default
+                  Editorial Paper look.
+                </Text>
+              </View>
+              <Switch
+                value={seasonalThemesEnabled}
+                onValueChange={(value) => {
+                  void setSeasonalThemesEnabled(value);
+                }}
+                accessibilityLabel="Seasonal themes"
+                trackColor={{ false: paper.switchTrackOff, true: paper.navy }}
+                thumbColor={paper.surface}
+              />
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionLabel}>Your data</Text>
           <View style={styles.groupCard}>
             <View style={[styles.copyBlock, styles.rowBorder]}>
@@ -395,7 +422,7 @@ export default function SettingsScreen() {
                 <Text style={styles.settingTitle}>Export notebook</Text>
                 <Text style={styles.settingSubtitle}>Save contacts and notes to a file.</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={paper.text.tertiary} />
             </Pressable>
             <Pressable
               onPress={handleImportNotebook}
@@ -413,7 +440,7 @@ export default function SettingsScreen() {
                   Replace this device&apos;s notebook with a backup.
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={paper.text.tertiary} />
             </Pressable>
           </View>
         </View>
@@ -441,7 +468,7 @@ export default function SettingsScreen() {
                     : 'Recent updates and improvements.'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={paper.text.tertiary} />
             </Pressable>
 
             <Pressable
@@ -455,7 +482,7 @@ export default function SettingsScreen() {
                   Ideas, bugs, or anything that would make Enzuna gentler.
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={paper.text.tertiary} />
             </Pressable>
           </View>
         </View>
@@ -472,8 +499,9 @@ export default function SettingsScreen() {
               <Text style={styles.privacyNote}>
                 Enzuna collects anonymous usage statistics to improve the app (on by default; turn
                 off below). Production builds automatically send crash reports to help fix defects.
-                Feedback, optional update-note emails, and online place search send data only when
-                you choose to use those features.
+                The app also fetches public release notes and seasonal theme files from enzuna.app;
+                no notebook data is sent. Feedback, optional update-note emails, and online place
+                search send data only when you choose to use those features.
               </Text>
             </View>
 
@@ -488,8 +516,8 @@ export default function SettingsScreen() {
               <Switch
                 value={analyticsSharingEnabled}
                 onValueChange={toggleAnalyticsSharing}
-                trackColor={{ false: theme.paper.switchTrackOff, true: theme.paper.navy }}
-                thumbColor={theme.paper.surface}
+                trackColor={{ false: paper.switchTrackOff, true: paper.navy }}
+                thumbColor={paper.surface}
               />
             </View>
 
@@ -502,7 +530,7 @@ export default function SettingsScreen() {
                 <Text style={styles.settingTitle}>Privacy policy</Text>
                 <Text style={styles.settingSubtitle}>Full details at enzuna.app/privacy</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={paper.text.tertiary} />
             </Pressable>
 
             <View style={styles.pillStrip}>
@@ -542,200 +570,201 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingTop: theme.spacing[1],
-    paddingBottom: theme.spacing[8],
-  },
-  section: {
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[5],
-  },
-  sectionLabel: {
-    ...paperText.eyebrow,
-    paddingHorizontal: theme.spacing[1],
-    marginBottom: 8,
-  },
-  groupCard: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.xl,
-    overflow: 'hidden',
-  },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
-    paddingHorizontal: theme.spacing[4],
-    gap: theme.spacing[3],
-  },
-  linkRowPressed: {
-    backgroundColor: theme.paper.surfaceWarm,
-  },
-  linkRowDisabled: {
-    opacity: 0.5,
-  },
-  settingCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  titleWithBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.logoDot,
-  },
-  settingTitle: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.primary,
-    lineHeight: 20,
-  },
-  settingSubtitle: {
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-    lineHeight: 18,
-  },
-  calloutWrap: {
-    padding: theme.spacing[3],
-  },
-  permissionCallout: {
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing[3],
-    gap: theme.spacing[3],
-  },
-  permissionCalloutText: {
-    fontSize: 14,
-    color: theme.paper.text.primary,
-    lineHeight: 20,
-  },
-  cardIntro: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-    paddingHorizontal: theme.spacing[4],
-    paddingTop: 13,
-    paddingBottom: 2,
-  },
-  intervalPills: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 14,
-  },
-  intervalPill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surfaceWarm,
-    paddingVertical: 8,
-    paddingHorizontal: 2,
-  },
-  intervalPillActive: {
-    backgroundColor: theme.paper.navy,
-    borderColor: theme.paper.navy,
-  },
-  intervalPillLabel: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  intervalPillLabelActive: {
-    color: theme.paper.onAccent,
-    fontWeight: theme.font.weights.semibold,
-  },
-  copyBlock: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 14,
-    gap: theme.spacing[2],
-  },
-  backupCopy: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-  },
-  privacyCopy: {
-    fontSize: 14,
-    color: theme.paper.text.secondary,
-    lineHeight: 21,
-  },
-  privacyNote: {
-    fontSize: 12.5,
-    color: theme.paper.text.tertiary,
-    lineHeight: 18,
-  },
-  pillStrip: {
-    backgroundColor: theme.paper.surfaceWarm,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-    paddingVertical: 11,
-    paddingHorizontal: theme.spacing[4],
-    flexDirection: 'row',
-    gap: theme.spacing[2],
-  },
-  pill: {
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 5,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  footer: {
-    textAlign: 'center',
-    marginTop: theme.spacing[1],
-    fontSize: 13,
-    color: theme.paper.text.tertiary,
-  },
-  scheduledCount: {
-    textAlign: 'center',
-    marginTop: theme.spacing[1],
-    fontSize: 12,
-    color: theme.paper.text.tertiary,
-  },
-  devActions: {
-    marginTop: theme.spacing[3],
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  devAction: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: theme.paper.text.tertiary,
-    paddingVertical: 2,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingTop: theme.spacing[1],
+      paddingBottom: theme.spacing[8],
+    },
+    section: {
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[5],
+    },
+    sectionLabel: {
+      ...paperText.eyebrow,
+      paddingHorizontal: theme.spacing[1],
+      marginBottom: 8,
+    },
+    groupCard: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.xl,
+      overflow: 'hidden',
+    },
+    rowBorder: {
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    settingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 13,
+      paddingHorizontal: theme.spacing[4],
+      gap: theme.spacing[3],
+    },
+    linkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 13,
+      paddingHorizontal: theme.spacing[4],
+      gap: theme.spacing[3],
+    },
+    linkRowPressed: {
+      backgroundColor: paper.surfaceWarm,
+    },
+    linkRowDisabled: {
+      opacity: 0.5,
+    },
+    settingCopy: {
+      flex: 1,
+      gap: 2,
+    },
+    titleWithBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+    },
+    unreadDot: {
+      width: 7,
+      height: 7,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.logoDot,
+    },
+    settingTitle: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.primary,
+      lineHeight: 20,
+    },
+    settingSubtitle: {
+      fontSize: 12.5,
+      color: paper.text.secondary,
+      lineHeight: 18,
+    },
+    calloutWrap: {
+      padding: theme.spacing[3],
+    },
+    permissionCallout: {
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      borderRadius: theme.radius.lg,
+      padding: theme.spacing[3],
+      gap: theme.spacing[3],
+    },
+    permissionCalloutText: {
+      fontSize: 14,
+      color: paper.text.primary,
+      lineHeight: 20,
+    },
+    cardIntro: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+      paddingHorizontal: theme.spacing[4],
+      paddingTop: 13,
+      paddingBottom: 2,
+    },
+    intervalPills: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingTop: 10,
+      paddingBottom: 14,
+    },
+    intervalPill: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surfaceWarm,
+      paddingVertical: 8,
+      paddingHorizontal: 2,
+    },
+    intervalPillActive: {
+      backgroundColor: paper.navy,
+      borderColor: paper.navy,
+    },
+    intervalPillLabel: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    intervalPillLabelActive: {
+      color: paper.onAccent,
+      fontWeight: theme.font.weights.semibold,
+    },
+    copyBlock: {
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: 14,
+      gap: theme.spacing[2],
+    },
+    backupCopy: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+    },
+    privacyCopy: {
+      fontSize: 14,
+      color: paper.text.secondary,
+      lineHeight: 21,
+    },
+    privacyNote: {
+      fontSize: 12.5,
+      color: paper.text.tertiary,
+      lineHeight: 18,
+    },
+    pillStrip: {
+      backgroundColor: paper.surfaceWarm,
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+      paddingVertical: 11,
+      paddingHorizontal: theme.spacing[4],
+      flexDirection: 'row',
+      gap: theme.spacing[2],
+    },
+    pill: {
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: 5,
+    },
+    pillText: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    footer: {
+      textAlign: 'center',
+      marginTop: theme.spacing[1],
+      fontSize: 13,
+      color: paper.text.tertiary,
+    },
+    scheduledCount: {
+      textAlign: 'center',
+      marginTop: theme.spacing[1],
+      fontSize: 12,
+      color: paper.text.tertiary,
+    },
+    devActions: {
+      marginTop: theme.spacing[3],
+      alignItems: 'center',
+      gap: theme.spacing[2],
+    },
+    devAction: {
+      textAlign: 'center',
+      fontSize: 12,
+      color: paper.text.tertiary,
+      paddingVertical: 2,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  });

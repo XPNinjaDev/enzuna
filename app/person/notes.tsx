@@ -8,10 +8,12 @@ import {
   usePersonNoteComposer,
 } from '@/components/people/PersonNotes';
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { listNotes, type PersonNote } from '@/lib/database/notes';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 export default function PersonNotesScreen() {
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{
     profileId?: string | string[];
@@ -75,17 +77,18 @@ export default function PersonNotesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.paper.background,
-  },
-  content: {
-    paddingBottom: theme.spacing[8],
-    flexGrow: 1,
-  },
-  empty: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[4],
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: paper.background,
+    },
+    content: {
+      paddingBottom: theme.spacing[8],
+      flexGrow: 1,
+    },
+    empty: {
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: theme.spacing[4],
+    },
+  });

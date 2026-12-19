@@ -10,12 +10,14 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useKeyboardScroll } from '@/components/ui/KeyboardAwareScrollView';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const COLLAPSE_MS = 280;
 const COLLAPSE_EASING = Easing.bezier(0.4, 0, 0.2, 1);
 
 function CollapsibleChevron({ open, size = 16 }: { open: boolean; size?: number }) {
+  const { paper } = useTheme();
   const rotation = useSharedValue(open ? 180 : 0);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ function CollapsibleChevron({ open, size = 16 }: { open: boolean; size?: number 
 
   return (
     <Animated.View style={chevronStyle}>
-      <Ionicons name="chevron-down" size={size} color={theme.paper.text.tertiary} />
+      <Ionicons name="chevron-down" size={size} color={paper.text.tertiary} />
     </Animated.View>
   );
 }
@@ -47,6 +49,7 @@ function AnimatedCollapsible({
   contentStyle?: object;
   onExpandStart?: (contentHeight: number) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [mounted, setMounted] = useState(open);
   const height = useSharedValue(0);
   const measuredHeightRef = useRef(0);
@@ -194,6 +197,7 @@ export function SectionCard({
   onOpenChange,
   children,
 }: SectionCardProps) {
+  const styles = useThemedStyles(createStyles);
   const { open, toggleOpen, containerRef, handleExpandStart } = useCollapsibleSection(
     defaultOpen,
     'auto',
@@ -234,6 +238,7 @@ export function CollapsibleSubSection({
   defaultOpen = false,
   children,
 }: CollapsibleSubSectionProps) {
+  const styles = useThemedStyles(createStyles);
   const { open, toggleOpen, containerRef, handleExpandStart } = useCollapsibleSection(
     defaultOpen,
     'bottom',
@@ -264,6 +269,7 @@ type FieldLabelProps = {
 };
 
 export function FieldLabel({ label, children }: FieldLabelProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -297,6 +303,8 @@ export function InlineInput({
   onSubmitEditing?: () => void;
   returnKeyType?: 'done' | 'next' | 'default';
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const inputRef = useRef<TextInput>(null);
   const keyboardScroll = useKeyboardScroll();
 
@@ -313,7 +321,7 @@ export function InlineInput({
         onFocus?.();
       }}
       placeholder={placeholder}
-      placeholderTextColor={theme.paper.text.tertiary}
+      placeholderTextColor={paper.text.tertiary}
       multiline={multiline}
       returnKeyType={returnKeyType}
       blurOnSubmit={returnKeyType === 'next' ? false : undefined}
@@ -324,6 +332,7 @@ export function InlineInput({
 }
 
 export function DashedAddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       style={({ pressed }) => [styles.dashedButton, pressed && styles.pressed]}
@@ -334,6 +343,7 @@ export function DashedAddButton({ label, onPress }: { label: string; onPress: ()
 }
 
 export function RemoveButton({ onPress }: { onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable onPress={onPress} hitSlop={8}>
       <Text style={styles.remove}>Remove</Text>
@@ -350,6 +360,7 @@ export function SaveButton({
   disabled?: boolean;
   label?: string;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={() => {
@@ -374,6 +385,7 @@ export function SubCard({
   completed?: boolean;
   saved?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View
       style={[
@@ -386,144 +398,145 @@ export function SubCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.paper.surface,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[3],
-    overflow: 'hidden',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: theme.spacing[3],
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.primary,
-  },
-  subtitle: {
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-  },
-  body: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 16,
-    gap: 10,
-  },
-  collapsibleContent: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-  },
-  collapsibleSubSection: {
-    gap: theme.spacing[2],
-    marginTop: 4,
-  },
-  collapsibleSubSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-    paddingVertical: 4,
-  },
-  collapsibleSubSectionTitle: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.tertiary,
-  },
-  collapsibleSubSectionBody: {
-    gap: theme.spacing[2],
-  },
-  field: {
-    gap: 5,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.9,
-  },
-  input: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  inputMultiline: {
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  dashedButton: {
-    alignSelf: 'flex-start',
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: theme.paper.dashedBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  dashedLabel: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  remove: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.clay,
-  },
-  subCard: {
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 13,
-    padding: 13,
-    gap: 8,
-    backgroundColor: theme.paper.surfaceWarm,
-  },
-  subCardCompact: {
-    padding: 12,
-    gap: 8,
-  },
-  subCardCompleted: {
-    backgroundColor: theme.paper.sageSoft,
-    borderColor: theme.paper.sageBorder,
-  },
-  saveButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.paper.navy,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  saveButtonDisabled: {
-    opacity: 0.5,
-  },
-  saveButtonLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.onAccent,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: paper.surface,
+      borderRadius: theme.radius.xl,
+      borderWidth: 1,
+      borderColor: paper.border,
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[3],
+      overflow: 'hidden',
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      gap: theme.spacing[3],
+    },
+    headerText: {
+      flex: 1,
+      gap: 2,
+    },
+    title: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.primary,
+    },
+    subtitle: {
+      fontSize: 12.5,
+      color: paper.text.secondary,
+    },
+    body: {
+      paddingHorizontal: 16,
+      paddingTop: 4,
+      paddingBottom: 16,
+      gap: 10,
+    },
+    collapsibleContent: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+    },
+    collapsibleSubSection: {
+      gap: theme.spacing[2],
+      marginTop: 4,
+    },
+    collapsibleSubSectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+      paddingVertical: 4,
+    },
+    collapsibleSubSectionTitle: {
+      flex: 1,
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.tertiary,
+    },
+    collapsibleSubSectionBody: {
+      gap: theme.spacing[2],
+    },
+    field: {
+      gap: 5,
+    },
+    fieldLabel: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.tertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.9,
+    },
+    input: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    inputMultiline: {
+      minHeight: 72,
+      textAlignVertical: 'top',
+    },
+    dashedButton: {
+      alignSelf: 'flex-start',
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: paper.dashedBorder,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    dashedLabel: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    remove: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.clay,
+    },
+    subCard: {
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 13,
+      padding: 13,
+      gap: 8,
+      backgroundColor: paper.surfaceWarm,
+    },
+    subCardCompact: {
+      padding: 12,
+      gap: 8,
+    },
+    subCardCompleted: {
+      backgroundColor: paper.sageSoft,
+      borderColor: paper.sageBorder,
+    },
+    saveButton: {
+      alignSelf: 'flex-start',
+      backgroundColor: paper.navy,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+    saveButtonDisabled: {
+      opacity: 0.5,
+    },
+    saveButtonLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.onAccent,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

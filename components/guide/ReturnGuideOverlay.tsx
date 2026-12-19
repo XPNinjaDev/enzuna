@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { getReturnGuide, subscribeReturnGuide, type ReturnGuide } from '@/lib/notifications/return-guide';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -27,6 +28,7 @@ export function ReturnGuideOverlay({
   measureKey: string;
   onDismiss: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const [host, setHost] = useState<Rect | null>(null);
   const [target, setTarget] = useState<Rect | null>(null);
   const hostRef = useRef<View | null>(null);
@@ -118,6 +120,7 @@ function GuideTip({
   label: string;
   hole: { left: number; top: number; width: number; height: number };
 }) {
+  const styles = useThemedStyles(createStyles);
   const above = hole.top > 88;
   return (
     <View
@@ -137,64 +140,65 @@ function GuideTip({
   );
 }
 
-const styles = StyleSheet.create({
-  host: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 30,
-  },
-  scrim: {
-    position: 'absolute',
-    backgroundColor: 'rgba(23, 24, 28, 0.52)',
-  },
-  ring: {
-    position: 'absolute',
-    borderWidth: 2,
-    borderColor: theme.paper.berry,
-    borderRadius: theme.radius.lg,
-  },
-  dismiss: {
-    position: 'absolute',
-    top: theme.spacing[2],
-    right: theme.spacing[4],
-    zIndex: 2,
-  },
-  dismissLabel: {
-    color: theme.paper.onAccent,
-    fontSize: theme.font.sizes.meta,
-    fontWeight: theme.font.weights.semibold,
-  },
-  tip: {
-    position: 'absolute',
-    maxWidth: 248,
-    zIndex: 2,
-  },
-  bubble: {
-    backgroundColor: theme.paper.berry,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-  },
-  bubbleText: {
-    color: theme.paper.onAccent,
-    fontSize: theme.font.sizes.subhead,
-    fontWeight: theme.font.weights.semibold,
-    lineHeight: 20,
-  },
-  arrow: {
-    width: 0,
-    height: 0,
-    marginLeft: 18,
-    borderLeftWidth: 6,
-    borderRightWidth: 6,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  arrowDown: {
-    borderTopWidth: 7,
-    borderTopColor: theme.paper.berry,
-  },
-  arrowUp: {
-    borderBottomWidth: 7,
-    borderBottomColor: theme.paper.berry,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    host: {
+      ...StyleSheet.absoluteFillObject,
+      zIndex: 30,
+    },
+    scrim: {
+      position: 'absolute',
+      backgroundColor: 'rgba(23, 24, 28, 0.52)',
+    },
+    ring: {
+      position: 'absolute',
+      borderWidth: 2,
+      borderColor: paper.berry,
+      borderRadius: theme.radius.lg,
+    },
+    dismiss: {
+      position: 'absolute',
+      top: theme.spacing[2],
+      right: theme.spacing[4],
+      zIndex: 2,
+    },
+    dismissLabel: {
+      color: paper.onAccent,
+      fontSize: theme.font.sizes.meta,
+      fontWeight: theme.font.weights.semibold,
+    },
+    tip: {
+      position: 'absolute',
+      maxWidth: 248,
+      zIndex: 2,
+    },
+    bubble: {
+      backgroundColor: paper.berry,
+      borderRadius: theme.radius.lg,
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: 10,
+    },
+    bubbleText: {
+      color: paper.onAccent,
+      fontSize: theme.font.sizes.subhead,
+      fontWeight: theme.font.weights.semibold,
+      lineHeight: 20,
+    },
+    arrow: {
+      width: 0,
+      height: 0,
+      marginLeft: 18,
+      borderLeftWidth: 6,
+      borderRightWidth: 6,
+      borderLeftColor: 'transparent',
+      borderRightColor: 'transparent',
+    },
+    arrowDown: {
+      borderTopWidth: 7,
+      borderTopColor: paper.berry,
+    },
+    arrowUp: {
+      borderBottomWidth: 7,
+      borderBottomColor: paper.berry,
+    },
+  });

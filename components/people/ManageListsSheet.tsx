@@ -12,9 +12,10 @@ import {
 } from 'react-native';
 
 import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { trackListDeleted } from '@/lib/analytics/events';
 import { deleteContactList, reorderContactLists, type ContactListSummary } from '@/lib/database/contact-lists';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const ROW_HEIGHT = 64;
 const AUTO_SCROLL_EDGE = 36;
@@ -55,6 +56,7 @@ export function ManageListsSheet({
   onEdit,
   onChanged,
 }: ManageListsSheetProps) {
+  const styles = useThemedStyles(createStyles);
   const [rows, setRows] = useState(lists);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -293,6 +295,8 @@ function ListRow({
   onMove: (dy: number, fingerY: number) => void;
   onRelease: () => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const handlers = useRef({ onGrant, onMove, onRelease });
   handlers.current = { onGrant, onMove, onRelease };
 
@@ -338,7 +342,7 @@ function ListRow({
         style={styles.handle}
         accessibilityRole="adjustable"
         accessibilityLabel={`Drag to reorder ${list.name}`}>
-        <Ionicons name="reorder-three" size={22} color={theme.paper.text.tertiary} />
+        <Ionicons name="reorder-three" size={22} color={paper.text.tertiary} />
       </View>
       <Pressable
         onPress={onDelete}
@@ -346,97 +350,98 @@ function ListRow({
         accessibilityRole="button"
         accessibilityLabel={`Delete ${list.name}`}
         style={styles.iconButton}>
-        <Ionicons name="trash-outline" size={18} color={theme.paper.clay} />
+        <Ionicons name="trash-outline" size={18} color={paper.clay} />
       </Pressable>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: {
-    maxHeight: '75%',
-    paddingHorizontal: 22,
-  },
-  header: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 21,
-    color: theme.paper.text.primary,
-  },
-  newList: {
-    color: theme.paper.navy,
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-  },
-  subtitle: {
-    flexShrink: 0,
-    marginTop: 4,
-    marginBottom: 14,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-  },
-  card: {
-    flexShrink: 1,
-    minHeight: 0,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 0,
-  },
-  row: {
-    height: ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    backgroundColor: theme.paper.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  rowDragging: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  rowMain: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.primary,
-  },
-  count: {
-    marginTop: 2,
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-  },
-  handle: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconButton: {
-    minWidth: 34,
-    minHeight: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    sheet: {
+      maxHeight: '75%',
+      paddingHorizontal: 22,
+    },
+    header: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    title: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 21,
+      color: paper.text.primary,
+    },
+    newList: {
+      color: paper.navy,
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+    },
+    subtitle: {
+      flexShrink: 0,
+      marginTop: 4,
+      marginBottom: 14,
+      fontSize: 13,
+      color: paper.text.secondary,
+    },
+    card: {
+      flexShrink: 1,
+      minHeight: 0,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 16,
+      overflow: 'hidden',
+    },
+    scroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    row: {
+      height: ROW_HEIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      backgroundColor: paper.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    rowLast: {
+      borderBottomWidth: 0,
+    },
+    rowDragging: {
+      shadowColor: '#000000',
+      shadowOpacity: 0.12,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 4,
+    },
+    rowMain: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    name: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.primary,
+    },
+    count: {
+      marginTop: 2,
+      fontSize: 12.5,
+      color: paper.text.secondary,
+    },
+    handle: {
+      width: 40,
+      height: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    iconButton: {
+      minWidth: 34,
+      minHeight: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

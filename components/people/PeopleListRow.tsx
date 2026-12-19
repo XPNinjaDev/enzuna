@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { ReminderBadge } from '@/components/ui/Buttons';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import type { PeopleListItem } from '@/lib/database/contacts';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { formatBirthdayMeta, formatLastInTouch, isBirthdayThisWeek } from '@/lib/utils/dates';
 
 type PeopleListRowProps = {
@@ -23,6 +24,7 @@ export function PeopleListRow({
   accessibilityLabel,
   hideBorder = false,
 }: PeopleListRowProps) {
+  const styles = useThemedStyles(createStyles);
   const lastInTouch = formatLastInTouch(person.lastMetDate, person.lastContactedDate);
   const birthdayMeta = formatBirthdayMeta(
     person.birthdayDay,
@@ -92,53 +94,54 @@ export function PeopleListRow({
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  trailing: {
-    paddingLeft: theme.spacing[2],
-    paddingRight: theme.spacing[6],
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  main: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    paddingLeft: theme.spacing[6],
-    paddingVertical: 10,
-  },
-  mainEnd: {
-    paddingRight: theme.spacing[6],
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-  rowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowName: {
-    ...paperText.personName,
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    marginTop: 2,
-  },
-  badges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    rowLast: {
+      borderBottomWidth: 0,
+    },
+    trailing: {
+      paddingLeft: theme.spacing[2],
+      paddingRight: theme.spacing[6],
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    main: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 13,
+      paddingLeft: theme.spacing[6],
+      paddingVertical: 10,
+    },
+    mainEnd: {
+      paddingRight: theme.spacing[6],
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+    rowText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    rowName: {
+      ...paperText.personName,
+    },
+    rowMeta: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      marginTop: 2,
+    },
+    badges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      flexShrink: 0,
+    },
+  });

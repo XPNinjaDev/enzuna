@@ -32,8 +32,69 @@ const slateColors = {
   },
 } as const;
 
-/** Editorial Paper palette. Screens migrate here step by step. */
-const paperColors = {
+export type PaperBadgeColors = {
+  bg: string;
+  fg: string;
+};
+
+export type PaperPalette = {
+  background: string;
+  surface: string;
+  surfaceWarm: string;
+  composerSurface: string;
+  pillNeutral: string;
+  text: {
+    primary: string;
+    secondary: string;
+    tertiary: string;
+  };
+  accent: string;
+  accentSoft: string;
+  accentBorder: string;
+  onAccent: string;
+  dismiss: string;
+  dismissSoft: string;
+  success: string;
+  reminder: string;
+  reminderSoft: string;
+  border: string;
+  hairline: string;
+  handle: string;
+  switchTrackOff: string;
+  dashedBorder: string;
+  destructive: string;
+  sand: string;
+  sandBorder: string;
+  sandFg: string;
+  sage: string;
+  sageSoft: string;
+  sageBorder: string;
+  clay: string;
+  claySoft: string;
+  navy: string;
+  brandNavy: string;
+  cream: string;
+  logoDot: string;
+  berry: string;
+  berrySoft: string;
+  indigo: string;
+  indigoSoft: string;
+  sea: string;
+  seaSoft: string;
+  pine: string;
+  pineSoft: string;
+  overlayScrim: string;
+  badge: {
+    birthday: PaperBadgeColors;
+    checkin: PaperBadgeColors;
+    followup: PaperBadgeColors;
+    done: PaperBadgeColors;
+  };
+  avatarTints: readonly PaperBadgeColors[];
+};
+
+/** Editorial Paper palette. Default runtime palette when no seasonal pack is active. */
+const paperColors: PaperPalette = {
   background: '#F9F7F3',
   surface: '#FFFFFF',
   surfaceWarm: '#FAF8F4',
@@ -79,6 +140,7 @@ const paperColors = {
   seaSoft: '#E4EEEF',
   pine: '#14532D',
   pineSoft: '#E5EEE8',
+  overlayScrim: 'rgba(23, 24, 28, 0.34)',
   badge: {
     birthday: { bg: '#F4EDE0', fg: '#876736' },
     checkin: { bg: '#EBF0F6', fg: '#3A5A85' },
@@ -92,7 +154,9 @@ const paperColors = {
     { bg: '#DFE8E2', fg: '#2D5241' },
     { bg: '#EFE8DB', fg: '#7A623C' },
   ],
-} as const;
+};
+
+export const DEFAULT_PAPER_PALETTE: PaperPalette = paperColors;
 
 export const theme = {
   /** Pre-Editorial Paper palette. Archived; replaced at cutover. */
@@ -142,34 +206,40 @@ export const theme = {
   },
 } as const;
 
-export const paperText = {
-  screenTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: theme.font.sizes.display,
-    lineHeight: 36,
-    color: theme.paper.text.primary,
-    letterSpacing: -0.5,
-  },
-  personName: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: theme.font.sizes.section,
-    lineHeight: 22,
-    color: theme.paper.text.primary,
-    letterSpacing: -0.2,
-  },
-  meta: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.sizes.meta,
-    color: theme.paper.text.secondary,
-  },
-  eyebrow: {
-    fontFamily: theme.font.family,
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase' as const,
-    color: theme.paper.text.tertiary,
-  },
-} as const;
+export function createPaperText(paper: PaperPalette) {
+  return {
+    screenTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: theme.font.sizes.display,
+      lineHeight: 36,
+      color: paper.text.primary,
+      letterSpacing: -0.5,
+    },
+    personName: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: theme.font.sizes.section,
+      lineHeight: 22,
+      color: paper.text.primary,
+      letterSpacing: -0.2,
+    },
+    meta: {
+      fontFamily: theme.font.family,
+      fontSize: theme.font.sizes.meta,
+      color: paper.text.secondary,
+    },
+    eyebrow: {
+      fontFamily: theme.font.family,
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      letterSpacing: 1.1,
+      textTransform: 'uppercase' as const,
+      color: paper.text.tertiary,
+    },
+  };
+}
+
+export type PaperTextStyles = ReturnType<typeof createPaperText>;
+
+export const paperText = createPaperText(paperColors);
 
 export type Theme = typeof theme;

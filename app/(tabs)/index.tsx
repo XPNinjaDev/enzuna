@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,9 +22,10 @@ import {
 import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowUpDoneToggle';
 import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
 import { FeedbackPromptCard } from '@/components/today/FeedbackPromptCard';
+import { SeasonalBannerCard } from '@/components/today/SeasonalBannerCard';
 import { WhatsNewCard } from '@/components/today/WhatsNewCard';
 import { PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import { useDatabase } from '@/contexts/DatabaseContext';
 import {
   trackFeedbackPromptResponded,
@@ -69,6 +71,7 @@ import {
 import { requestStoreReviewIfAvailable } from '@/lib/feedback-prompt/store-review';
 import { rescheduleNotificationsInBackground } from '@/lib/notifications';
 import { getWalkthroughState, isOnboardingComplete } from '@/lib/storage';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { useWhatsNew } from '@/lib/whats-new/useWhatsNew';
 import {
@@ -86,6 +89,27 @@ function formatTodayDate() {
     month: 'long',
     day: 'numeric',
   });
+}
+
+function SeasonalHeaderArt({ imageUrl }: { imageUrl?: string }) {
+  const styles = useThemedStyles(createStyles);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
+  if (!imageUrl || failed) return null;
+
+  return (
+    <Image
+      source={{ uri: imageUrl }}
+      onError={() => setFailed(true)}
+      style={styles.headerDecoration}
+      resizeMode="cover"
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 function HighlightCard({
@@ -109,6 +133,9 @@ function HighlightCard({
   onPress: () => void;
   onDismiss: () => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.highlightCard}>
       <Pressable
@@ -123,7 +150,7 @@ function HighlightCard({
         />
         <View style={styles.rowText}>
           <View style={styles.highlightTagRow}>
-            <Ionicons name={tagIcon} size={11} color={theme.paper.sandFg} />
+            <Ionicons name={tagIcon} size={11} color={paper.sandFg} />
             <Text style={styles.highlightTag}>{tag}</Text>
           </View>
           <Text style={styles.rowName}>{name}</Text>
@@ -136,7 +163,7 @@ function HighlightCard({
         accessibilityRole="button"
         accessibilityLabel={`Dismiss reminder for ${name}`}
         style={({ pressed }) => [styles.iconDismissButton, pressed && styles.buttonPressed]}>
-        <Ionicons name="close" size={15} color={theme.paper.clay} />
+        <Ionicons name="close" size={15} color={paper.clay} />
       </Pressable>
     </View>
   );
@@ -151,6 +178,7 @@ function BirthdayCards({
   onOpen: (contactId: string) => void;
   onDismiss: (birthdayId: string) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.highlightStack}>
       {items.map((item) => {
@@ -193,6 +221,7 @@ function AnniversaryCards({
   onOpen: (contactId: string) => void;
   onDismiss: (contactId: string) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.highlightStack}>
       {items.map((item) => {
@@ -235,6 +264,7 @@ function FeedSection({
   children: React.ReactNode;
   empty?: boolean;
 }) {
+  const styles = useThemedStyles(createStyles);
   if (empty) return null;
   return (
     <View style={styles.section}>
@@ -277,6 +307,7 @@ function FollowUpRow({
   onComplete: (item: TodayFollowUp) => void;
   onLater: (item: TodayFollowUp) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   const dueText = formatFollowUpDue(item.dueDate);
   const highlightDue = dueText === 'Due today' || dueText.startsWith('Overdue');
 
@@ -320,6 +351,7 @@ function FollowUpRows({
   onComplete: (item: TodayFollowUp) => void;
   onLater: (item: TodayFollowUp) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View>
       {items.map((item, index) => (
@@ -350,6 +382,8 @@ function CheckInRow({
   onReachedOut: (contactId: string) => void;
   onLater: (item: TodayCheckIn) => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.listRow}>
       <Pressable
@@ -384,7 +418,7 @@ function CheckInRow({
           accessibilityRole="button"
           accessibilityLabel={`Later for ${item.displayName}`}
           style={({ pressed }) => [styles.moreIconButton, pressed && styles.buttonPressed]}>
-          <Ionicons name="ellipsis-horizontal" size={16} color={theme.paper.text.tertiary} />
+          <Ionicons name="ellipsis-horizontal" size={16} color={paper.text.tertiary} />
         </Pressable>
       </View>
     </View>
@@ -402,6 +436,7 @@ function CheckInRows({
   onReachedOut: (contactId: string) => void;
   onLater: (item: TodayCheckIn) => void;
 }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View>
       {items.map((item, index) => (
@@ -421,6 +456,8 @@ function CheckInRows({
 
 export default function TodayScreen() {
   const router = useRouter();
+  const { paper, activeBanner, decorations, dismissBanner } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { ready, healthy } = useDatabase();
   const { prominentBannerRelease, dismissProminentBanner } = useWhatsNew();
   const [feed, setFeed] = useState<TodayFeed | null>(null);
@@ -666,6 +703,10 @@ export default function TodayScreen() {
   const activeWhatsNewBanner =
     onboardingReady && !walkthroughActive ? prominentBannerRelease : null;
 
+  // Coordinate with What's New so two prominent banners never stack.
+  const activeSeasonalBanner =
+    onboardingReady && !walkthroughActive && !activeWhatsNewBanner ? activeBanner : null;
+
   const feedbackPromptEligible =
     (__DEV__ && onboardingReady && !walkthroughActive) ||
     isFeedbackPromptEligible({
@@ -751,11 +792,16 @@ export default function TodayScreen() {
         title="Today"
         subtitle={formatTodayDate()}
         description="A quiet look at who you might be thinking of."
+        decoration={
+          decorations.todayHeaderImageUrl ? (
+            <SeasonalHeaderArt imageUrl={decorations.todayHeaderImageUrl} />
+          ) : undefined
+        }
       />
 
       {!ready || loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       ) : !healthy ? (
         <View style={styles.centered}>
@@ -782,7 +828,7 @@ export default function TodayScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.paper.navy}
+              tintColor={paper.navy}
             />
           }>
           {activeWhatsNewBanner ? (
@@ -791,11 +837,18 @@ export default function TodayScreen() {
               onReadMore={handleReadWhatsNew}
               onDismiss={handleDismissWhatsNew}
             />
+          ) : activeSeasonalBanner ? (
+            <SeasonalBannerCard
+              banner={activeSeasonalBanner}
+              onDismiss={() => {
+                void dismissBanner();
+              }}
+            />
           ) : null}
 
           <View style={styles.emptyStage}>
             <View style={styles.emptyEmblem}>
-              <Ionicons name="book-outline" size={24} color={theme.paper.sandFg} />
+              <Ionicons name="book-outline" size={24} color={paper.sandFg} />
             </View>
             <Text style={styles.emptyTitle}>
               {hasMeaningfulDetails ? 'Nothing due today' : WALKTHROUGH_COPY.firstEmptyTitle}
@@ -858,7 +911,7 @@ export default function TodayScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={theme.paper.navy}
+              tintColor={paper.navy}
             />
           }>
           {activeWhatsNewBanner ? (
@@ -866,6 +919,13 @@ export default function TodayScreen() {
               release={activeWhatsNewBanner}
               onReadMore={handleReadWhatsNew}
               onDismiss={handleDismissWhatsNew}
+            />
+          ) : activeSeasonalBanner ? (
+            <SeasonalBannerCard
+              banner={activeSeasonalBanner}
+              onDismiss={() => {
+                void dismissBanner();
+              }}
             />
           ) : null}
 
@@ -905,7 +965,7 @@ export default function TodayScreen() {
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.completedLinkRow, pressed && styles.buttonPressed]}>
                   <View style={styles.completedMiniDot}>
-                    <Ionicons name="checkmark" size={10} color={theme.paper.sage} />
+                    <Ionicons name="checkmark" size={10} color={paper.sage} />
                   </View>
                   <Text style={styles.completedLinkText} numberOfLines={1}>
                     {completedCount === 1
@@ -915,7 +975,7 @@ export default function TodayScreen() {
                   <Ionicons
                     name={showCompletedInline ? 'chevron-up' : 'chevron-down'}
                     size={13}
-                    color={theme.paper.text.tertiary}
+                    color={paper.text.tertiary}
                   />
                 </Pressable>
                 {showCompletedInline ? (
@@ -990,246 +1050,253 @@ export default function TodayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: theme.spacing[8],
-  },
-  emptyScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    paddingBottom: theme.spacing[5],
-  },
-  highlightStack: {
-    paddingHorizontal: theme.spacing[5],
-    gap: theme.spacing[3],
-    marginBottom: theme.spacing[5],
-  },
-  highlightCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    backgroundColor: theme.paper.sand,
-    borderWidth: 1,
-    borderColor: theme.paper.sandBorder,
-    borderRadius: theme.radius.xl,
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-  },
-  highlightMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    minWidth: 0,
-  },
-  highlightTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
-  },
-  highlightTag: {
-    fontSize: 10.5,
-    fontWeight: theme.font.weights.semibold,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
-    color: theme.paper.sandFg,
-  },
-  iconDismissButton: {
-    width: 32,
-    height: 32,
-    borderRadius: theme.radius.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  section: {
-    paddingHorizontal: theme.spacing[6],
-    marginBottom: theme.spacing[5],
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.border,
-  },
-  sectionLabel: {
-    ...paperText.eyebrow,
-  },
-  sectionCount: {
-    fontSize: 12,
-    color: theme.paper.text.tertiary,
-  },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-  },
-  rowDivider: {
-    height: 1,
-    backgroundColor: theme.paper.hairline,
-  },
-  rowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowGrow: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowName: {
-    ...paperText.personName,
-  },
-  rowMeta: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    marginTop: 2,
-    lineHeight: 18,
-  },
-  dueTag: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  checkInMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minWidth: 0,
-  },
-  checkInActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 0,
-  },
-  reachedOutPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reachedOutLabel: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  moreIconButton: {
-    width: 28,
-    height: 32,
-    borderRadius: theme.radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  completedInlineWrap: {
-    paddingTop: 8,
-  },
-  completedLinkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 4,
-  },
-  completedMiniDot: {
-    width: 16,
-    height: 16,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.sageSoft,
-    borderWidth: 1.5,
-    borderColor: theme.paper.sage,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  completedLinkText: {
-    fontSize: 12.5,
-    color: theme.paper.text.tertiary,
-    flexShrink: 1,
-  },
-  completedInlineList: {
-    marginTop: 6,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-  },
-  completedStripCard: {
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 16,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-  },
-  completedStripHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 36,
-    gap: 8,
-  },
-  emptyStage: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 36,
-    paddingVertical: 32,
-  },
-  emptyEmblem: {
-    width: 60,
-    height: 60,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.sand,
-    borderWidth: 1,
-    borderColor: theme.paper.sandBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
-  emptyTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 24,
-    color: theme.paper.text.primary,
-    letterSpacing: -0.3,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  emptyCopy: {
-    fontSize: 14.5,
-    color: theme.paper.text.secondary,
-    lineHeight: 22,
-    textAlign: 'center',
-    marginBottom: 22,
-  },
-  emptyPillButton: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyPillLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  buttonPressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    headerDecoration: {
+      width: '100%',
+      height: 54,
+      borderRadius: theme.radius.lg,
+      backgroundColor: paper.accentSoft,
+    },
+    scrollContent: {
+      paddingBottom: theme.spacing[8],
+    },
+    emptyScrollContent: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      paddingBottom: theme.spacing[5],
+    },
+    highlightStack: {
+      paddingHorizontal: theme.spacing[5],
+      gap: theme.spacing[3],
+      marginBottom: theme.spacing[5],
+    },
+    highlightCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 13,
+      backgroundColor: paper.sand,
+      borderWidth: 1,
+      borderColor: paper.sandBorder,
+      borderRadius: theme.radius.xl,
+      paddingVertical: 15,
+      paddingHorizontal: 16,
+    },
+    highlightMain: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 13,
+      minWidth: 0,
+    },
+    highlightTagRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginBottom: 2,
+    },
+    highlightTag: {
+      fontSize: 10.5,
+      fontWeight: theme.font.weights.semibold,
+      letterSpacing: 0.9,
+      textTransform: 'uppercase',
+      color: paper.sandFg,
+    },
+    iconDismissButton: {
+      width: 32,
+      height: 32,
+      borderRadius: theme.radius.full,
+      backgroundColor: 'rgba(255, 255, 255, 0.6)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    section: {
+      paddingHorizontal: theme.spacing[6],
+      marginBottom: theme.spacing[5],
+    },
+    sectionHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.border,
+    },
+    sectionLabel: {
+      ...paperText.eyebrow,
+    },
+    sectionCount: {
+      fontSize: 12,
+      color: paper.text.tertiary,
+    },
+    listRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 13,
+    },
+    rowDivider: {
+      height: 1,
+      backgroundColor: paper.hairline,
+    },
+    rowText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    rowGrow: {
+      flex: 1,
+      minWidth: 0,
+    },
+    rowName: {
+      ...paperText.personName,
+    },
+    rowMeta: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      marginTop: 2,
+      lineHeight: 18,
+    },
+    dueTag: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    checkInMain: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minWidth: 0,
+    },
+    checkInActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      flexShrink: 0,
+    },
+    reachedOutPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    reachedOutLabel: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    moreIconButton: {
+      width: 28,
+      height: 32,
+      borderRadius: theme.radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    completedInlineWrap: {
+      paddingTop: 8,
+    },
+    completedLinkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 4,
+    },
+    completedMiniDot: {
+      width: 16,
+      height: 16,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.sageSoft,
+      borderWidth: 1.5,
+      borderColor: paper.sage,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    completedLinkText: {
+      fontSize: 12.5,
+      color: paper.text.tertiary,
+      flexShrink: 1,
+    },
+    completedInlineList: {
+      marginTop: 6,
+      paddingTop: 4,
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+    },
+    completedStripCard: {
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 16,
+      paddingVertical: 13,
+      paddingHorizontal: 16,
+    },
+    completedStripHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    centered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 36,
+      gap: 8,
+    },
+    emptyStage: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 36,
+      paddingVertical: 32,
+    },
+    emptyEmblem: {
+      width: 60,
+      height: 60,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.sand,
+      borderWidth: 1,
+      borderColor: paper.sandBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 18,
+    },
+    emptyTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 24,
+      color: paper.text.primary,
+      letterSpacing: -0.3,
+      textAlign: 'center',
+      marginBottom: 8,
+    },
+    emptyCopy: {
+      fontSize: 14.5,
+      color: paper.text.secondary,
+      lineHeight: 22,
+      textAlign: 'center',
+      marginBottom: 22,
+    },
+    emptyPillButton: {
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyPillLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    buttonPressed: {
+      opacity: 0.7,
+    },
+  });

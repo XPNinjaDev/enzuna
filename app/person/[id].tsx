@@ -50,7 +50,8 @@ import {
 } from '@/components/ui/SectionCard';
 import { ReturnGuideOverlay, useReturnGuide } from '@/components/guide/ReturnGuideOverlay';
 import { PlaceholderText, Screen } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import {
   clearReturnGuide,
   focusReturnGuideFollowUp,
@@ -452,6 +453,8 @@ function PreferencePill({
   onRemove,
   onAutoFocused,
 }: PreferencePillProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const inputRef = useRef<TextInput>(null);
   const keyboardScroll = useKeyboardScroll();
   const isSaved = !isNew && !isDirty;
@@ -486,7 +489,7 @@ function PreferencePill({
           returnKeyType="done"
           blurOnSubmit
           placeholder={groupLabel}
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={[styles.prefPillInput, isSaved && styles.prefPillInputSaved]}
         />
       </View>
@@ -497,7 +500,7 @@ function PreferencePill({
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={`Remove ${pref.value || groupLabel}`}>
-          <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+          <Ionicons name="close-circle" size={18} color={paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -514,6 +517,8 @@ type RelatedPickerState =
     };
 
 export default function PersonProfileScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { id, openFollowUp: openFollowUpParam } = useLocalSearchParams<{
     id: string;
     openFollowUp?: string | string[];
@@ -779,7 +784,7 @@ export default function PersonProfileScreen() {
         </Pressable>
       ),
     });
-  }, [navigation, contactLists]);
+  }, [navigation, contactLists, styles]);
 
   useEffect(() => {
     if (!id) return;
@@ -1727,7 +1732,7 @@ export default function PersonProfileScreen() {
     return (
       <Screen>
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       </Screen>
     );
@@ -1793,7 +1798,7 @@ export default function PersonProfileScreen() {
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Close follow-up">
-              <Ionicons name="chevron-up" size={18} color={theme.paper.text.tertiary} />
+              <Ionicons name="chevron-up" size={18} color={paper.text.tertiary} />
             </Pressable>
           ) : null}
           {!isNew ? (
@@ -1900,7 +1905,7 @@ export default function PersonProfileScreen() {
           <Ionicons
             name="repeat"
             size={16}
-            color={item.recurrence ? theme.paper.navy : theme.paper.text.tertiary}
+            color={item.recurrence ? paper.navy : paper.text.tertiary}
           />
           <Text
             style={[
@@ -1914,7 +1919,7 @@ export default function PersonProfileScreen() {
               : 'Set a due date to repeat'}
           </Text>
           {item.dueDate ? (
-            <Ionicons name="chevron-forward" size={15} color={theme.paper.text.tertiary} />
+            <Ionicons name="chevron-forward" size={15} color={paper.text.tertiary} />
           ) : null}
         </Pressable>
       </SubCard>
@@ -2232,7 +2237,7 @@ export default function PersonProfileScreen() {
                       </Text>
                       {person.isReciprocal ? (
                         <View style={styles.reciprocalBadge}>
-                          <Ionicons name="swap-horizontal" size={11} color={theme.paper.sage} />
+                          <Ionicons name="swap-horizontal" size={11} color={paper.sage} />
                           <Text style={styles.reciprocalBadgeText}>Linked both ways</Text>
                         </View>
                       ) : null}
@@ -2289,7 +2294,7 @@ export default function PersonProfileScreen() {
                     <Ionicons
                       name="chevron-forward"
                       size={16}
-                      color={theme.paper.text.tertiary}
+                      color={paper.text.tertiary}
                     />
                   </Pressable>
                   <InlineInput
@@ -2334,7 +2339,7 @@ export default function PersonProfileScreen() {
                         style={({ pressed }) => [styles.headerLinkAction, pressed && styles.pressed]}
                         accessibilityRole="button"
                         accessibilityLabel="Link existing contact">
-                        <Ionicons name="link-outline" size={13} color={theme.paper.navy} />
+                        <Ionicons name="link-outline" size={13} color={paper.navy} />
                         <Text style={styles.headerLinkActionText}>Link contact</Text>
                       </Pressable>
                     ) : null}
@@ -2461,8 +2466,8 @@ export default function PersonProfileScreen() {
               onValueChange={(enabled) => {
                 void personAutosave.onCheckInChange(enabled);
               }}
-              trackColor={{ false: theme.paper.border, true: theme.paper.navy }}
-              thumbColor={theme.paper.surface}
+              trackColor={{ false: paper.border, true: paper.navy }}
+              thumbColor={paper.surface}
             />
           </View>
           <FieldLabel label="First met">
@@ -2626,320 +2631,321 @@ function guideWriteLabel(data: FullProfile | null, followUpId: string | null): s
   return text ? 'Tap Next.' : 'Write the follow-up.';
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.paper.background,
-  },
-  scrollContent: {
-    paddingBottom: theme.spacing[8],
-    flexGrow: 1,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing[6],
-  },
-  headerListButton: {
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: 4,
-    maxWidth: 160,
-  },
-  headerListLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.tertiary,
-  },
-  hero: {
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: 6,
-    paddingBottom: 18,
-  },
-  name: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 25,
-    lineHeight: 30,
-    letterSpacing: -0.35,
-    color: theme.paper.text.primary,
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  heroMeta: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-    marginTop: 5,
-  },
-  actionsStrip: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: theme.spacing[5],
-    marginBottom: 18,
-  },
-  notesCard: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.xl,
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[3],
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-  },
-  pushNotice: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-    marginBottom: theme.spacing[2],
-  },
-  reminderToggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-    marginBottom: theme.spacing[3],
-    paddingBottom: theme.spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  reminderToggleCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  reminderToggleTitle: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.primary,
-  },
-  reminderToggleSubtitle: {
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 18,
-  },
-  subCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-  },
-  subCardHeaderLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  subCardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  subCardTitleInline: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.9,
-  },
-  reciprocalBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.sageSoft,
-  },
-  reciprocalBadgeText: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.sage,
-  },
-  headerLinkAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 2,
-  },
-  headerLinkActionText: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  linkedContactTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-  },
-  linkedContactTilePressed: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  linkedContactText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  linkedContactName: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 16,
-    lineHeight: 20,
-    color: theme.paper.text.primary,
-  },
-  linkedContactMeta: {
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-    marginTop: 1,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-  followUpHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    marginBottom: 2,
-  },
-  followUpHeaderSpacer: {
-    flex: 1,
-  },
-  compactInput: {
-    minHeight: 36,
-    paddingVertical: 6,
-  },
-  followUpDateRow: {
-    marginTop: 2,
-  },
-  guideAddWrap: {
-    alignSelf: 'flex-start',
-  },
-  guideNext: {
-    alignSelf: 'flex-end',
-    marginTop: theme.spacing[2],
-    backgroundColor: theme.paper.navy,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: theme.spacing[2],
-  },
-  guideNextLabel: {
-    color: theme.paper.onAccent,
-    fontSize: 13,
-    fontWeight: theme.font.weights.semibold,
-  },
-  followUpQuickRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-    marginTop: theme.spacing[2],
-  },
-  followUpQuickChip: {
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 5,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-  },
-  followUpQuickChipText: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  subCardTitle: {
-    flex: 1,
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.9,
-  },
-  addRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-  },
-  repeatRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    marginTop: 2,
-    paddingVertical: 4,
-  },
-  repeatRowDisabled: {
-    opacity: 0.6,
-  },
-  repeatLabel: {
-    flex: 1,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-  },
-  repeatLabelActive: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-  repeatLabelDisabled: {
-    color: theme.paper.text.tertiary,
-  },
-  prefGroup: {
-    gap: 8,
-  },
-  prefLabel: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.tertiary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.9,
-  },
-  prefPillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-    alignItems: 'flex-start',
-    paddingTop: 2,
-  },
-  prefPillWrap: {
-    position: 'relative',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    marginTop: 4,
-    paddingTop: 2,
-  },
-  prefPill: {
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.paper.surfaceWarm,
-    maxWidth: 260,
-  },
-  prefPillSaved: {
-    backgroundColor: theme.paper.accentSoft,
-    borderColor: theme.paper.accentBorder,
-  },
-  prefPillInput: {
-    fontSize: 13,
-    color: theme.paper.text.primary,
-    padding: 0,
-    margin: 0,
-    minWidth: 40,
-  },
-  prefPillInputSaved: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-  prefPillRemove: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    zIndex: 2,
-    backgroundColor: theme.paper.surface,
-    borderRadius: theme.radius.full,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: paper.background,
+    },
+    scrollContent: {
+      paddingBottom: theme.spacing[8],
+      flexGrow: 1,
+    },
+    centered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: theme.spacing[6],
+    },
+    headerListButton: {
+      paddingHorizontal: theme.spacing[2],
+      paddingVertical: 4,
+      maxWidth: 160,
+    },
+    headerListLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.tertiary,
+    },
+    hero: {
+      alignItems: 'center',
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: 6,
+      paddingBottom: 18,
+    },
+    name: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 25,
+      lineHeight: 30,
+      letterSpacing: -0.35,
+      color: paper.text.primary,
+      textAlign: 'center',
+      marginTop: 12,
+    },
+    heroMeta: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: paper.text.secondary,
+      textAlign: 'center',
+      marginTop: 5,
+    },
+    actionsStrip: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: theme.spacing[5],
+      marginBottom: 18,
+    },
+    notesCard: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.xl,
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[3],
+      paddingHorizontal: 18,
+      paddingVertical: 16,
+    },
+    pushNotice: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+      marginBottom: theme.spacing[2],
+    },
+    reminderToggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[3],
+      marginBottom: theme.spacing[3],
+      paddingBottom: theme.spacing[3],
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    reminderToggleCopy: {
+      flex: 1,
+      gap: 3,
+    },
+    reminderToggleTitle: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.primary,
+    },
+    reminderToggleSubtitle: {
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 18,
+    },
+    subCardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+    },
+    subCardHeaderLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    subCardActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    subCardTitleInline: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.tertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.9,
+    },
+    reciprocalBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.sageSoft,
+    },
+    reciprocalBadgeText: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.medium,
+      color: paper.sage,
+    },
+    headerLinkAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingVertical: 2,
+    },
+    headerLinkActionText: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    linkedContactTile: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 12,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+    },
+    linkedContactTilePressed: {
+      backgroundColor: paper.accentSoft,
+    },
+    linkedContactText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    linkedContactName: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 16,
+      lineHeight: 20,
+      color: paper.text.primary,
+    },
+    linkedContactMeta: {
+      fontSize: 12.5,
+      color: paper.text.secondary,
+      marginTop: 1,
+    },
+    pressed: {
+      opacity: 0.65,
+    },
+    followUpHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      marginBottom: 2,
+    },
+    followUpHeaderSpacer: {
+      flex: 1,
+    },
+    compactInput: {
+      minHeight: 36,
+      paddingVertical: 6,
+    },
+    followUpDateRow: {
+      marginTop: 2,
+    },
+    guideAddWrap: {
+      alignSelf: 'flex-start',
+    },
+    guideNext: {
+      alignSelf: 'flex-end',
+      marginTop: theme.spacing[2],
+      backgroundColor: paper.navy,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: theme.spacing[2],
+    },
+    guideNextLabel: {
+      color: paper.onAccent,
+      fontSize: 13,
+      fontWeight: theme.font.weights.semibold,
+    },
+    followUpQuickRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing[2],
+      marginTop: theme.spacing[2],
+    },
+    followUpQuickChip: {
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: 5,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+    },
+    followUpQuickChipText: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    subCardTitle: {
+      flex: 1,
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.tertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.9,
+    },
+    addRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing[2],
+    },
+    repeatRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      marginTop: 2,
+      paddingVertical: 4,
+    },
+    repeatRowDisabled: {
+      opacity: 0.6,
+    },
+    repeatLabel: {
+      flex: 1,
+      fontSize: 13,
+      color: paper.text.secondary,
+    },
+    repeatLabelActive: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+    repeatLabelDisabled: {
+      color: paper.text.tertiary,
+    },
+    prefGroup: {
+      gap: 8,
+    },
+    prefLabel: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.tertiary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.9,
+    },
+    prefPillRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing[2],
+      alignItems: 'flex-start',
+      paddingTop: 2,
+    },
+    prefPillWrap: {
+      position: 'relative',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      marginTop: 4,
+      paddingTop: 2,
+    },
+    prefPill: {
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      backgroundColor: paper.surfaceWarm,
+      maxWidth: 260,
+    },
+    prefPillSaved: {
+      backgroundColor: paper.accentSoft,
+      borderColor: paper.accentBorder,
+    },
+    prefPillInput: {
+      fontSize: 13,
+      color: paper.text.primary,
+      padding: 0,
+      margin: 0,
+      minWidth: 40,
+    },
+    prefPillInputSaved: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+    prefPillRemove: {
+      position: 'absolute',
+      top: -6,
+      right: -6,
+      zIndex: 2,
+      backgroundColor: paper.surface,
+      borderRadius: theme.radius.full,
+    },
+  });

@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { isoToDate } from '@/lib/utils/dates';
 import {
   simpleRule,
@@ -52,6 +53,8 @@ export function RecurrencePickerSheet({
   onCustom,
   onCancel,
 }: RecurrencePickerSheetProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const selected = selectedOption(rule, anchorDate);
   const weekday = weekdayName(anchorDate);
 
@@ -89,10 +92,10 @@ export function RecurrencePickerSheet({
                   <Ionicons
                     name="chevron-forward"
                     size={16}
-                    color={theme.paper.text.tertiary}
+                    color={paper.text.tertiary}
                   />
                 ) : isSelected ? (
-                  <Ionicons name="checkmark" size={18} color={theme.paper.navy} />
+                  <Ionicons name="checkmark" size={18} color={paper.navy} />
                 ) : null}
               </Pressable>
             </View>
@@ -103,44 +106,45 @@ export function RecurrencePickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: {
-    paddingHorizontal: 22,
-  },
-  title: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 21,
-    color: theme.paper.text.primary,
-    marginBottom: 14,
-  },
-  card: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.paper.hairline,
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  optionLabel: {
-    flex: 1,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  optionLabelSelected: {
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    sheet: {
+      paddingHorizontal: 22,
+    },
+    title: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 21,
+      color: paper.text.primary,
+      marginBottom: 14,
+    },
+    card: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 16,
+      overflow: 'hidden',
+    },
+    divider: {
+      height: 1,
+      backgroundColor: paper.hairline,
+    },
+    optionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    optionLabel: {
+      flex: 1,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    optionLabelSelected: {
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

@@ -15,8 +15,9 @@ import {
 import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
 import { BirthdayWheelPicker } from '@/components/ui/BirthdayWheelPicker';
 import { MonthPicker } from '@/components/ui/DateFields';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { loadDateTimePicker } from '@/lib/native/datetimepicker';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import {
   birthdayToDate,
   daysInMonth,
@@ -78,6 +79,7 @@ function NativeBirthdayPicker({
   placeholder = 'Pick birthday',
   DateTimePicker: Picker,
 }: NativeBirthdayPickerProps) {
+  const styles = useThemedStyles(createStyles);
   const isAndroid = Platform.OS === 'android';
   const [open, setOpen] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(defaultDraftDate());
@@ -198,6 +200,8 @@ function FallbackBirthdayPicker({
   onChange,
   placeholder = 'Pick birthday',
 }: BirthdayPickerFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const [draftMonth, setDraftMonth] = useState<number | null>(null);
   const [draftDay, setDraftDay] = useState('');
@@ -333,7 +337,7 @@ function FallbackBirthdayPicker({
                 onChangeText={setDraftYear}
                 keyboardType="number-pad"
                 placeholder={`${YEAR_MIN}–${yearMax}`}
-                placeholderTextColor={theme.paper.text.tertiary}
+                placeholderTextColor={paper.text.tertiary}
                 style={styles.yearInput}
               />
             </>
@@ -365,6 +369,9 @@ function TriggerRow({
   onOpen: () => void;
   onClear: () => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.triggerRow}>
       <Pressable
@@ -372,7 +379,7 @@ function TriggerRow({
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel="Pick birthday">
-        <Ionicons name="calendar-outline" size={16} color={theme.paper.navy} />
+        <Ionicons name="calendar-outline" size={16} color={paper.navy} />
         <Text style={[styles.triggerText, !displayLabel && styles.placeholder]}>
           {displayLabel ?? placeholder}
         </Text>
@@ -385,7 +392,7 @@ function TriggerRow({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear birthday">
-          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -399,14 +406,17 @@ function IncludeYearToggle({
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.toggleRow}>
       <Text style={styles.toggleLabel}>Include year</Text>
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: theme.paper.border, true: theme.paper.navy }}
-        thumbColor={theme.paper.surface}
+        trackColor={{ false: paper.border, true: paper.navy }}
+        thumbColor={paper.surface}
       />
     </View>
   );
@@ -423,6 +433,8 @@ function SheetActions({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.actions}>
       {hasValue ? (
@@ -454,145 +466,146 @@ export function BirthdayPickerField(props: BirthdayPickerFieldProps) {
   return <FallbackBirthdayPicker {...props} />;
 }
 
-const styles = StyleSheet.create({
-  triggerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  trigger: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
-  },
-  triggerText: {
-    flex: 1,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  placeholder: {
-    color: theme.paper.text.tertiary,
-  },
-  clearIconButton: {
-    padding: 4,
-  },
-  sheet: {
-    paddingHorizontal: 22,
-    gap: theme.spacing[4],
-  },
-  sheetHeader: {
-    flexShrink: 0,
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 22,
-    color: theme.paper.text.primary,
-  },
-  nativePickerWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 216,
-  },
-  nativePicker: {
-    width: '100%',
-    height: 216,
-  },
-  toggleRow: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: theme.spacing[1],
-  },
-  toggleLabel: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  actions: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  actionSpacer: {
-    flex: 1,
-  },
-  actionsRight: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: theme.spacing[4],
-  },
-  actionButton: {
-    paddingVertical: theme.spacing[2],
-    paddingHorizontal: theme.spacing[2],
-  },
-  clearActionLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.clay,
-  },
-  cancelLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  okLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  fallbackFields: {
-    flexShrink: 1,
-    minHeight: 0,
-    gap: theme.spacing[2],
-  },
-  fallbackLabel: {
-    fontSize: 12,
-    color: theme.paper.text.secondary,
-    fontWeight: theme.font.weights.medium,
-  },
-  dayGrid: {
-    flexGrow: 0,
-    flexShrink: 1,
-    maxHeight: 220,
-    minHeight: 0,
-  },
-  dayCell: {
-    flex: 1,
-    margin: 2,
-    minWidth: 36,
-    height: 36,
-    borderRadius: theme.radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.paper.surface,
-  },
-  dayCellSelected: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  dayCellText: {
-    fontSize: 14,
-    color: theme.paper.text.primary,
-  },
-  dayCellTextSelected: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.semibold,
-  },
-  yearInput: {
-    flexShrink: 0,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    triggerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+    },
+    trigger: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      minHeight: 40,
+    },
+    triggerText: {
+      flex: 1,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    placeholder: {
+      color: paper.text.tertiary,
+    },
+    clearIconButton: {
+      padding: 4,
+    },
+    sheet: {
+      paddingHorizontal: 22,
+      gap: theme.spacing[4],
+    },
+    sheetHeader: {
+      flexShrink: 0,
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 22,
+      color: paper.text.primary,
+    },
+    nativePickerWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 216,
+    },
+    nativePicker: {
+      width: '100%',
+      height: 216,
+    },
+    toggleRow: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: theme.spacing[1],
+    },
+    toggleLabel: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    actions: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    actionSpacer: {
+      flex: 1,
+    },
+    actionsRight: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: theme.spacing[4],
+    },
+    actionButton: {
+      paddingVertical: theme.spacing[2],
+      paddingHorizontal: theme.spacing[2],
+    },
+    clearActionLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.clay,
+    },
+    cancelLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    okLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    fallbackFields: {
+      flexShrink: 1,
+      minHeight: 0,
+      gap: theme.spacing[2],
+    },
+    fallbackLabel: {
+      fontSize: 12,
+      color: paper.text.secondary,
+      fontWeight: theme.font.weights.medium,
+    },
+    dayGrid: {
+      flexGrow: 0,
+      flexShrink: 1,
+      maxHeight: 220,
+      minHeight: 0,
+    },
+    dayCell: {
+      flex: 1,
+      margin: 2,
+      minWidth: 36,
+      height: 36,
+      borderRadius: theme.radius.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: paper.surface,
+    },
+    dayCellSelected: {
+      backgroundColor: paper.accentSoft,
+    },
+    dayCellText: {
+      fontSize: 14,
+      color: paper.text.primary,
+    },
+    dayCellTextSelected: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.semibold,
+    },
+    yearInput: {
+      flexShrink: 0,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+  });

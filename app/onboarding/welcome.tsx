@@ -1,21 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { OnboardingSecondaryAction, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { QuickActionButton } from '@/components/ui/Buttons';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { runImportFlow } from '@/lib/backup/flow';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const ENZUNA_ICON = require('@/assets/images/icon.png');
 
 function BrandMark() {
+  const { decorations } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [remoteFailed, setRemoteFailed] = useState(false);
+
+  const remoteUri = decorations.welcomeMarkImageUrl;
+
+  useEffect(() => {
+    setRemoteFailed(false);
+  }, [remoteUri]);
+
+  const useRemote = Boolean(remoteUri && !remoteFailed);
+
   return (
     <View style={styles.brandMarkShadow}>
       <Image
-        source={ENZUNA_ICON}
+        source={useRemote ? { uri: remoteUri } : ENZUNA_ICON}
+        onError={() => {
+          if (useRemote) setRemoteFailed(true);
+        }}
         style={styles.brandMark}
         resizeMode="cover"
         accessibilityLabel="Enzuna"
@@ -26,6 +42,8 @@ function BrandMark() {
 
 export default function WelcomeOnboardingScreen() {
   const router = useRouter();
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [restoreBusy, setRestoreBusy] = useState(false);
   useTrackOnboardingStep('welcome');
 
@@ -58,7 +76,7 @@ export default function WelcomeOnboardingScreen() {
             <Ionicons
               name="lock-closed-outline"
               size={17}
-              color={theme.paper.navy}
+              color={paper.navy}
               style={styles.featureIcon}
             />
             <Text style={styles.featureText}>
@@ -70,7 +88,7 @@ export default function WelcomeOnboardingScreen() {
             <Ionicons
               name="time-outline"
               size={17}
-              color={theme.paper.navy}
+              color={paper.navy}
               style={styles.featureIcon}
             />
             <Text style={styles.featureText}>
@@ -97,49 +115,50 @@ export default function WelcomeOnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  brandMarkShadow: {
-    width: 64,
-    height: 64,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.paper.brandNavy,
-    shadowColor: theme.paper.brandNavy,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    elevation: 4,
-  },
-  brandMark: {
-    width: 64,
-    height: 64,
-    borderRadius: theme.radius.xl,
-  },
-  featureList: {
-    marginTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.border,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 13,
-  },
-  featureRowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  featureIcon: {
-    marginTop: 2,
-  },
-  featureText: {
-    flex: 1,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: theme.paper.text.secondary,
-  },
-  featureLead: {
-    color: theme.paper.text.primary,
-    fontWeight: theme.font.weights.semibold,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    brandMarkShadow: {
+      width: 64,
+      height: 64,
+      borderRadius: theme.radius.xl,
+      backgroundColor: paper.brandNavy,
+      shadowColor: paper.brandNavy,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.16,
+      shadowRadius: 16,
+      elevation: 4,
+    },
+    brandMark: {
+      width: 64,
+      height: 64,
+      borderRadius: theme.radius.xl,
+    },
+    featureList: {
+      marginTop: 4,
+      borderTopWidth: 1,
+      borderTopColor: paper.border,
+    },
+    featureRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      paddingVertical: 13,
+    },
+    featureRowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    featureIcon: {
+      marginTop: 2,
+    },
+    featureText: {
+      flex: 1,
+      fontSize: 13.5,
+      lineHeight: 20,
+      color: paper.text.secondary,
+    },
+    featureLead: {
+      color: paper.text.primary,
+      fontWeight: theme.font.weights.semibold,
+    },
+  });

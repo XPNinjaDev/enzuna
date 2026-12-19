@@ -4,11 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 
 import { DatePickerField } from '@/components/ui/DateFields';
 import { Screen } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import {
   clearRecurrenceEditSession,
   getRecurrenceEditSession,
 } from '@/lib/recurrence-edit-store';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { todayIsoDate } from '@/lib/utils/dates';
 import {
   WEEKDAY_INITIALS,
@@ -23,6 +24,7 @@ import {
 const FREQUENCY_OPTIONS: RecurrenceFrequency[] = ['daily', 'weekly', 'monthly', 'yearly'];
 
 export default function CustomRecurrenceScreen() {
+  const styles = useThemedStyles(createStyles);
   const navigation = useNavigation();
   const router = useRouter();
   const sessionRef = useRef(getRecurrenceEditSession());
@@ -218,6 +220,7 @@ export default function CustomRecurrenceScreen() {
 }
 
 function RadioDot({ selected }: { selected: boolean }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
       {selected ? <View style={styles.radioInner} /> : null}
@@ -229,150 +232,151 @@ function defaultEndDate(anchorDate: string | null): string {
   return anchorDate ?? todayIsoDate();
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: theme.spacing[5],
-    paddingTop: theme.spacing[3],
-    gap: 18,
-    paddingBottom: theme.spacing[8],
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-    paddingHorizontal: theme.spacing[2],
-  },
-  section: {
-    gap: 8,
-  },
-  sectionLabel: {
-    ...paperText.eyebrow,
-    paddingHorizontal: 4,
-  },
-  card: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.xl,
-    padding: 14,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.paper.hairline,
-    marginVertical: 8,
-  },
-  repeatsEveryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-  },
-  intervalInput: {
-    width: 54,
-    minHeight: 42,
-    textAlign: 'center',
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    backgroundColor: theme.paper.surfaceWarm,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  unitPills: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  unitPill: {
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surfaceWarm,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  unitPillActive: {
-    backgroundColor: theme.paper.navy,
-    borderColor: theme.paper.navy,
-  },
-  unitPillLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  unitPillLabelActive: {
-    color: theme.paper.onAccent,
-  },
-  dayRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  dayChip: {
-    width: 38,
-    height: 38,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surfaceWarm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dayChipActive: {
-    backgroundColor: theme.paper.navy,
-    borderColor: theme.paper.navy,
-  },
-  dayChipLabel: {
-    fontSize: 14,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  dayChipLabelActive: {
-    color: theme.paper.onAccent,
-  },
-  endRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[3],
-    minHeight: 42,
-  },
-  endLabel: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  endControl: {
-    flex: 1,
-  },
-  occurrencesInput: {
-    width: 54,
-    minHeight: 40,
-    textAlign: 'center',
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    backgroundColor: theme.paper.surfaceWarm,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  radioOuter: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.75,
-    borderColor: theme.paper.text.tertiary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOuterSelected: {
-    borderColor: theme.paper.navy,
-  },
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.paper.navy,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: theme.spacing[5],
+      paddingTop: theme.spacing[3],
+      gap: 18,
+      paddingBottom: theme.spacing[8],
+    },
+    doneLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+      paddingHorizontal: theme.spacing[2],
+    },
+    section: {
+      gap: 8,
+    },
+    sectionLabel: {
+      ...paperText.eyebrow,
+      paddingHorizontal: 4,
+    },
+    card: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.xl,
+      padding: 14,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: paper.hairline,
+      marginVertical: 8,
+    },
+    repeatsEveryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[3],
+    },
+    intervalInput: {
+      width: 54,
+      minHeight: 42,
+      textAlign: 'center',
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      backgroundColor: paper.surfaceWarm,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    unitPills: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+    unitPill: {
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surfaceWarm,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+    },
+    unitPillActive: {
+      backgroundColor: paper.navy,
+      borderColor: paper.navy,
+    },
+    unitPillLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    unitPillLabelActive: {
+      color: paper.onAccent,
+    },
+    dayRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    dayChip: {
+      width: 38,
+      height: 38,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surfaceWarm,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dayChipActive: {
+      backgroundColor: paper.navy,
+      borderColor: paper.navy,
+    },
+    dayChipLabel: {
+      fontSize: 14,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    dayChipLabelActive: {
+      color: paper.onAccent,
+    },
+    endRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[3],
+      minHeight: 42,
+    },
+    endLabel: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    endControl: {
+      flex: 1,
+    },
+    occurrencesInput: {
+      width: 54,
+      minHeight: 40,
+      textAlign: 'center',
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      backgroundColor: paper.surfaceWarm,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    radioOuter: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 1.75,
+      borderColor: paper.text.tertiary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOuterSelected: {
+      borderColor: paper.navy,
+    },
+    radioInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: paper.navy,
+    },
+  });

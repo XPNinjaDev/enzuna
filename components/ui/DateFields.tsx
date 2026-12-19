@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import {
   dateToIso,
   formatIsoDate,
@@ -44,6 +45,8 @@ type MonthPickerProps = FieldControlProps & {
 };
 
 export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
 
   function selectMonth(month: number | null) {
@@ -62,7 +65,7 @@ export function MonthPicker({ value, onChange, onBlur, style }: MonthPickerProps
         <Text style={[styles.controlText, !value && styles.placeholder]}>
           {value ? monthName(value) : 'Month'}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.paper.text.tertiary} />
+        <Ionicons name="chevron-down" size={16} color={paper.text.tertiary} />
       </Pressable>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} sheetStyle={styles.sheet}>
@@ -113,6 +116,8 @@ function FallbackDatePickerField({
   maximumDate,
   pill = false,
 }: DatePickerFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [input, setInput] = useState(formatIsoDate(value));
 
   useEffect(() => {
@@ -137,14 +142,14 @@ function FallbackDatePickerField({
     <View style={[styles.fieldRow, style]}>
       <View style={pill ? styles.pillInputWrap : styles.fallbackWrap}>
         {pill ? (
-          <Ionicons name="calendar-outline" size={13} color={theme.paper.text.secondary} />
+          <Ionicons name="calendar-outline" size={13} color={paper.text.secondary} />
         ) : null}
         <TextInput
           value={input}
           onChangeText={setInput}
           onBlur={commit}
           placeholder={placeholder}
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={pill ? styles.pillInput : styles.fallbackInput}
         />
       </View>
@@ -155,7 +160,7 @@ function FallbackDatePickerField({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear date">
-          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={paper.text.tertiary} />
         </Pressable>
       ) : null}
     </View>
@@ -172,6 +177,8 @@ function NativeDatePickerField({
   maximumDate,
   pill = false,
 }: DatePickerFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const DateTimePicker = useMemo(() => loadDateTimePicker(), []);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Date>(isoToDate(value) ?? new Date());
@@ -223,7 +230,7 @@ function NativeDatePickerField({
         <Ionicons
           name="calendar-outline"
           size={pill ? 13 : 16}
-          color={pill ? theme.paper.text.secondary : theme.paper.navy}
+          color={pill ? paper.text.secondary : paper.navy}
         />
         <Text
           style={[
@@ -234,7 +241,7 @@ function NativeDatePickerField({
           {value ? displayLabel || formatPickerDate(value) : placeholder}
         </Text>
         {pill ? (
-          <Ionicons name="chevron-down" size={12} color={theme.paper.text.secondary} />
+          <Ionicons name="chevron-down" size={12} color={paper.text.secondary} />
         ) : null}
       </Pressable>
 
@@ -245,7 +252,7 @@ function NativeDatePickerField({
           style={styles.clearIconButton}
           accessibilityRole="button"
           accessibilityLabel="Clear date">
-          <Ionicons name="close-circle" size={20} color={theme.paper.text.tertiary} />
+          <Ionicons name="close-circle" size={20} color={paper.text.tertiary} />
         </Pressable>
       ) : null}
 
@@ -291,143 +298,144 @@ export function DatePickerField(props: DatePickerFieldProps) {
   return <NativeDatePickerField {...props} />;
 }
 
-const styles = StyleSheet.create({
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-  },
-  control: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
-  },
-  pillControl: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.pillNeutral,
-  },
-  pillText: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  pillInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.pillNeutral,
-  },
-  pillInput: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-    padding: 0,
-    minWidth: 92,
-  },
-  controlText: {
-    flex: 1,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  dateText: {
-    marginLeft: 2,
-  },
-  placeholder: {
-    color: theme.paper.text.tertiary,
-  },
-  fallbackWrap: {
-    flex: 1,
-  },
-  fallbackInput: {
-    flex: 1,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  sheet: {
-    maxHeight: '70%',
-  },
-  dateSheet: {
-    paddingHorizontal: 22,
-  },
-  dateSheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing[2],
-  },
-  dateSheetTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 20,
-    color: theme.paper.text.primary,
-  },
-  monthList: {
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 0,
-  },
-  sheetTitle: {
-    flexShrink: 0,
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 20,
-    color: theme.paper.text.primary,
-    paddingHorizontal: 22,
-    marginBottom: theme.spacing[2],
-  },
-  doneLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  option: {
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  optionSelected: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  optionText: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  optionTextSelected: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.semibold,
-  },
-  clearOption: {
-    flexShrink: 0,
-    paddingHorizontal: 22,
-    paddingTop: theme.spacing[3],
-  },
-  clearOptionText: {
-    fontSize: 13,
-    color: theme.paper.text.tertiary,
-  },
-  clearIconButton: {
-    padding: 4,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    fieldRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+    },
+    control: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      minHeight: 40,
+    },
+    pillControl: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.pillNeutral,
+    },
+    pillText: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    pillInputWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.pillNeutral,
+    },
+    pillInput: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+      padding: 0,
+      minWidth: 92,
+    },
+    controlText: {
+      flex: 1,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    dateText: {
+      marginLeft: 2,
+    },
+    placeholder: {
+      color: paper.text.tertiary,
+    },
+    fallbackWrap: {
+      flex: 1,
+    },
+    fallbackInput: {
+      flex: 1,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    sheet: {
+      maxHeight: '70%',
+    },
+    dateSheet: {
+      paddingHorizontal: 22,
+    },
+    dateSheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: theme.spacing[2],
+    },
+    dateSheetTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 20,
+      color: paper.text.primary,
+    },
+    monthList: {
+      flexGrow: 0,
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    sheetTitle: {
+      flexShrink: 0,
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 20,
+      color: paper.text.primary,
+      paddingHorizontal: 22,
+      marginBottom: theme.spacing[2],
+    },
+    doneLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    option: {
+      paddingHorizontal: 22,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    optionSelected: {
+      backgroundColor: paper.accentSoft,
+    },
+    optionText: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    optionTextSelected: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.semibold,
+    },
+    clearOption: {
+      flexShrink: 0,
+      paddingHorizontal: 22,
+      paddingTop: theme.spacing[3],
+    },
+    clearOptionText: {
+      fontSize: 13,
+      color: paper.text.tertiary,
+    },
+    clearIconButton: {
+      padding: 4,
+    },
+  });

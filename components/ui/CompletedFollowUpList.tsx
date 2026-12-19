@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FollowUpDoneToggle } from '@/components/ui/FollowUpDoneToggle';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 export type CompletedFollowUpListItem = {
   id: string;
@@ -31,6 +32,8 @@ export function CompletedFollowUpList({
   renderExpanded,
   hideContactName = false,
 }: CompletedFollowUpListProps) {
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={styles.rowList}>
       {items.map((item, index) => {
@@ -88,50 +91,51 @@ export function CompletedFollowUpList({
   );
 }
 
-const styles = StyleSheet.create({
-  rowList: {},
-  rowDivider: {
-    height: 1,
-    backgroundColor: theme.paper.hairline,
-  },
-  completedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-  },
-  completedRowMain: {
-    flex: 1,
-    minWidth: 0,
-  },
-  completedRowMainPressed: {
-    opacity: 0.65,
-  },
-  expandedWrap: {
-    paddingVertical: theme.spacing[1],
-  },
-  completedInline: {
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: theme.paper.text.secondary,
-  },
-  completedName: {
-    fontFamily: theme.font.serifSemibold,
-    color: theme.paper.text.primary,
-  },
-  completedLabelText: {
-    color: theme.paper.text.secondary,
-  },
-  completedMetaText: {
-    color: theme.paper.text.secondary,
-  },
-  undoButton: {
-    paddingVertical: 4,
-    paddingLeft: 6,
-  },
-  undoLabel: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    rowList: {},
+    rowDivider: {
+      height: 1,
+      backgroundColor: paper.hairline,
+    },
+    completedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+    },
+    completedRowMain: {
+      flex: 1,
+      minWidth: 0,
+    },
+    completedRowMainPressed: {
+      opacity: 0.65,
+    },
+    expandedWrap: {
+      paddingVertical: theme.spacing[1],
+    },
+    completedInline: {
+      fontSize: 13.5,
+      lineHeight: 19,
+      color: paper.text.secondary,
+    },
+    completedName: {
+      fontFamily: theme.font.serifSemibold,
+      color: paper.text.primary,
+    },
+    completedLabelText: {
+      color: paper.text.secondary,
+    },
+    completedMetaText: {
+      color: paper.text.secondary,
+    },
+    undoButton: {
+      paddingVertical: 4,
+      paddingLeft: 6,
+    },
+    undoLabel: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+  });

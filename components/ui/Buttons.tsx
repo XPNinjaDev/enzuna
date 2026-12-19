@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type QuickActionButtonProps = {
   label: string;
@@ -23,15 +24,17 @@ export function QuickActionButton({
   disabled,
   flex = false,
 }: QuickActionButtonProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isPrimary = variant === 'primary';
   const isLogged = variant === 'logged';
   const isCompact = size === 'compact';
 
   const contentColor = isPrimary
-    ? theme.paper.onAccent
+    ? paper.onAccent
     : isLogged
-      ? theme.paper.sage
-      : theme.paper.text.primary;
+      ? paper.sage
+      : paper.text.primary;
 
   return (
     <Pressable
@@ -72,7 +75,9 @@ const BADGE_LABELS = {
 } as const;
 
 export function ReminderBadge({ kind, label }: ReminderBadgeProps) {
-  const colors = theme.paper.badge[kind];
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const colors = paper.badge[kind];
 
   return (
     <View style={[styles.badge, { backgroundColor: colors.bg }]}>
@@ -83,65 +88,66 @@ export function ReminderBadge({ kind, label }: ReminderBadgeProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    alignSelf: 'stretch',
-    minHeight: 48,
-    borderRadius: theme.radius.full,
-    paddingVertical: 12,
-    paddingHorizontal: theme.spacing[4],
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  compact: {
-    minHeight: 40,
-    height: 40,
-    paddingVertical: 0,
-    paddingHorizontal: 10,
-  },
-  flex: {
-    flex: 1,
-  },
-  primary: {
-    backgroundColor: theme.paper.navy,
-    borderWidth: 1,
-    borderColor: theme.paper.navy,
-  },
-  ghost: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-  },
-  logged: {
-    backgroundColor: theme.paper.sageSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.sageBorder,
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: theme.motion.pressScale }],
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-  },
-  compactLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.medium,
-  },
-  badge: {
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    flexShrink: 0,
-  },
-  badgeLabel: {
-    fontSize: 11,
-    fontWeight: theme.font.weights.medium,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    base: {
+      alignSelf: 'stretch',
+      minHeight: 48,
+      borderRadius: theme.radius.full,
+      paddingVertical: 12,
+      paddingHorizontal: theme.spacing[4],
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    compact: {
+      minHeight: 40,
+      height: 40,
+      paddingVertical: 0,
+      paddingHorizontal: 10,
+    },
+    flex: {
+      flex: 1,
+    },
+    primary: {
+      backgroundColor: paper.navy,
+      borderWidth: 1,
+      borderColor: paper.navy,
+    },
+    ghost: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+    },
+    logged: {
+      backgroundColor: paper.sageSoft,
+      borderWidth: 1,
+      borderColor: paper.sageBorder,
+    },
+    pressed: {
+      opacity: 0.85,
+      transform: [{ scale: theme.motion.pressScale }],
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    label: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+    },
+    compactLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.medium,
+    },
+    badge: {
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      flexShrink: 0,
+    },
+    badgeLabel: {
+      fontSize: 11,
+      fontWeight: theme.font.weights.medium,
+    },
+  });

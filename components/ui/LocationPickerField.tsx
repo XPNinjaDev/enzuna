@@ -11,9 +11,10 @@ import {
 } from 'react-native';
 
 import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { trackPlaceSearchUsed } from '@/lib/analytics/events';
 import { searchPlaces, type PlaceSuggestion } from '@/lib/places/search';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 2;
@@ -31,6 +32,8 @@ export function LocationPickerField({
   placeholder = 'Select location',
   style,
 }: LocationPickerFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
@@ -155,7 +158,7 @@ export function LocationPickerField({
         <Text style={[styles.controlText, !displayValue && styles.placeholder]}>
           {displayValue ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.paper.text.tertiary} />
+        <Ionicons name="chevron-down" size={16} color={paper.text.tertiary} />
       </Pressable>
 
       <BottomSheet
@@ -167,7 +170,7 @@ export function LocationPickerField({
               value={query}
               onChangeText={setQuery}
               placeholder="Search villages, towns, cities, countries"
-              placeholderTextColor={theme.paper.text.tertiary}
+              placeholderTextColor={paper.text.tertiary}
               style={styles.searchInput}
               autoCorrect={false}
               autoCapitalize="words"
@@ -176,7 +179,7 @@ export function LocationPickerField({
             />
             {loading ? (
               <View style={styles.loadingRow}>
-                <ActivityIndicator color={theme.paper.navy} />
+                <ActivityIndicator color={paper.navy} />
               </View>
             ) : null}
             <FlatList
@@ -216,101 +219,102 @@ export function LocationPickerField({
   );
 }
 
-const styles = StyleSheet.create({
-  control: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
-  },
-  controlText: {
-    flex: 1,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  placeholder: {
-    color: theme.paper.text.tertiary,
-  },
-  sheet: {
-    flexShrink: 1,
-    maxHeight: '75%',
-  },
-  list: {
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 0,
-  },
-  sheetTitle: {
-    flexShrink: 0,
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 20,
-    color: theme.paper.text.primary,
-    paddingHorizontal: 22,
-    marginBottom: theme.spacing[2],
-  },
-  searchInput: {
-    flexShrink: 0,
-    marginHorizontal: 22,
-    marginBottom: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  loadingRow: {
-    flexShrink: 0,
-    paddingVertical: theme.spacing[3],
-    alignItems: 'center',
-  },
-  option: {
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  optionSelected: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  optionText: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  optionTextSelected: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-  customOptionText: {
-    fontSize: 15,
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-  clearOption: {
-    flexShrink: 0,
-    paddingHorizontal: 22,
-    paddingTop: theme.spacing[3],
-  },
-  clearOptionText: {
-    fontSize: 13,
-    color: theme.paper.text.tertiary,
-  },
-  emptyState: {
-    paddingHorizontal: 22,
-    paddingVertical: theme.spacing[4],
-  },
-  emptyStateText: {
-    fontSize: 13.5,
-    color: theme.paper.text.tertiary,
-    textAlign: 'center',
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    control: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      minHeight: 40,
+    },
+    controlText: {
+      flex: 1,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    placeholder: {
+      color: paper.text.tertiary,
+    },
+    sheet: {
+      flexShrink: 1,
+      maxHeight: '75%',
+    },
+    list: {
+      flexGrow: 0,
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    sheetTitle: {
+      flexShrink: 0,
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 20,
+      color: paper.text.primary,
+      paddingHorizontal: 22,
+      marginBottom: theme.spacing[2],
+    },
+    searchInput: {
+      flexShrink: 0,
+      marginHorizontal: 22,
+      marginBottom: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    loadingRow: {
+      flexShrink: 0,
+      paddingVertical: theme.spacing[3],
+      alignItems: 'center',
+    },
+    option: {
+      paddingHorizontal: 22,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    optionSelected: {
+      backgroundColor: paper.accentSoft,
+    },
+    optionText: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    optionTextSelected: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+    customOptionText: {
+      fontSize: 15,
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+    clearOption: {
+      flexShrink: 0,
+      paddingHorizontal: 22,
+      paddingTop: theme.spacing[3],
+    },
+    clearOptionText: {
+      fontSize: 13,
+      color: paper.text.tertiary,
+    },
+    emptyState: {
+      paddingHorizontal: 22,
+      paddingVertical: theme.spacing[4],
+    },
+    emptyStateText: {
+      fontSize: 13.5,
+      color: paper.text.tertiary,
+      textAlign: 'center',
+    },
+  });

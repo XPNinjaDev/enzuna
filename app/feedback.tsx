@@ -22,7 +22,7 @@ import {
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { trackFeedbackSubmitted, trackUpdatesEmailSubscribed } from '@/lib/analytics/events';
 import {
   FeedbackError,
@@ -33,18 +33,21 @@ import {
 } from '@/lib/feedback';
 import { recordFeedbackSubmittedTimestamp } from '@/lib/feedback-prompt/storage';
 import { type FeedbackImageDraft, pickFeedbackImages } from '@/lib/feedback-images';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { getUpdatesSubscribed, subscribeToUpdates } from '@/lib/updates-subscribe';
 
 type SubmitPhase = 'form' | 'submitting' | 'success';
 
 function FeedbackSubmittingView() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View
       style={styles.centeredState}
       accessibilityRole="progressbar"
       accessibilityLabel="Sending your feedback">
       <Card style={styles.stateCard}>
-        <ActivityIndicator color={theme.paper.navy} size="large" />
+        <ActivityIndicator color={paper.navy} size="large" />
         <Text style={styles.stateMessage}>Sending your feedback…</Text>
       </Card>
     </View>
@@ -52,6 +55,8 @@ function FeedbackSubmittingView() {
 }
 
 function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -67,7 +72,7 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
     <View style={styles.centeredState}>
       <Card style={styles.stateCard}>
         <Animated.View style={[styles.successIconWrap, animatedStyle]}>
-          <Ionicons name="checkmark" size={28} color={theme.paper.sage} />
+          <Ionicons name="checkmark" size={28} color={paper.sage} />
         </Animated.View>
         <View accessibilityLiveRegion="polite">
           <Text style={styles.successTitle}>Thanks, your feedback was sent.</Text>
@@ -80,6 +85,8 @@ function FeedbackSuccessView({ onBack }: { onBack: () => void }) {
 }
 
 export default function FeedbackScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const params = useLocalSearchParams<{
     topic?: string | string[];
@@ -192,7 +199,7 @@ export default function FeedbackScreen() {
           <View ref={formRef}>
             <Card style={styles.formCard}>
               <View style={styles.privacyBanner}>
-                <Ionicons name="lock-closed-outline" size={14} color={theme.paper.navy} />
+                <Ionicons name="lock-closed-outline" size={14} color={paper.navy} />
                 <Text style={styles.privacyCopy}>
                   Your message and any images you attach are sent. Nothing from your notebook is
                   included.
@@ -201,7 +208,7 @@ export default function FeedbackScreen() {
 
               {topic ? (
                 <View style={styles.topicChip}>
-                  <Ionicons name="pricetag-outline" size={13} color={theme.paper.navy} />
+                  <Ionicons name="pricetag-outline" size={13} color={paper.navy} />
                   <Text style={styles.topicChipText} numberOfLines={1}>
                     About: {topic}
                   </Text>
@@ -214,7 +221,7 @@ export default function FeedbackScreen() {
                 onChangeText={setMessage}
                 onFocus={() => scrollFormIntoView()}
                 placeholder={messagePlaceholder}
-                placeholderTextColor={theme.paper.text.tertiary}
+                placeholderTextColor={paper.text.tertiary}
                 style={[styles.input, styles.messageInput]}
                 multiline
                 scrollEnabled
@@ -256,7 +263,7 @@ export default function FeedbackScreen() {
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel="Add photos">
-                  <Ionicons name="image-outline" size={15} color={theme.paper.navy} />
+                  <Ionicons name="image-outline" size={15} color={paper.navy} />
                   <Text style={styles.addImagesLabel}>
                     {pickingImages ? 'Opening photos…' : 'Add photos'}
                   </Text>
@@ -270,7 +277,7 @@ export default function FeedbackScreen() {
                 onChangeText={setReplyEmail}
                 onFocus={() => scrollFormIntoView('bottom')}
                 placeholder="you@example.com"
-                placeholderTextColor={theme.paper.text.tertiary}
+                placeholderTextColor={paper.text.tertiary}
                 style={[styles.input, showUpdatesOptIn && styles.inputTight]}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -288,7 +295,7 @@ export default function FeedbackScreen() {
                   style={({ pressed }) => [styles.optInRow, pressed && styles.pressed]}>
                   <View style={[styles.checkbox, subscribeUpdates && styles.checkboxChecked]}>
                     {subscribeUpdates ? (
-                      <Ionicons name="checkmark" size={13} color={theme.paper.onAccent} />
+                      <Ionicons name="checkmark" size={13} color={paper.onAccent} />
                     ) : null}
                   </View>
                   <Text style={styles.optInLabel}>
@@ -316,233 +323,234 @@ export default function FeedbackScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[8],
-  },
-  formCard: {
-    padding: theme.spacing[4],
-  },
-  centeredState: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing[5],
-  },
-  stateCard: {
-    alignItems: 'center',
-    gap: theme.spacing[4],
-    marginHorizontal: 0,
-    marginBottom: 0,
-    paddingVertical: theme.spacing[8],
-    paddingHorizontal: theme.spacing[5],
-  },
-  stateMessage: {
-    fontSize: 15,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-  },
-  successIconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.sageSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.sageBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.3,
-    color: theme.paper.text.primary,
-    textAlign: 'center',
-    marginBottom: theme.spacing[2],
-  },
-  successSubtitle: {
-    fontSize: 15,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: theme.spacing[2],
-  },
-  privacyBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: theme.paper.surfaceWarm,
-    borderWidth: 1,
-    borderColor: theme.paper.hairline,
-    borderRadius: theme.radius.lg,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: theme.spacing[4],
-  },
-  privacyCopy: {
-    flex: 1,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-  },
-  topicChip: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    marginBottom: theme.spacing[4],
-    maxWidth: '100%',
-  },
-  topicChipText: {
-    fontSize: 12.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-    flexShrink: 1,
-  },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.primary,
-    marginBottom: 4,
-  },
-  fieldHint: {
-    fontSize: 12.5,
-    color: theme.paper.text.tertiary,
-    marginBottom: theme.spacing[2],
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 12,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 11,
-    fontSize: 15.5,
-    lineHeight: 22,
-    color: theme.paper.text.primary,
-    backgroundColor: theme.paper.composerSurface,
-    marginBottom: theme.spacing[4],
-  },
-  inputTight: {
-    marginBottom: theme.spacing[2],
-  },
-  optInRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: theme.spacing[4],
-    paddingVertical: 4,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: theme.paper.navy,
-    borderColor: theme.paper.navy,
-  },
-  optInLabel: {
-    flex: 1,
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: theme.paper.text.secondary,
-  },
-  messageInput: {
-    minHeight: 140,
-    maxHeight: 180,
-  },
-  imageRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing[2],
-    marginBottom: theme.spacing[3],
-  },
-  imageTile: {
-    position: 'relative',
-  },
-  imagePreview: {
-    width: 88,
-    height: 88,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surfaceWarm,
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 24,
-    height: 24,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.text.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeImageLabel: {
-    color: theme.paper.surface,
-    fontSize: 16,
-    lineHeight: 18,
-    fontWeight: theme.font.weights.semibold,
-  },
-  addImagesButton: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: theme.paper.dashedBorder,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginBottom: theme.spacing[4],
-    backgroundColor: theme.paper.surfaceWarm,
-  },
-  addImagesButtonPressed: {
-    opacity: 0.72,
-  },
-  addImagesButtonDisabled: {
-    opacity: 0.45,
-  },
-  addImagesLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  errorText: {
-    fontSize: 13,
-    color: theme.paper.destructive,
-    marginBottom: theme.spacing[3],
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    marginTop: theme.spacing[1],
-  },
-  cancelButton: {
-    paddingHorizontal: theme.spacing[4],
-    paddingVertical: 12,
-  },
-  cancelLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.text.secondary,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[8],
+    },
+    formCard: {
+      padding: theme.spacing[4],
+    },
+    centeredState: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing[5],
+    },
+    stateCard: {
+      alignItems: 'center',
+      gap: theme.spacing[4],
+      marginHorizontal: 0,
+      marginBottom: 0,
+      paddingVertical: theme.spacing[8],
+      paddingHorizontal: theme.spacing[5],
+    },
+    stateMessage: {
+      fontSize: 15,
+      color: paper.text.secondary,
+      textAlign: 'center',
+    },
+    successIconWrap: {
+      width: 60,
+      height: 60,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.sageSoft,
+      borderWidth: 1,
+      borderColor: paper.sageBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    successTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 22,
+      lineHeight: 28,
+      letterSpacing: -0.3,
+      color: paper.text.primary,
+      textAlign: 'center',
+      marginBottom: theme.spacing[2],
+    },
+    successSubtitle: {
+      fontSize: 15,
+      color: paper.text.secondary,
+      textAlign: 'center',
+      lineHeight: 22,
+      marginBottom: theme.spacing[2],
+    },
+    privacyBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      backgroundColor: paper.surfaceWarm,
+      borderWidth: 1,
+      borderColor: paper.hairline,
+      borderRadius: theme.radius.lg,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      marginBottom: theme.spacing[4],
+    },
+    privacyCopy: {
+      flex: 1,
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+    },
+    topicChip: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      marginBottom: theme.spacing[4],
+      maxWidth: '100%',
+    },
+    topicChipText: {
+      fontSize: 12.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+      flexShrink: 1,
+    },
+    fieldLabel: {
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.primary,
+      marginBottom: 4,
+    },
+    fieldHint: {
+      fontSize: 12.5,
+      color: paper.text.tertiary,
+      marginBottom: theme.spacing[2],
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 12,
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: 11,
+      fontSize: 15.5,
+      lineHeight: 22,
+      color: paper.text.primary,
+      backgroundColor: paper.composerSurface,
+      marginBottom: theme.spacing[4],
+    },
+    inputTight: {
+      marginBottom: theme.spacing[2],
+    },
+    optInRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: theme.spacing[4],
+      paddingVertical: 4,
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: paper.border,
+      backgroundColor: paper.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxChecked: {
+      backgroundColor: paper.navy,
+      borderColor: paper.navy,
+    },
+    optInLabel: {
+      flex: 1,
+      fontSize: 13.5,
+      lineHeight: 19,
+      color: paper.text.secondary,
+    },
+    messageInput: {
+      minHeight: 140,
+      maxHeight: 180,
+    },
+    imageRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing[2],
+      marginBottom: theme.spacing[3],
+    },
+    imageTile: {
+      position: 'relative',
+    },
+    imagePreview: {
+      width: 88,
+      height: 88,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surfaceWarm,
+    },
+    removeImageButton: {
+      position: 'absolute',
+      top: -6,
+      right: -6,
+      width: 24,
+      height: 24,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.text.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    removeImageLabel: {
+      color: paper.surface,
+      fontSize: 16,
+      lineHeight: 18,
+      fontWeight: theme.font.weights.semibold,
+    },
+    addImagesButton: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: paper.dashedBorder,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      marginBottom: theme.spacing[4],
+      backgroundColor: paper.surfaceWarm,
+    },
+    addImagesButtonPressed: {
+      opacity: 0.72,
+    },
+    addImagesButtonDisabled: {
+      opacity: 0.45,
+    },
+    addImagesLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    errorText: {
+      fontSize: 13,
+      color: paper.destructive,
+      marginBottom: theme.spacing[3],
+    },
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      marginTop: theme.spacing[1],
+    },
+    cancelButton: {
+      paddingHorizontal: theme.spacing[4],
+      paddingVertical: 12,
+    },
+    cancelLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.text.secondary,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  });

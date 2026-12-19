@@ -6,13 +6,16 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import { CheckBox } from '@/components/people/CreateListSheet';
 import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { Screen } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { trackListMembersAdded } from '@/lib/analytics/events';
 import { addContactsToList } from '@/lib/database/contact-lists';
 import { getPeopleList, type PeopleListItem } from '@/lib/database/contacts';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { groupIncludesMember } from '@/lib/utils/contact-sync';
 
 export default function AddPeopleScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
   const router = useRouter();
@@ -75,7 +78,7 @@ export default function AddPeopleScreen() {
         </Pressable>
       ),
     });
-  }, [addSelected, navigation, saving, selectedIds.size]);
+  }, [addSelected, navigation, saving, selectedIds.size, styles]);
 
   function toggle(person: PeopleListItem) {
     setSelectedIds((current) => {
@@ -90,12 +93,12 @@ export default function AddPeopleScreen() {
     <Screen edges={['bottom']}>
       <View style={styles.searchWrap}>
         <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={16} color={theme.paper.text.tertiary} />
+          <Ionicons name="search-outline" size={16} color={paper.text.tertiary} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search people"
-            placeholderTextColor={theme.paper.text.tertiary}
+            placeholderTextColor={paper.text.tertiary}
             style={styles.searchInput}
             autoCorrect={false}
             accessibilityLabel="Search people"
@@ -107,7 +110,7 @@ export default function AddPeopleScreen() {
               accessibilityRole="button"
               accessibilityLabel="Clear search"
               style={styles.searchClear}>
-              <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+              <Ionicons name="close-circle" size={18} color={paper.text.tertiary} />
             </Pressable>
           ) : null}
         </View>
@@ -145,55 +148,56 @@ export default function AddPeopleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  searchWrap: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[2],
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 14,
-    backgroundColor: theme.paper.surface,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-    paddingVertical: 8,
-  },
-  searchClear: {
-    paddingLeft: 4,
-  },
-  count: {
-    marginTop: 10,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-  },
-  listContent: {
-    paddingBottom: theme.spacing[8],
-  },
-  add: {
-    color: theme.paper.navy,
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-  },
-  addDisabled: {
-    opacity: 0.4,
-  },
-  empty: {
-    padding: theme.spacing[6],
-    textAlign: 'center',
-    color: theme.paper.text.secondary,
-    fontSize: 14.5,
-    lineHeight: 22,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    searchWrap: {
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: theme.spacing[2],
+      paddingBottom: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 42,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 14,
+      backgroundColor: paper.surface,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 14.5,
+      color: paper.text.primary,
+      paddingVertical: 8,
+    },
+    searchClear: {
+      paddingLeft: 4,
+    },
+    count: {
+      marginTop: 10,
+      fontSize: 13,
+      color: paper.text.secondary,
+    },
+    listContent: {
+      paddingBottom: theme.spacing[8],
+    },
+    add: {
+      color: paper.navy,
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+    },
+    addDisabled: {
+      opacity: 0.4,
+    },
+    empty: {
+      padding: theme.spacing[6],
+      textAlign: 'center',
+      color: paper.text.secondary,
+      fontSize: 14.5,
+      lineHeight: 22,
+    },
+  });

@@ -6,17 +6,18 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { initSentry, Sentry } from '@/lib/analytics/sentry';
 import { AnalyticsProvider } from '@/components/analytics/AnalyticsProvider';
+import type { PaperPalette } from '@/constants/theme';
 import { DatabaseProvider } from '@/contexts/DatabaseContext';
-import { theme } from '@/constants/theme';
-import { isExpoGo } from '@/lib/notifications/core';
+import { initSentry, Sentry } from '@/lib/analytics/sentry';
 import {
   configureNotificationHandler,
   rescheduleAllNotifications,
 } from '@/lib/notifications';
+import { isExpoGo } from '@/lib/notifications/core';
 import { clearCompletionDestination, pendingCompletionDestination } from '@/lib/onboarding';
 import { isOnboardingComplete } from '@/lib/storage';
+import { ThemeProvider, useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { WhatsNewProvider } from '@/lib/whats-new/useWhatsNew';
 
 export { ErrorBoundary } from 'expo-router';
@@ -41,7 +42,9 @@ initSentry();
 
 SplashScreen.preventAutoHideAsync();
 
-function RootLayout() {
+function RootLayoutContent() {
+  const { paper, statusBar } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [fontsLoaded, fontError] = useFonts({
     SourceSerif4: require('@/assets/fonts/SourceSerif4-Regular.ttf'),
     'SourceSerif4-Semibold': require('@/assets/fonts/SourceSerif4-Semibold.ttf'),
@@ -96,74 +99,70 @@ function RootLayout() {
     syncOnboardingRoute().catch(console.error);
   }, [ready, router, segments]);
 
+  const headerOptions = {
+    headerShown: true,
+    headerTintColor: paper.navy,
+    headerStyle: { backgroundColor: paper.background },
+    headerShadowVisible: false,
+  };
+
   return (
     <AnalyticsProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       {!ready ? (
         <View style={styles.loader}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       ) : (
         <DatabaseProvider>
           <WhatsNewProvider>
             <NotificationResponseRedirect />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.paper.background } }}>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: paper.background },
+              }}>
               <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="list" options={{ headerShown: false }} />
               <Stack.Screen
                 name="person/[id]"
                 options={{
-                  headerShown: true,
+                  ...headerOptions,
                   headerTitle: '',
                   headerBackTitle: 'People',
-                  headerTintColor: theme.paper.navy,
-                  headerStyle: { backgroundColor: theme.paper.background },
-                  headerShadowVisible: false,
                 }}
               />
               <Stack.Screen
                 name="person/recurrence"
                 options={{
-                  headerShown: true,
+                  ...headerOptions,
                   headerTitle: 'Custom recurrence',
                   headerBackTitle: 'Back',
-                  headerTintColor: theme.paper.navy,
-                  headerStyle: { backgroundColor: theme.paper.background },
-                  headerShadowVisible: false,
                 }}
               />
               <Stack.Screen
                 name="person/notes"
                 options={{
-                  headerShown: true,
+                  ...headerOptions,
                   headerTitle: 'Notes',
                   headerBackTitle: 'Back',
-                  headerTintColor: theme.paper.navy,
-                  headerStyle: { backgroundColor: theme.paper.background },
-                  headerShadowVisible: false,
                 }}
               />
               <Stack.Screen
                 name="whats-new"
                 options={{
-                  headerShown: true,
+                  ...headerOptions,
                   headerTitle: "What's new",
                   headerBackTitle: 'Back',
-                  headerTintColor: theme.paper.navy,
-                  headerStyle: { backgroundColor: theme.paper.background },
-                  headerShadowVisible: false,
                 }}
               />
               <Stack.Screen
                 name="feedback"
                 options={{
-                  headerShown: true,
+                  ...headerOptions,
                   headerTitle: 'Send feedback',
                   headerBackTitle: 'Back',
-                  headerTintColor: theme.paper.navy,
-                  headerStyle: { backgroundColor: theme.paper.background },
-                  headerShadowVisible: false,
                 }}
               />
             </Stack>
@@ -174,13 +173,22 @@ function RootLayout() {
   );
 }
 
+function RootLayout() {
+  return (
+    <ThemeProvider>
+      <RootLayoutContent />
+    </ThemeProvider>
+  );
+}
+
 export default Sentry.wrap(RootLayout);
 
-const styles = StyleSheet.create({
-  loader: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.paper.background,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    loader: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: paper.background,
+    },
+  });

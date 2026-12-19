@@ -14,7 +14,7 @@ import {
 
 import { Avatar } from '@/components/ui/Avatar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import { getPeopleList, type PeopleListItem } from '@/lib/database/contacts';
 import { hasInverseRelatedLink } from '@/lib/database/profiles';
 import {
@@ -22,6 +22,7 @@ import {
   inverseRelationshipFor,
 } from '@/lib/database/related-people-ops';
 import type { RelatedPersonRelationship } from '@/lib/database/types';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { groupIncludesMember } from '@/lib/utils/contact-sync';
 import {
   ageFromBirthYear,
@@ -97,6 +98,8 @@ export function RelatedPersonPickerSheet({
   onSelectContact,
   onAddManual,
 }: RelatedPersonPickerSheetProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [people, setPeople] = useState<PeopleListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
@@ -228,7 +231,7 @@ export function RelatedPersonPickerSheet({
       </Text>
 
       <View style={styles.searchBar}>
-        <Ionicons name="search-outline" size={16} color={theme.paper.text.tertiary} />
+        <Ionicons name="search-outline" size={16} color={paper.text.tertiary} />
         <TextInput
           value={query}
           onChangeText={(text) => {
@@ -238,7 +241,7 @@ export function RelatedPersonPickerSheet({
             }
           }}
           placeholder={mode === 'link-existing' ? 'Search contacts' : 'Search contacts or type a name'}
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={styles.searchInput}
           autoCorrect={false}
           autoCapitalize="words"
@@ -254,14 +257,14 @@ export function RelatedPersonPickerSheet({
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+            <Ionicons name="close-circle" size={18} color={paper.text.tertiary} />
           </Pressable>
         ) : null}
       </View>
 
       {loading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       ) : (
         <View style={styles.listCard}>
@@ -313,13 +316,13 @@ export function RelatedPersonPickerSheet({
                   </View>
                   {isSelected ? (
                     <View style={styles.checkBadge}>
-                      <Ionicons name="checkmark" size={13} color={theme.paper.onAccent} />
+                      <Ionicons name="checkmark" size={13} color={paper.onAccent} />
                     </View>
                   ) : (
                     <Ionicons
                       name="chevron-forward"
                       size={16}
-                      color={theme.paper.text.tertiary}
+                      color={paper.text.tertiary}
                     />
                   )}
                 </Pressable>
@@ -355,10 +358,10 @@ export function RelatedPersonPickerSheet({
                 onValueChange={setReciprocal}
                 disabled={checkingInverse || submitting}
                 trackColor={{
-                  false: theme.paper.switchTrackOff,
-                  true: theme.paper.navy,
+                  false: paper.switchTrackOff,
+                  true: paper.navy,
                 }}
-                thumbColor={theme.paper.surface}
+                thumbColor={paper.surface}
               />
             </View>
           ) : (
@@ -393,7 +396,7 @@ export function RelatedPersonPickerSheet({
           accessibilityRole="button"
           accessibilityLabel={`Add ${trimmedQuery} without linking`}>
           <View style={styles.fallbackIcon}>
-            <Ionicons name="add" size={18} color={theme.paper.navy} />
+            <Ionicons name="add" size={18} color={paper.navy} />
           </View>
           <View style={styles.rowText}>
             <Text style={styles.fallbackTitle} numberOfLines={1}>
@@ -420,207 +423,208 @@ export function RelatedPersonPickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: {
-    paddingHorizontal: 22,
-  },
-  sheetDefault: {
-    maxHeight: '84%',
-  },
-  title: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 21,
-    color: theme.paper.text.primary,
-    flexShrink: 0,
-  },
-  subtitle: {
-    marginTop: 4,
-    marginBottom: 12,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-    flexShrink: 0,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 42,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 10,
-    flexShrink: 0,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-    paddingVertical: 8,
-  },
-  loadingWrap: {
-    paddingVertical: theme.spacing[6],
-    alignItems: 'center',
-  },
-  listCard: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 16,
-    overflow: 'hidden',
-    flexShrink: 1,
-    minHeight: 56,
-  },
-  list: {
-    flexGrow: 0,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  rowSelected: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  rowText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowName: {
-    ...paperText.personName,
-    fontSize: 16,
-    lineHeight: 20,
-  },
-  rowNameSelected: {
-    color: theme.paper.navy,
-  },
-  rowMeta: {
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-    marginTop: 1,
-  },
-  checkBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pinnedFallbackCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    marginTop: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: theme.paper.surfaceWarm,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    flexShrink: 0,
-  },
-  fallbackIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: theme.paper.navy,
-    backgroundColor: theme.paper.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fallbackTitle: {
-    fontSize: 14.5,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  emptyWrap: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-  },
-  emptyText: {
-    fontSize: 13.5,
-    color: theme.paper.text.tertiary,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  confirmBlock: {
-    marginTop: 12,
-    gap: 12,
-    flexShrink: 0,
-  },
-  toggleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  toggleCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  toggleTitle: {
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.primary,
-  },
-  toggleSubtitle: {
-    fontSize: 12,
-    color: theme.paper.text.secondary,
-    lineHeight: 16,
-  },
-  alreadyLinkedNote: {
-    fontSize: 12.5,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  primaryButton: {
-    minHeight: 44,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  primaryButtonDisabled: {
-    opacity: 0.45,
-  },
-  primaryButtonLabel: {
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.onAccent,
-  },
-  manualFooterButton: {
-    marginTop: 12,
-    alignSelf: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    flexShrink: 0,
-  },
-  manualFooterText: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    sheet: {
+      paddingHorizontal: 22,
+    },
+    sheetDefault: {
+      maxHeight: '84%',
+    },
+    title: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 21,
+      color: paper.text.primary,
+      flexShrink: 0,
+    },
+    subtitle: {
+      marginTop: 4,
+      marginBottom: 12,
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+      flexShrink: 0,
+    },
+    searchBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 42,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      marginBottom: 10,
+      flexShrink: 0,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 15,
+      color: paper.text.primary,
+      paddingVertical: 8,
+    },
+    loadingWrap: {
+      paddingVertical: theme.spacing[6],
+      alignItems: 'center',
+    },
+    listCard: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 16,
+      overflow: 'hidden',
+      flexShrink: 1,
+      minHeight: 56,
+    },
+    list: {
+      flexGrow: 0,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    rowSelected: {
+      backgroundColor: paper.accentSoft,
+    },
+    rowLast: {
+      borderBottomWidth: 0,
+    },
+    rowText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    rowName: {
+      ...paperText.personName,
+      fontSize: 16,
+      lineHeight: 20,
+    },
+    rowNameSelected: {
+      color: paper.navy,
+    },
+    rowMeta: {
+      fontSize: 12.5,
+      color: paper.text.secondary,
+      marginTop: 1,
+    },
+    checkBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pinnedFallbackCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+      marginTop: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 14,
+      backgroundColor: paper.surfaceWarm,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      flexShrink: 0,
+    },
+    fallbackIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: theme.radius.full,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: paper.navy,
+      backgroundColor: paper.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    fallbackTitle: {
+      fontSize: 14.5,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    emptyWrap: {
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+    },
+    emptyText: {
+      fontSize: 13.5,
+      color: paper.text.tertiary,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    confirmBlock: {
+      marginTop: 12,
+      gap: 12,
+      flexShrink: 0,
+    },
+    toggleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+    },
+    toggleCopy: {
+      flex: 1,
+      gap: 2,
+    },
+    toggleTitle: {
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.primary,
+    },
+    toggleSubtitle: {
+      fontSize: 12,
+      color: paper.text.secondary,
+      lineHeight: 16,
+    },
+    alreadyLinkedNote: {
+      fontSize: 12.5,
+      color: paper.text.secondary,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
+    primaryButton: {
+      minHeight: 44,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+    },
+    primaryButtonDisabled: {
+      opacity: 0.45,
+    },
+    primaryButtonLabel: {
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.onAccent,
+    },
+    manualFooterButton: {
+      marginTop: 12,
+      alignSelf: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      flexShrink: 0,
+    },
+    manualFooterText: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  });

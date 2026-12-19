@@ -3,7 +3,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 
 import { CheckBox } from '@/components/people/CreateListSheet';
 import { BottomSheet, useKeyboardListMaxHeight } from '@/components/ui/BottomSheet';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import {
   trackListCreated,
   trackListMembersAdded,
@@ -18,6 +18,7 @@ import {
   type ContactListSummary,
   type ListNameError,
 } from '@/lib/database/contact-lists';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const STARTER_LIST_IDEAS = ['Close friends', 'Family', 'Work', 'Travel'] as const;
 
@@ -38,6 +39,8 @@ export function ContactListsSheet({
   onClose,
   onSaved,
 }: ContactListsSheetProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [lists, setLists] = useState<ContactListSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set(selectedListIds));
@@ -184,7 +187,7 @@ export function ContactListsSheet({
               setNameError(null);
             }}
             placeholder="List name (e.g. Close friends)"
-            placeholderTextColor={theme.paper.text.tertiary}
+            placeholderTextColor={paper.text.tertiary}
             style={styles.nameInput}
             autoFocus
             autoCorrect={false}
@@ -267,7 +270,7 @@ export function ContactListsSheet({
                     setNameError(null);
                   }}
                   placeholder="New list name"
-                  placeholderTextColor={theme.paper.text.tertiary}
+                  placeholderTextColor={paper.text.tertiary}
                   style={styles.inlineAddInput}
                   autoFocus
                   autoCorrect={false}
@@ -353,195 +356,196 @@ export function ContactListsSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  sheet: {
-    maxHeight: '80%',
-    paddingHorizontal: 22,
-  },
-  title: {
-    flexShrink: 0,
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 21,
-    color: theme.paper.text.primary,
-  },
-  subtitle: {
-    flexShrink: 0,
-    marginTop: 4,
-    marginBottom: 14,
-    fontSize: 13,
-    color: theme.paper.text.secondary,
-    lineHeight: 19,
-  },
-  nameInput: {
-    flexShrink: 0,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-    backgroundColor: theme.paper.surface,
-  },
-  error: {
-    flexShrink: 0,
-    marginTop: 6,
-    color: theme.paper.clay,
-    fontSize: 13,
-  },
-  ideasLabel: {
-    flexShrink: 0,
-    ...paperText.eyebrow,
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  ideasRow: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  ideaChip: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: theme.paper.dashedBorder,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    backgroundColor: theme.paper.surface,
-  },
-  ideaChipActive: {
-    borderStyle: 'solid',
-    borderColor: theme.paper.accentBorder,
-    backgroundColor: theme.paper.accentSoft,
-  },
-  ideaChipLabel: {
-    fontSize: 13,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  ideaChipLabelActive: {
-    color: theme.paper.navy,
-  },
-  card: {
-    flexShrink: 1,
-    minHeight: 0,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 1,
-    maxHeight: 300,
-    minHeight: 0,
-  },
-  row: {
-    minHeight: 50,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  name: {
-    flex: 1,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  inlineAddBlock: {
-    flexShrink: 0,
-    marginTop: 12,
-  },
-  inlineAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  inlineAddInput: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-    backgroundColor: theme.paper.surface,
-  },
-  inlineAddButton: {
-    minHeight: 40,
-    paddingHorizontal: 16,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inlineAddButtonLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  footerRow: {
-    flexShrink: 0,
-    marginTop: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  newListTrigger: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: theme.paper.dashedBorder,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  newListTriggerCancel: {
-    borderWidth: 0,
-    paddingHorizontal: 4,
-  },
-  newListTriggerLabel: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  newListTriggerCancelLabel: {
-    color: theme.paper.text.tertiary,
-  },
-  save: {
-    flexShrink: 0,
-    alignSelf: 'flex-end',
-    marginTop: 14,
-    minHeight: 42,
-    paddingHorizontal: 20,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footerSave: {
-    marginTop: 0,
-  },
-  saveDisabled: {
-    opacity: 0.45,
-  },
-  saveLabel: {
-    color: theme.paper.onAccent,
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    sheet: {
+      maxHeight: '80%',
+      paddingHorizontal: 22,
+    },
+    title: {
+      flexShrink: 0,
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 21,
+      color: paper.text.primary,
+    },
+    subtitle: {
+      flexShrink: 0,
+      marginTop: 4,
+      marginBottom: 14,
+      fontSize: 13,
+      color: paper.text.secondary,
+      lineHeight: 19,
+    },
+    nameInput: {
+      flexShrink: 0,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: paper.text.primary,
+      backgroundColor: paper.surface,
+    },
+    error: {
+      flexShrink: 0,
+      marginTop: 6,
+      color: paper.clay,
+      fontSize: 13,
+    },
+    ideasLabel: {
+      flexShrink: 0,
+      ...paperText.eyebrow,
+      marginTop: 14,
+      marginBottom: 8,
+    },
+    ideasRow: {
+      flexShrink: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    ideaChip: {
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: paper.dashedBorder,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      backgroundColor: paper.surface,
+    },
+    ideaChipActive: {
+      borderStyle: 'solid',
+      borderColor: paper.accentBorder,
+      backgroundColor: paper.accentSoft,
+    },
+    ideaChipLabel: {
+      fontSize: 13,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    ideaChipLabelActive: {
+      color: paper.navy,
+    },
+    card: {
+      flexShrink: 1,
+      minHeight: 0,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 16,
+      overflow: 'hidden',
+    },
+    scroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+      maxHeight: 300,
+      minHeight: 0,
+    },
+    row: {
+      minHeight: 50,
+      paddingHorizontal: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    rowLast: {
+      borderBottomWidth: 0,
+    },
+    name: {
+      flex: 1,
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    inlineAddBlock: {
+      flexShrink: 0,
+      marginTop: 12,
+    },
+    inlineAddRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    inlineAddInput: {
+      flex: 1,
+      minWidth: 0,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14.5,
+      color: paper.text.primary,
+      backgroundColor: paper.surface,
+    },
+    inlineAddButton: {
+      minHeight: 40,
+      paddingHorizontal: 16,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    inlineAddButtonLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    footerRow: {
+      flexShrink: 0,
+      marginTop: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    newListTrigger: {
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: paper.dashedBorder,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+    },
+    newListTriggerCancel: {
+      borderWidth: 0,
+      paddingHorizontal: 4,
+    },
+    newListTriggerLabel: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    newListTriggerCancelLabel: {
+      color: paper.text.tertiary,
+    },
+    save: {
+      flexShrink: 0,
+      alignSelf: 'flex-end',
+      marginTop: 14,
+      minHeight: 42,
+      paddingHorizontal: 20,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.navy,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    footerSave: {
+      marginTop: 0,
+    },
+    saveDisabled: {
+      opacity: 0.45,
+    },
+    saveLabel: {
+      color: paper.onAccent,
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

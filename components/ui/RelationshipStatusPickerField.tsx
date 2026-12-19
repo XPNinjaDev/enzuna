@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import {
   isOtherRelationshipStatus,
   isPresetRelationshipStatus,
@@ -11,6 +11,7 @@ import {
   RELATIONSHIP_STATUS_OPTIONS,
   relationshipStatusLabel,
 } from '@/lib/constants/relationship-statuses';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 type RelationshipStatusPickerFieldProps = {
   value: string | null;
@@ -27,6 +28,8 @@ export function RelationshipStatusPickerField({
   placeholder = 'Select relationship status',
   style,
 }: RelationshipStatusPickerFieldProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const [otherSelected, setOtherSelected] = useState(() => isOtherRelationshipStatus(value));
   const skipBlurCommitRef = useRef(false);
@@ -84,7 +87,7 @@ export function RelationshipStatusPickerField({
         <Text style={[styles.controlText, !controlLabel && styles.placeholder]}>
           {controlLabel ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.paper.text.tertiary} />
+        <Ionicons name="chevron-down" size={16} color={paper.text.tertiary} />
       </Pressable>
 
       {otherSelected ? (
@@ -99,7 +102,7 @@ export function RelationshipStatusPickerField({
             onCommit?.(isPresetRelationshipStatus(value) ? '' : (value ?? ''));
           }}
           placeholder="Describe relationship status"
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={styles.otherInput}
           autoCapitalize="words"
           autoCorrect={false}
@@ -142,85 +145,86 @@ export function RelationshipStatusPickerField({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    gap: theme.spacing[2],
-  },
-  control: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing[2],
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
-  },
-  controlText: {
-    flex: 1,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  placeholder: {
-    color: theme.paper.text.tertiary,
-  },
-  otherInput: {
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 11,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-  },
-  sheet: {
-    maxHeight: '75%',
-  },
-  sheetTitle: {
-    flexShrink: 0,
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 20,
-    color: theme.paper.text.primary,
-    paddingHorizontal: 22,
-    marginBottom: theme.spacing[2],
-  },
-  optionList: {
-    flexGrow: 0,
-    flexShrink: 1,
-    minHeight: 0,
-  },
-  sheetFooter: {
-    flexShrink: 0,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-    paddingTop: theme.spacing[3],
-  },
-  option: {
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  optionSelected: {
-    backgroundColor: theme.paper.accentSoft,
-  },
-  optionText: {
-    fontSize: 15,
-    color: theme.paper.text.primary,
-  },
-  optionTextSelected: {
-    color: theme.paper.navy,
-    fontWeight: theme.font.weights.medium,
-  },
-  clearOption: {
-    paddingHorizontal: 22,
-  },
-  clearOptionText: {
-    fontSize: 13,
-    color: theme.paper.text.tertiary,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    wrapper: {
+      gap: theme.spacing[2],
+    },
+    control: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing[2],
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      minHeight: 40,
+    },
+    controlText: {
+      flex: 1,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    placeholder: {
+      color: paper.text.tertiary,
+    },
+    otherInput: {
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 11,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 14.5,
+      color: paper.text.primary,
+    },
+    sheet: {
+      maxHeight: '75%',
+    },
+    sheetTitle: {
+      flexShrink: 0,
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 20,
+      color: paper.text.primary,
+      paddingHorizontal: 22,
+      marginBottom: theme.spacing[2],
+    },
+    optionList: {
+      flexGrow: 0,
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    sheetFooter: {
+      flexShrink: 0,
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+      paddingTop: theme.spacing[3],
+    },
+    option: {
+      paddingHorizontal: 22,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    optionSelected: {
+      backgroundColor: paper.accentSoft,
+    },
+    optionText: {
+      fontSize: 15,
+      color: paper.text.primary,
+    },
+    optionTextSelected: {
+      color: paper.navy,
+      fontWeight: theme.font.weights.medium,
+    },
+    clearOption: {
+      paddingHorizontal: 22,
+    },
+    clearOptionText: {
+      fontSize: 13,
+      color: paper.text.tertiary,
+    },
+  });

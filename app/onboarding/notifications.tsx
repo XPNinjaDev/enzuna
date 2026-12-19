@@ -3,11 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { OnboardingSecondaryAction, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { QuickActionButton } from '@/components/ui/Buttons';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { useTrackOnboardingStep } from '@/hooks/useTrackOnboardingStep';
 import { isExpoGo, requestNotificationPermission } from '@/lib/notifications';
+import { useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 function NotificationsPreviewStack() {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.stack} accessible={false} importantForAccessibility="no-hide-descendants">
       <View style={[styles.card, styles.cardSand]}>
@@ -73,60 +75,61 @@ export default function NotificationsOnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  stack: {
-    gap: 11,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-    gap: 5,
-  },
-  cardSand: {
-    backgroundColor: theme.paper.sand,
-    borderColor: theme.paper.sandBorder,
-  },
-  cardPaper: {
-    backgroundColor: theme.paper.surface,
-    borderColor: theme.paper.border,
-    shadowColor: theme.paper.text.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 10,
-    elevation: 1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  tag: {
-    fontSize: 10.5,
-    fontWeight: theme.font.weights.semibold,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
-  },
-  tagSand: {
-    color: theme.paper.sandFg,
-  },
-  tagNavy: {
-    color: theme.paper.navy,
-  },
-  time: {
-    fontSize: 11.5,
-    color: theme.paper.text.tertiary,
-  },
-  cardTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 16,
-    lineHeight: 20,
-    color: theme.paper.text.primary,
-  },
-  cardBody: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: theme.paper.text.secondary,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    stack: {
+      gap: 11,
+    },
+    card: {
+      borderRadius: 16,
+      borderWidth: 1,
+      paddingVertical: 13,
+      paddingHorizontal: 15,
+      gap: 5,
+    },
+    cardSand: {
+      backgroundColor: paper.sand,
+      borderColor: paper.sandBorder,
+    },
+    cardPaper: {
+      backgroundColor: paper.surface,
+      borderColor: paper.border,
+      shadowColor: paper.text.primary,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.03,
+      shadowRadius: 10,
+      elevation: 1,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    tag: {
+      fontSize: 10.5,
+      fontWeight: theme.font.weights.semibold,
+      letterSpacing: 0.9,
+      textTransform: 'uppercase',
+    },
+    tagSand: {
+      color: paper.sandFg,
+    },
+    tagNavy: {
+      color: paper.navy,
+    },
+    time: {
+      fontSize: 11.5,
+      color: paper.text.tertiary,
+    },
+    cardTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 16,
+      lineHeight: 20,
+      color: paper.text.primary,
+    },
+    cardBody: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: paper.text.secondary,
+    },
+  });

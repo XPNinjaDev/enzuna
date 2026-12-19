@@ -3,7 +3,8 @@ import { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 const TOTAL_STEPS = 4;
 
@@ -13,6 +14,7 @@ type ProgressDotsProps = {
 };
 
 export function ProgressDots({ step, total = TOTAL_STEPS }: ProgressDotsProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View
       style={styles.bars}
@@ -41,6 +43,7 @@ export function OnboardingSecondaryAction({
   disabled,
   variant = 'muted',
 }: OnboardingSecondaryActionProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -91,11 +94,13 @@ export function OnboardingStep({
   children,
   actions,
 }: OnboardingStepProps) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const visual = headerVisual ? (
     <View style={styles.headerVisualWrap}>{headerVisual}</View>
   ) : icon ? (
     <View style={styles.iconTile}>
-      <Ionicons name={icon} size={26} color={theme.paper.navy} />
+      <Ionicons name={icon} size={26} color={paper.navy} />
     </View>
   ) : null;
 
@@ -141,116 +146,117 @@ export function OnboardingStep({
   );
 }
 
-const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[3],
-  },
-  bars: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  bar: {
-    height: 3.5,
-    borderRadius: theme.radius.full,
-  },
-  barActive: {
-    width: 30,
-    backgroundColor: theme.paper.navy,
-  },
-  barInactive: {
-    width: 14,
-    backgroundColor: theme.paper.switchTrackOff,
-  },
-  skip: {
-    color: theme.paper.text.tertiary,
-    fontSize: 14,
-    fontWeight: theme.font.weights.medium,
-  },
-  scroll: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: 32,
-    paddingBottom: theme.spacing[4],
-  },
-  contentWithVisual: {
-    paddingTop: 26,
-  },
-  headerVisualWrap: {
-    marginBottom: 24,
-  },
-  iconTile: {
-    width: 64,
-    height: 64,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  eyebrow: {
-    ...paperText.eyebrow,
-    marginBottom: 8,
-  },
-  headline: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 29,
-    lineHeight: 35,
-    letterSpacing: -0.5,
-    color: theme.paper.text.primary,
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 23,
-    color: theme.paper.text.secondary,
-    marginTop: 12,
-  },
-  previewWrap: {
-    marginTop: 24,
-  },
-  previewWrapTight: {
-    marginTop: 22,
-  },
-  actions: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[6],
-    gap: 10,
-  },
-  hint: {
-    textAlign: 'center',
-    color: theme.paper.text.tertiary,
-    fontSize: 12.5,
-    lineHeight: 18,
-    marginBottom: 2,
-  },
-  secondaryButton: {
-    minHeight: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryLabel: {
-    textAlign: 'center',
-    color: theme.paper.text.secondary,
-    fontSize: 14.5,
-    fontWeight: theme.font.weights.medium,
-  },
-  secondaryLabelAccent: {
-    color: theme.paper.navy,
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-  disabled: {
-    opacity: 0.45,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: theme.spacing[3],
+    },
+    bars: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    bar: {
+      height: 3.5,
+      borderRadius: theme.radius.full,
+    },
+    barActive: {
+      width: 30,
+      backgroundColor: paper.navy,
+    },
+    barInactive: {
+      width: 14,
+      backgroundColor: paper.switchTrackOff,
+    },
+    skip: {
+      color: paper.text.tertiary,
+      fontSize: 14,
+      fontWeight: theme.font.weights.medium,
+    },
+    scroll: {
+      flex: 1,
+    },
+    content: {
+      flexGrow: 1,
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: 32,
+      paddingBottom: theme.spacing[4],
+    },
+    contentWithVisual: {
+      paddingTop: 26,
+    },
+    headerVisualWrap: {
+      marginBottom: 24,
+    },
+    iconTile: {
+      width: 64,
+      height: 64,
+      borderRadius: theme.radius.xl,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 24,
+    },
+    eyebrow: {
+      ...paperText.eyebrow,
+      marginBottom: 8,
+    },
+    headline: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 29,
+      lineHeight: 35,
+      letterSpacing: -0.5,
+      color: paper.text.primary,
+    },
+    body: {
+      fontSize: 15,
+      lineHeight: 23,
+      color: paper.text.secondary,
+      marginTop: 12,
+    },
+    previewWrap: {
+      marginTop: 24,
+    },
+    previewWrapTight: {
+      marginTop: 22,
+    },
+    actions: {
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[6],
+      gap: 10,
+    },
+    hint: {
+      textAlign: 'center',
+      color: paper.text.tertiary,
+      fontSize: 12.5,
+      lineHeight: 18,
+      marginBottom: 2,
+    },
+    secondaryButton: {
+      minHeight: 34,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    secondaryLabel: {
+      textAlign: 'center',
+      color: paper.text.secondary,
+      fontSize: 14.5,
+      fontWeight: theme.font.weights.medium,
+    },
+    secondaryLabelAccent: {
+      color: paper.navy,
+    },
+    pressed: {
+      opacity: 0.65,
+    },
+    disabled: {
+      opacity: 0.45,
+    },
+  });

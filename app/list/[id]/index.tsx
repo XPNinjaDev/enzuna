@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextIn
 
 import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { Screen } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import { trackListDeleted, trackListMembersRemoved, trackListViewed } from '@/lib/analytics/events';
 import {
   deleteContactList,
@@ -16,8 +16,11 @@ import {
   type ListNameError,
 } from '@/lib/database/contact-lists';
 import { getPeopleList, type PeopleListItem } from '@/lib/database/contacts';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 
 export default function EditListScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
   const router = useRouter();
@@ -98,7 +101,7 @@ export default function EditListScreen() {
         </Pressable>
       ),
     });
-  }, [dirty, navigation, save, saving]);
+  }, [dirty, navigation, save, saving, styles]);
 
   function removePerson(person: PeopleListItem) {
     dirtyRef.current = true;
@@ -136,7 +139,7 @@ export default function EditListScreen() {
     return (
       <Screen edges={['bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       </Screen>
     );
@@ -164,7 +167,7 @@ export default function EditListScreen() {
             setError(null);
           }}
           placeholder="List name"
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={styles.nameInput}
           accessibilityLabel="List name"
         />
@@ -179,7 +182,7 @@ export default function EditListScreen() {
         accessibilityRole="button"
         accessibilityLabel="Add people">
         <View style={styles.addIcon}>
-          <Ionicons name="add" size={20} color={theme.paper.navy} />
+          <Ionicons name="add" size={20} color={paper.navy} />
         </View>
         <Text style={styles.addLabel}>Add people</Text>
       </Pressable>
@@ -198,7 +201,7 @@ export default function EditListScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${item.displayName} from ${list.name}`}
                 style={({ pressed }) => [styles.removeCircle, pressed && styles.pressed]}>
-                <Ionicons name="remove" size={14} color={theme.paper.clay} />
+                <Ionicons name="remove" size={14} color={paper.clay} />
               </Pressable>
             }
           />
@@ -222,119 +225,120 @@ export default function EditListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  nameBlock: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: theme.spacing[2],
-  },
-  fieldLabel: {
-    ...paperText.eyebrow,
-    marginBottom: 8,
-  },
-  nameInput: {
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: theme.paper.text.primary,
-    backgroundColor: theme.paper.surface,
-  },
-  error: {
-    marginTop: 6,
-    color: theme.paper.clay,
-    fontSize: 13,
-  },
-  sectionLabel: {
-    ...paperText.eyebrow,
-    paddingHorizontal: theme.spacing[6],
-    marginTop: 22,
-    marginBottom: 10,
-  },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    paddingHorizontal: theme.spacing[6],
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.paper.hairline,
-  },
-  addIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  listContent: {
-    paddingBottom: theme.spacing[8],
-  },
-  removeCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.claySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyMembers: {
-    paddingHorizontal: theme.spacing[6],
-    paddingVertical: 24,
-    fontSize: 14,
-    color: theme.paper.text.secondary,
-  },
-  footer: {
-    marginTop: theme.spacing[6],
-    paddingTop: theme.spacing[4],
-    marginHorizontal: theme.spacing[6],
-    borderTopWidth: 1,
-    borderTopColor: theme.paper.hairline,
-    alignItems: 'center',
-  },
-  deleteButton: {
-    minHeight: 44,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteLabel: {
-    color: theme.paper.clay,
-    fontSize: 14.5,
-    fontWeight: theme.font.weights.medium,
-  },
-  save: {
-    color: theme.paper.navy,
-    fontSize: 15,
-    fontWeight: theme.font.weights.semibold,
-  },
-  saveDisabled: {
-    opacity: 0.4,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing[6],
-  },
-  empty: {
-    color: theme.paper.text.secondary,
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.65,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    nameBlock: {
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: theme.spacing[2],
+    },
+    fieldLabel: {
+      ...paperText.eyebrow,
+      marginBottom: 8,
+    },
+    nameInput: {
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: paper.text.primary,
+      backgroundColor: paper.surface,
+    },
+    error: {
+      marginTop: 6,
+      color: paper.clay,
+      fontSize: 13,
+    },
+    sectionLabel: {
+      ...paperText.eyebrow,
+      paddingHorizontal: theme.spacing[6],
+      marginTop: 22,
+      marginBottom: 10,
+    },
+    addRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 13,
+      paddingHorizontal: theme.spacing[6],
+      paddingVertical: 12,
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+      borderBottomWidth: 1,
+      borderBottomColor: paper.hairline,
+    },
+    addIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addLabel: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    listContent: {
+      paddingBottom: theme.spacing[8],
+    },
+    removeCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.claySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyMembers: {
+      paddingHorizontal: theme.spacing[6],
+      paddingVertical: 24,
+      fontSize: 14,
+      color: paper.text.secondary,
+    },
+    footer: {
+      marginTop: theme.spacing[6],
+      paddingTop: theme.spacing[4],
+      marginHorizontal: theme.spacing[6],
+      borderTopWidth: 1,
+      borderTopColor: paper.hairline,
+      alignItems: 'center',
+    },
+    deleteButton: {
+      minHeight: 44,
+      paddingHorizontal: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    deleteLabel: {
+      color: paper.clay,
+      fontSize: 14.5,
+      fontWeight: theme.font.weights.medium,
+    },
+    save: {
+      color: paper.navy,
+      fontSize: 15,
+      fontWeight: theme.font.weights.semibold,
+    },
+    saveDisabled: {
+      opacity: 0.4,
+    },
+    centered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: theme.spacing[6],
+    },
+    empty: {
+      color: paper.text.secondary,
+      fontSize: 15,
+      textAlign: 'center',
+    },
+    pressed: {
+      opacity: 0.65,
+    },
+  });

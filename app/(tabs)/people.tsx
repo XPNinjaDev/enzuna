@@ -22,7 +22,7 @@ import { PeopleListRow } from '@/components/people/PeopleListRow';
 import { PeopleSortSheet, sortModeLabel } from '@/components/people/PeopleSortSheet';
 import { QuickActionButton } from '@/components/ui/Buttons';
 import { Screen, ScreenHeader } from '@/components/ui/Screen';
-import { theme } from '@/constants/theme';
+import { theme, type PaperPalette } from '@/constants/theme';
 import { trackContactSyncCompleted } from '@/lib/analytics/events';
 import {
   getContactListSummaries,
@@ -43,6 +43,7 @@ import {
   recoverContactsPermission,
 } from '@/lib/permissions/recover';
 import { getWalkthroughState, selectWalkthroughContact } from '@/lib/storage';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import { subscribeTodayFeedInvalidation } from '@/lib/today-feed-invalidation';
 import { WALKTHROUGH_COPY } from '@/lib/walkthrough/copy';
 
@@ -65,6 +66,8 @@ function initialLetter(name: string): string {
 }
 
 export default function PeopleScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const returnGuide = useReturnGuide();
   const searchRef = useRef<View>(null);
@@ -365,12 +368,12 @@ export default function PeopleScreen() {
       <View ref={searchRef} collapsable={false} style={styles.searchWrap}>
         <View style={styles.searchRow}>
           <View style={[styles.searchBar, guideSearch && styles.searchBarGuide]}>
-            <Ionicons name="search-outline" size={16} color={theme.paper.text.tertiary} />
+            <Ionicons name="search-outline" size={16} color={paper.text.tertiary} />
             <TextInput
               value={query}
               onChangeText={setQuery}
               placeholder="Search by name"
-              placeholderTextColor={theme.paper.text.tertiary}
+              placeholderTextColor={paper.text.tertiary}
               style={styles.searchInput}
               autoCorrect={false}
               ref={searchInputRef}
@@ -383,7 +386,7 @@ export default function PeopleScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Clear search"
                 style={styles.searchClear}>
-                <Ionicons name="close-circle" size={18} color={theme.paper.text.tertiary} />
+                <Ionicons name="close-circle" size={18} color={paper.text.tertiary} />
               </Pressable>
             ) : null}
           </View>
@@ -400,7 +403,7 @@ export default function PeopleScreen() {
               <Ionicons
                 name="filter-outline"
                 size={17}
-                color={sort !== 'az' ? theme.paper.navy : theme.paper.text.secondary}
+                color={sort !== 'az' ? paper.navy : paper.text.secondary}
               />
             </Pressable>
           ) : null}
@@ -440,7 +443,7 @@ export default function PeopleScreen() {
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={theme.paper.navy} />
+          <ActivityIndicator color={paper.navy} />
         </View>
       ) : permissionDenied && !hasCachedData.current ? (
         <View style={styles.centered}>
@@ -481,7 +484,7 @@ export default function PeopleScreen() {
               <RefreshControl
                 refreshing={pullRefreshing}
                 onRefresh={onRefresh}
-                tintColor={theme.paper.navy}
+                tintColor={paper.navy}
               />
             }
             initialNumToRender={24}
@@ -581,164 +584,165 @@ export default function PeopleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  manageLink: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-    color: theme.paper.navy,
-  },
-  permissionCallout: {
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[3],
-    padding: theme.spacing[4],
-    borderRadius: theme.radius.xl,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surface,
-    gap: theme.spacing[3],
-  },
-  permissionCalloutFill: {
-    alignSelf: 'stretch',
-    marginHorizontal: 0,
-    marginBottom: 0,
-  },
-  permissionCalloutText: {
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-    lineHeight: 21,
-  },
-  walkthroughHint: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[3],
-    padding: 13,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    backgroundColor: theme.paper.accentSoft,
-  },
-  walkthroughHintLead: {
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-    lineHeight: 20,
-  },
-  walkthroughHintText: {
-    flexShrink: 1,
-    fontSize: 13.5,
-    color: theme.paper.text.secondary,
-    lineHeight: 20,
-  },
-  searchWrap: {
-    paddingHorizontal: theme.spacing[5],
-    paddingBottom: theme.spacing[3],
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchBar: {
-    flex: 1,
-    height: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 14,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 0,
-    fontSize: 14,
-    color: theme.paper.text.primary,
-  },
-  searchClear: {
-    padding: 2,
-  },
-  sortButton: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.surface,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  sortButtonActive: {
-    borderColor: theme.paper.accentBorder,
-    backgroundColor: theme.paper.accentSoft,
-  },
-  searchBarGuide: {
-    borderColor: theme.paper.berry,
-  },
-  guideMatches: {
-    marginTop: theme.spacing[2],
-    gap: theme.spacing[1],
-  },
-  guideMatch: {
-    backgroundColor: theme.paper.berrySoft,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: theme.spacing[2],
-  },
-  guideMatchName: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: theme.font.sizes.body,
-    color: theme.paper.text.primary,
-  },
-  guideMatchEmpty: {
-    fontSize: theme.font.sizes.meta,
-    color: theme.paper.text.secondary,
-    paddingHorizontal: theme.spacing[1],
-  },
-  listContent: {
-    flexGrow: 1,
-    paddingBottom: theme.spacing[8],
-  },
-  alphaHeader: {
-    paddingHorizontal: theme.spacing[6],
-    paddingTop: 10,
-    paddingBottom: 2,
-    fontSize: 11,
-    fontWeight: theme.font.weights.semibold,
-    letterSpacing: 1.1,
-    color: theme.paper.text.tertiary,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing[6],
-    gap: theme.spacing[2],
-  },
-  emptyBody: {
-    fontSize: 14.5,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  retryButton: {
-    marginTop: theme.spacing[2],
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    backgroundColor: theme.paper.surface,
-  },
-  retryLabel: {
-    color: theme.paper.navy,
-    fontSize: 13.5,
-    fontWeight: theme.font.weights.medium,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-});
+const createStyles = (paper: PaperPalette) =>
+  StyleSheet.create({
+    manageLink: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+      color: paper.navy,
+    },
+    permissionCallout: {
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[3],
+      padding: theme.spacing[4],
+      borderRadius: theme.radius.xl,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surface,
+      gap: theme.spacing[3],
+    },
+    permissionCalloutFill: {
+      alignSelf: 'stretch',
+      marginHorizontal: 0,
+      marginBottom: 0,
+    },
+    permissionCalloutText: {
+      fontSize: 14.5,
+      color: paper.text.primary,
+      lineHeight: 21,
+    },
+    walkthroughHint: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      marginHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[3],
+      padding: 13,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      backgroundColor: paper.accentSoft,
+    },
+    walkthroughHintLead: {
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+      lineHeight: 20,
+    },
+    walkthroughHintText: {
+      flexShrink: 1,
+      fontSize: 13.5,
+      color: paper.text.secondary,
+      lineHeight: 20,
+    },
+    searchWrap: {
+      paddingHorizontal: theme.spacing[5],
+      paddingBottom: theme.spacing[3],
+    },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    searchBar: {
+      flex: 1,
+      height: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 14,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 0,
+      fontSize: 14,
+      color: paper.text.primary,
+    },
+    searchClear: {
+      padding: 2,
+    },
+    sortButton: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.surface,
+      borderWidth: 1,
+      borderColor: paper.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    sortButtonActive: {
+      borderColor: paper.accentBorder,
+      backgroundColor: paper.accentSoft,
+    },
+    searchBarGuide: {
+      borderColor: paper.berry,
+    },
+    guideMatches: {
+      marginTop: theme.spacing[2],
+      gap: theme.spacing[1],
+    },
+    guideMatch: {
+      backgroundColor: paper.berrySoft,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: theme.spacing[2],
+    },
+    guideMatchName: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: theme.font.sizes.body,
+      color: paper.text.primary,
+    },
+    guideMatchEmpty: {
+      fontSize: theme.font.sizes.meta,
+      color: paper.text.secondary,
+      paddingHorizontal: theme.spacing[1],
+    },
+    listContent: {
+      flexGrow: 1,
+      paddingBottom: theme.spacing[8],
+    },
+    alphaHeader: {
+      paddingHorizontal: theme.spacing[6],
+      paddingTop: 10,
+      paddingBottom: 2,
+      fontSize: 11,
+      fontWeight: theme.font.weights.semibold,
+      letterSpacing: 1.1,
+      color: paper.text.tertiary,
+    },
+    centered: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing[6],
+      gap: theme.spacing[2],
+    },
+    emptyBody: {
+      fontSize: 14.5,
+      color: paper.text.secondary,
+      textAlign: 'center',
+      lineHeight: 22,
+    },
+    retryButton: {
+      marginTop: theme.spacing[2],
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: paper.border,
+      backgroundColor: paper.surface,
+    },
+    retryLabel: {
+      color: paper.navy,
+      fontSize: 13.5,
+      fontWeight: theme.font.weights.medium,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

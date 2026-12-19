@@ -16,12 +16,13 @@ import {
   type KeyboardAwareScrollViewRef,
 } from '@/components/ui/KeyboardAwareScrollView';
 import { Card, Screen } from '@/components/ui/Screen';
-import { paperText, theme } from '@/constants/theme';
+import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
 import {
   trackUpdatesEmailSubscribed,
   trackWhatsNewFeedbackClicked,
   trackWhatsNewViewed,
 } from '@/lib/analytics/events';
+import { useTheme, useThemedStyles } from '@/lib/theme-pack/useTheme';
 import {
   getUpdatesSubscribed,
   subscribeToUpdates,
@@ -40,6 +41,8 @@ function ReleaseCard({
   isLatest: boolean;
   onShareFeedback: (release: WhatsNewRelease) => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <Card style={styles.releaseCard}>
       <View style={styles.metaRow}>
@@ -71,9 +74,9 @@ function ReleaseCard({
           accessibilityRole="button"
           accessibilityLabel="Share what you think"
           style={({ pressed }) => [styles.feedbackButton, pressed && styles.pressed]}>
-          <Ionicons name="chatbubble-outline" size={14} color={theme.paper.navy} />
+          <Ionicons name="chatbubble-outline" size={14} color={paper.navy} />
           <Text style={styles.feedbackButtonText}>Share what you think</Text>
-          <Ionicons name="chevron-forward" size={14} color={theme.paper.navy} />
+          <Ionicons name="chevron-forward" size={14} color={paper.navy} />
         </Pressable>
       ) : null}
     </Card>
@@ -85,6 +88,8 @@ function UpdatesEmailCard({
 }: {
   onFocusInput: () => void;
 }) {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -134,7 +139,7 @@ function UpdatesEmailCard({
           onChangeText={setEmail}
           onFocus={onFocusInput}
           placeholder="you@example.com"
-          placeholderTextColor={theme.paper.text.tertiary}
+          placeholderTextColor={paper.text.tertiary}
           style={styles.subscribeInput}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -158,7 +163,7 @@ function UpdatesEmailCard({
             submitting && styles.subscribeButtonDisabled,
           ]}>
           {submitting ? (
-            <ActivityIndicator size="small" color={theme.paper.onAccent} />
+            <ActivityIndicator size="small" color={paper.onAccent} />
           ) : (
             <Text style={styles.subscribeButtonText}>Subscribe</Text>
           )}
@@ -171,6 +176,8 @@ function UpdatesEmailCard({
 }
 
 export default function WhatsNewScreen() {
+  const { paper } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { releases, latestRelease, markLatestSeen, refresh } = useWhatsNew();
   const [refreshing, setRefreshing] = useState(false);
@@ -224,7 +231,7 @@ export default function WhatsNewScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={theme.paper.navy}
+            tintColor={paper.navy}
           />
         }>
         <View style={styles.intro}>
@@ -266,184 +273,185 @@ export default function WhatsNewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingTop: theme.spacing[2],
-    paddingBottom: theme.spacing[8],
-  },
-  intro: {
-    paddingHorizontal: theme.spacing[5],
-    marginBottom: theme.spacing[4],
-    gap: 4,
-  },
-  introEyebrow: {
-    ...paperText.eyebrow,
-  },
-  introCopy: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.paper.text.secondary,
-  },
-  releaseCard: {
-    padding: theme.spacing[4],
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing[2],
-  },
-  versionPill: {
-    backgroundColor: theme.paper.pillNeutral,
-    borderRadius: theme.radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  versionPillLatest: {
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-  },
-  versionText: {
-    fontSize: 12,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.text.secondary,
-  },
-  versionTextLatest: {
-    color: theme.paper.navy,
-  },
-  dateText: {
-    fontSize: 12.5,
-    color: theme.paper.text.tertiary,
-  },
-  releaseTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 19,
-    lineHeight: 24,
-    letterSpacing: -0.2,
-    color: theme.paper.text.primary,
-    marginBottom: 6,
-  },
-  releaseSummary: {
-    fontSize: 14.5,
-    lineHeight: 21,
-    color: theme.paper.text.secondary,
-  },
-  highlightList: {
-    marginTop: theme.spacing[3],
-    gap: 8,
-  },
-  highlightRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 9,
-  },
-  bulletDot: {
-    width: 5,
-    height: 5,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.paper.navy,
-    marginTop: 7,
-  },
-  highlightText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.paper.text.primary,
-  },
-  feedbackButton: {
-    marginTop: theme.spacing[4],
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: theme.paper.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.paper.accentBorder,
-    borderRadius: theme.radius.lg,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  feedbackButtonText: {
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.navy,
-  },
-  subscribeCard: {
-    padding: theme.spacing[4],
-    backgroundColor: theme.paper.surfaceWarm,
-    gap: 6,
-  },
-  subscribeEyebrow: {
-    ...paperText.eyebrow,
-  },
-  subscribeTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 16.5,
-    lineHeight: 22,
-    color: theme.paper.text.primary,
-  },
-  subscribeHint: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: theme.paper.text.secondary,
-  },
-  subscribeForm: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing[2],
-    marginTop: theme.spacing[2],
-  },
-  subscribeInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: theme.paper.border,
-    borderRadius: 12,
-    paddingHorizontal: theme.spacing[3],
-    paddingVertical: 10,
-    fontSize: 14.5,
-    color: theme.paper.text.primary,
-    backgroundColor: theme.paper.surface,
-  },
-  subscribeButton: {
-    backgroundColor: theme.paper.navy,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 11,
-    minWidth: 92,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subscribeButtonDisabled: {
-    opacity: 0.6,
-  },
-  subscribeButtonText: {
-    fontSize: 14,
-    fontWeight: theme.font.weights.semibold,
-    color: theme.paper.onAccent,
-  },
-  errorText: {
-    fontSize: 12.5,
-    color: theme.paper.destructive,
-    marginTop: 2,
-  },
-  emptyCard: {
-    padding: theme.spacing[5],
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyTitle: {
-    fontFamily: theme.font.serifSemibold,
-    fontSize: 17,
-    color: theme.paper.text.primary,
-  },
-  emptyCopy: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: theme.paper.text.secondary,
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-});
+const createStyles = (paper: PaperPalette, paperText: PaperTextStyles) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingTop: theme.spacing[2],
+      paddingBottom: theme.spacing[8],
+    },
+    intro: {
+      paddingHorizontal: theme.spacing[5],
+      marginBottom: theme.spacing[4],
+      gap: 4,
+    },
+    introEyebrow: {
+      ...paperText.eyebrow,
+    },
+    introCopy: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: paper.text.secondary,
+    },
+    releaseCard: {
+      padding: theme.spacing[4],
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: theme.spacing[2],
+    },
+    versionPill: {
+      backgroundColor: paper.pillNeutral,
+      borderRadius: theme.radius.full,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    versionPillLatest: {
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+    },
+    versionText: {
+      fontSize: 12,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.text.secondary,
+    },
+    versionTextLatest: {
+      color: paper.navy,
+    },
+    dateText: {
+      fontSize: 12.5,
+      color: paper.text.tertiary,
+    },
+    releaseTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 19,
+      lineHeight: 24,
+      letterSpacing: -0.2,
+      color: paper.text.primary,
+      marginBottom: 6,
+    },
+    releaseSummary: {
+      fontSize: 14.5,
+      lineHeight: 21,
+      color: paper.text.secondary,
+    },
+    highlightList: {
+      marginTop: theme.spacing[3],
+      gap: 8,
+    },
+    highlightRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 9,
+    },
+    bulletDot: {
+      width: 5,
+      height: 5,
+      borderRadius: theme.radius.full,
+      backgroundColor: paper.navy,
+      marginTop: 7,
+    },
+    highlightText: {
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      color: paper.text.primary,
+    },
+    feedbackButton: {
+      marginTop: theme.spacing[4],
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: paper.accentSoft,
+      borderWidth: 1,
+      borderColor: paper.accentBorder,
+      borderRadius: theme.radius.lg,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+    },
+    feedbackButtonText: {
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.navy,
+    },
+    subscribeCard: {
+      padding: theme.spacing[4],
+      backgroundColor: paper.surfaceWarm,
+      gap: 6,
+    },
+    subscribeEyebrow: {
+      ...paperText.eyebrow,
+    },
+    subscribeTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 16.5,
+      lineHeight: 22,
+      color: paper.text.primary,
+    },
+    subscribeHint: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: paper.text.secondary,
+    },
+    subscribeForm: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing[2],
+      marginTop: theme.spacing[2],
+    },
+    subscribeInput: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor: paper.border,
+      borderRadius: 12,
+      paddingHorizontal: theme.spacing[3],
+      paddingVertical: 10,
+      fontSize: 14.5,
+      color: paper.text.primary,
+      backgroundColor: paper.surface,
+    },
+    subscribeButton: {
+      backgroundColor: paper.navy,
+      borderRadius: 12,
+      paddingHorizontal: 15,
+      paddingVertical: 11,
+      minWidth: 92,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    subscribeButtonDisabled: {
+      opacity: 0.6,
+    },
+    subscribeButtonText: {
+      fontSize: 14,
+      fontWeight: theme.font.weights.semibold,
+      color: paper.onAccent,
+    },
+    errorText: {
+      fontSize: 12.5,
+      color: paper.destructive,
+      marginTop: 2,
+    },
+    emptyCard: {
+      padding: theme.spacing[5],
+      alignItems: 'center',
+      gap: 6,
+    },
+    emptyTitle: {
+      fontFamily: theme.font.serifSemibold,
+      fontSize: 17,
+      color: paper.text.primary,
+    },
+    emptyCopy: {
+      fontSize: 14,
+      lineHeight: 20,
+      color: paper.text.secondary,
+      textAlign: 'center',
+    },
+    pressed: {
+      opacity: 0.72,
+    },
+  });

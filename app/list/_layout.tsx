@@ -1,15 +1,17 @@
 import { Stack } from 'expo-router';
 
-import { theme } from '@/constants/theme';
+import { useTheme } from '@/lib/theme-pack/useTheme';
 
 export default function ListLayout() {
+  const { paper } = useTheme();
+
   return (
     <Stack
       screenOptions={{
-        headerTintColor: theme.paper.navy,
-        headerStyle: { backgroundColor: theme.paper.background },
+        headerTintColor: paper.navy,
+        headerStyle: { backgroundColor: paper.background },
         headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.paper.background },
+        contentStyle: { backgroundColor: paper.background },
       }}>
       <Stack.Screen name="[id]/index" options={{ title: 'Edit list', headerBackTitle: 'People' }} />
       <Stack.Screen
