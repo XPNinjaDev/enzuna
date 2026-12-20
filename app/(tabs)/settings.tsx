@@ -80,7 +80,7 @@ export default function SettingsScreen() {
   const { paper, seasonalThemesEnabled, setSeasonalThemesEnabled } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { hasUnread: hasUnreadWhatsNew, latestRelease } = useWhatsNew();
-  const appVersion = Constants.expoConfig?.version ?? '1.6';
+  const appVersion = Constants.expoConfig?.version ?? '2.0';
   const [rows, setRows] = useState<SettingRow[]>(
     NOTIFICATION_SETTINGS.map((row) => ({ ...row, enabled: true })),
   );

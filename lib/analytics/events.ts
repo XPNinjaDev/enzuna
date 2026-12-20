@@ -123,6 +123,18 @@ export function trackWhatsNewFeedbackClicked(releaseId: string): void {
   trackEvent('whats_new_feedback_clicked', { release_id: releaseId });
 }
 
+export function trackUpdatePromptShown(releaseId: string, version: string): void {
+  trackEvent('update_prompt_shown', { release_id: releaseId, version });
+}
+
+export function trackUpdatePromptNow(releaseId: string, version: string): void {
+  trackEvent('update_prompt_now', { release_id: releaseId, version });
+}
+
+export function trackUpdatePromptLater(releaseId: string, version: string): void {
+  trackEvent('update_prompt_later', { release_id: releaseId, version });
+}
+
 export type FeedbackPromptOutcome = 'helpful' | 'improve' | 'dismissed';
 
 export function trackFeedbackPromptShown(): void {

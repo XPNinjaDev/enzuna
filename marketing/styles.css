@@ -1062,6 +1062,42 @@ body {
   text-align: center;
 }
 
+.release-shot {
+  width: 390px;
+  background: var(--background);
+  padding: 20px 0 24px;
+}
+.release-shot .notes-card,
+.release-shot .section-card,
+.release-shot .whats-new-card,
+.release-shot .checkin-prompt,
+.release-shot .release-card,
+.release-shot .subscribe-card {
+  margin-left: 20px;
+  margin-right: 20px;
+}
+.release-shot .highlight-stack { padding: 0 20px; }
+.release-shot .whats-new-intro { padding-bottom: 12px; }
+.release-shot .permission-callout {
+  padding: 16px;
+}
+.release-shot .permission-callout-text {
+  font-size: 14.5px;
+  line-height: 21px;
+  margin-bottom: 12px;
+}
+.release-shot .permission-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy);
+  color: white;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .topic-chip {
   display: inline-flex;
   align-items: center;

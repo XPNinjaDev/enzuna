@@ -23,6 +23,7 @@ import { FollowUpDoneToggle, FollowUpLaterButton } from '@/components/ui/FollowU
 import { FollowUpLaterSheet } from '@/components/ui/FollowUpLaterSheet';
 import { FeedbackPromptCard } from '@/components/today/FeedbackPromptCard';
 import { SeasonalBannerCard } from '@/components/today/SeasonalBannerCard';
+import { UpdatePromptCard } from '@/components/today/UpdatePromptCard';
 import { WhatsNewCard } from '@/components/today/WhatsNewCard';
 import { PlaceholderText, Screen, ScreenHeader } from '@/components/ui/Screen';
 import { theme, type PaperPalette, type PaperTextStyles } from '@/constants/theme';
@@ -30,8 +31,12 @@ import { useDatabase } from '@/contexts/DatabaseContext';
 import {
   trackFeedbackPromptResponded,
   trackFeedbackPromptShown,
+  trackUpdatePromptLater,
+  trackUpdatePromptNow,
+  trackUpdatePromptShown,
   trackWhatsNewCardDismissed,
 } from '@/lib/analytics/events';
+import { useAppUpdate } from '@/lib/app-update/useAppUpdate';
 import { getCheckInIntervalMonths } from '@/lib/database';
 import { getLocalEngagementCount } from '@/lib/database/engagement';
 import { getFirstOpenAtIso } from '@/lib/database/first-open';
@@ -460,6 +465,7 @@ export default function TodayScreen() {
   const styles = useThemedStyles(createStyles);
   const { ready, healthy } = useDatabase();
   const { prominentBannerRelease, dismissProminentBanner } = useWhatsNew();
+  const { availableRelease, updateNow, updateLater } = useAppUpdate();
   const [feed, setFeed] = useState<TodayFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -478,6 +484,7 @@ export default function TodayScreen() {
   );
   const [promptPhase, setPromptPhase] = useState<'ask' | 'thankyou' | 'hidden'>('ask');
   const promptShownTrackedRef = useRef(false);
+  const updatePromptShownIdRef = useRef<string | null>(null);
   const hasLoadedOnceRef = useRef(false);
 
   const loadFeed = useCallback(async (options?: { silent?: boolean }) => {
@@ -700,19 +707,26 @@ export default function TodayScreen() {
 
   const completedCount = feed?.completedFollowUps.length ?? 0;
 
-  const activeWhatsNewBanner =
-    onboardingReady && !walkthroughActive ? prominentBannerRelease : null;
+  const activeUpdateRelease =
+    onboardingReady && !walkthroughActive ? availableRelease : null;
 
-  // Coordinate with What's New so two prominent banners never stack.
+  const activeWhatsNewBanner =
+    onboardingReady && !walkthroughActive && !activeUpdateRelease
+      ? prominentBannerRelease
+      : null;
+
+  // Coordinate with the update prompt and What's New so two prominent banners never stack.
   const activeSeasonalBanner =
-    onboardingReady && !walkthroughActive && !activeWhatsNewBanner ? activeBanner : null;
+    onboardingReady && !walkthroughActive && !activeUpdateRelease && !activeWhatsNewBanner
+      ? activeBanner
+      : null;
 
   const feedbackPromptEligible =
     (__DEV__ && onboardingReady && !walkthroughActive) ||
     isFeedbackPromptEligible({
       onboardingComplete: onboardingReady,
       walkthroughActive,
-      hasProminentWhatsNew: activeWhatsNewBanner != null,
+      hasProminentWhatsNew: activeUpdateRelease != null || activeWhatsNewBanner != null,
       firstOpenAtIso,
       engagementCount,
       state: feedbackPromptState,
@@ -728,8 +742,27 @@ export default function TodayScreen() {
     trackFeedbackPromptShown();
   }, [showFeedbackPrompt, promptPhase]);
 
+  useEffect(() => {
+    if (!activeUpdateRelease) return;
+    if (updatePromptShownIdRef.current === activeUpdateRelease.id) return;
+    updatePromptShownIdRef.current = activeUpdateRelease.id;
+    trackUpdatePromptShown(activeUpdateRelease.id, activeUpdateRelease.version);
+  }, [activeUpdateRelease]);
+
   function handleReadWhatsNew() {
     router.push('/whats-new');
+  }
+
+  function handleUpdateNow() {
+    if (!activeUpdateRelease) return;
+    trackUpdatePromptNow(activeUpdateRelease.id, activeUpdateRelease.version);
+    updateNow().catch(console.error);
+  }
+
+  function handleUpdateLater() {
+    if (!activeUpdateRelease) return;
+    trackUpdatePromptLater(activeUpdateRelease.id, activeUpdateRelease.version);
+    updateLater().catch(console.error);
   }
 
   function handleDismissWhatsNew() {
@@ -831,7 +864,13 @@ export default function TodayScreen() {
               tintColor={paper.navy}
             />
           }>
-          {activeWhatsNewBanner ? (
+          {activeUpdateRelease ? (
+            <UpdatePromptCard
+              release={activeUpdateRelease}
+              onUpdateNow={handleUpdateNow}
+              onUpdateLater={handleUpdateLater}
+            />
+          ) : activeWhatsNewBanner ? (
             <WhatsNewCard
               release={activeWhatsNewBanner}
               onReadMore={handleReadWhatsNew}
@@ -914,7 +953,13 @@ export default function TodayScreen() {
               tintColor={paper.navy}
             />
           }>
-          {activeWhatsNewBanner ? (
+          {activeUpdateRelease ? (
+            <UpdatePromptCard
+              release={activeUpdateRelease}
+              onUpdateNow={handleUpdateNow}
+              onUpdateLater={handleUpdateLater}
+            />
+          ) : activeWhatsNewBanner ? (
             <WhatsNewCard
               release={activeWhatsNewBanner}
               onReadMore={handleReadWhatsNew}

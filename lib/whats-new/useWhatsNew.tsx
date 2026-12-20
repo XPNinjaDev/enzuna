@@ -35,6 +35,7 @@ import type { WhatsNewRelease } from './types';
 type WhatsNewContextValue = {
   loaded: boolean;
   releases: WhatsNewRelease[];
+  catalogReleases: WhatsNewRelease[];
   latestRelease: WhatsNewRelease | null;
   hasUnread: boolean;
   prominentBannerRelease: WhatsNewRelease | null;
@@ -46,6 +47,7 @@ type WhatsNewContextValue = {
 const WhatsNewContext = createContext<WhatsNewContextValue>({
   loaded: false,
   releases: [],
+  catalogReleases: [],
   latestRelease: null,
   hasUnread: false,
   prominentBannerRelease: null,
@@ -173,6 +175,7 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
     () => ({
       loaded,
       releases: resolved.releases,
+      catalogReleases: rawReleases,
       latestRelease: resolved.latestRelease,
       hasUnread: loaded && resolved.hasUnread,
       prominentBannerRelease: loaded ? resolved.prominentBannerRelease : null,
@@ -180,7 +183,7 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
       dismissProminentBanner,
       refresh,
     }),
-    [loaded, resolved, markLatestSeen, dismissProminentBanner, refresh],
+    [loaded, rawReleases, resolved, markLatestSeen, dismissProminentBanner, refresh],
   );
 
   return <WhatsNewContext.Provider value={value}>{children}</WhatsNewContext.Provider>;

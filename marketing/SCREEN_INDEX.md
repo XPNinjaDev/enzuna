@@ -57,6 +57,20 @@ Screens are rendered from HTML mockups that mirror the **shipped Editorial Paper
 | `37-related-picker.png` | Related person picker | Link a partner from contacts |
 | `38-feedback-topic.png` | Feedback from What's new | Topic chip on the form |
 
+## Release newsletter screens (v2.0)
+
+| File | Change | App source |
+|------|--------|------------|
+| `change-editorial-paper.png` | A warmer paper look | `app/(tabs)/index.tsx` |
+| `change-whats-new.png` | What's new in the app | `app/whats-new.tsx` |
+| `change-dated-notes.png` | Dated notes on each profile | `components/people/PersonNotes.tsx` |
+| `change-family-link.png` | Link family to contacts | `app/person/[id].tsx` |
+| `change-related-birthday.png` | Birthdays for partners, kids, and pets | `lib/database/today.ts` |
+| `change-quick-checkin.png` | Quick check-in on Today | `components/today/FeedbackPromptCard.tsx` |
+| `change-seasonal-themes.png` | Seasonal themes | `app/(tabs)/settings.tsx` |
+| `change-update-emails.png` | Optional update notes by email | `app/whats-new.tsx` |
+| `change-permissions.png` | Turn skipped permissions back on | `app/(tabs)/settings.tsx` |
+
 ## Historical release screens
 
 `change-*.png` files stay as shipped for past newsletters. They are no longer recaptured from the current mockups.

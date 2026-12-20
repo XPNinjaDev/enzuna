@@ -6,6 +6,29 @@ import type { WhatsNewRelease } from './types';
  */
 export const BUNDLED_WHATS_NEW_RELEASES: WhatsNewRelease[] = [
   {
+    id: '2026-12-v2-0',
+    version: '2.0',
+    date: '2026-12-20',
+    title: 'A new look, notes, and family birthdays',
+    summary:
+      'Enzuna has a paper look, dated notes on each profile, and birthdays for partners, kids, and pets.',
+    highlights: [
+      'Today, People, profiles, and Settings use warm paper surfaces, navy accents, and serif titles. The first tab is Today.',
+      "Open Settings, then What's new, for recent release notes. A card on Today also points to the latest update.",
+      'Each person can keep dated notes, shown above the rest of the profile.',
+      'Link a partner, parent, sibling, or kid to a contact under Family & close ones.',
+      'Birthdays saved under Family & close ones show on Today.',
+      'A Quick check-in on Today asks how Enzuna has been feeling so far.',
+      'Seasonal themes can tint the app. Turn them off in Settings to keep Editorial Paper.',
+      'If contacts or notifications were skipped, Settings and People can ask again.',
+      "You can subscribe on What's new to a short email when major releases ship.",
+      'Opening the app stays responsive while contacts sync.',
+    ],
+    minAppVersion: '2.0',
+    prominent: true,
+    feedbackTopic: 'Whats new: v2.0',
+  },
+  {
     id: '2026-11-v1-6',
     version: '1.6',
     date: '2026-11-19',
@@ -21,7 +44,7 @@ export const BUNDLED_WHATS_NEW_RELEASES: WhatsNewRelease[] = [
       'A phone contact whose id was already used by another saved person is stored on its own row, so that contact syncs instead of being skipped.',
     ],
     minAppVersion: '1.6',
-    prominent: true,
+    prominent: false,
     feedbackTopic: 'Whats new: v1.6',
   },
   {

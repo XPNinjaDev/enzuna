@@ -46,6 +46,19 @@ const SCREENS = [
   ['screen-feedback-topic', '38-feedback-topic.png'],
 ];
 
+/** Newsletter crops. Default selector is .release-shot; use .phone when the whole screen is the feature. */
+const RELEASE_SCREENS = [
+  ['screen-release-editorial-paper', 'change-editorial-paper.png', '.phone'],
+  ['screen-release-whats-new', 'change-whats-new.png'],
+  ['screen-release-dated-notes', 'change-dated-notes.png'],
+  ['screen-release-family-link', 'change-family-link.png'],
+  ['screen-release-related-birthday', 'change-related-birthday.png'],
+  ['screen-release-quick-checkin', 'change-quick-checkin.png'],
+  ['screen-release-seasonal-themes', 'change-seasonal-themes.png'],
+  ['screen-release-update-emails', 'change-update-emails.png'],
+  ['screen-release-permissions', 'change-permissions.png'],
+];
+
 /** Google Play listing: 1080×1920 after resize. See marketing/play-store/README.md */
 const PLAY_STORE_SCREENS = [
   ['screen-today', '01-today.png'],
@@ -99,6 +112,15 @@ async function main() {
     await handle.screenshot({ path: path.join(outDir, filename) });
     const prefix = playStoreMode ? 'play-store/screenshots/' : 'screenshots/';
     console.log(`Wrote ${prefix}${filename}`);
+  }
+
+  if (!playStoreMode) {
+    for (const [id, filename, selector = '.release-shot'] of RELEASE_SCREENS) {
+      const handle = await page.$(`#${id} ${selector}`);
+      if (!handle) throw new Error(`Missing #${id} ${selector}`);
+      await handle.screenshot({ path: path.join(outDir, filename) });
+      console.log(`Wrote screenshots/${filename}`);
+    }
   }
 
   await browser.close();

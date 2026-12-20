@@ -783,7 +783,7 @@
       <div class="settings-section">
         <div class="section-label" style="margin-bottom:8px">Updates & feedback</div>
         <div class="group-card">
-          <div class="link-row row-border"><div class="setting-copy"><div class="title-with-badge"><div class="setting-title">What's new</div><div class="setting-unread"></div></div><div class="setting-sub">v1.6 · Recently updated, and a People list that stays open</div></div><div class="chevron">›</div></div>
+          <div class="link-row row-border"><div class="setting-copy"><div class="title-with-badge"><div class="setting-title">What's new</div><div class="setting-unread"></div></div><div class="setting-sub">v2.0 · A new look, notes, and family birthdays</div></div><div class="chevron">›</div></div>
           <div class="link-row"><div class="setting-copy"><div class="setting-title">Send feedback</div><div class="setting-sub">Ideas, bugs, or anything that would make Enzuna gentler.</div></div><div class="chevron">›</div></div>
         </div>
       </div>
@@ -797,7 +797,7 @@
           <div class="privacy-pills"><span class="privacy-pill">Device only</span><span class="privacy-pill">No sign-in</span></div>
         </div>
       </div>
-      <div class="settings-footer">Enzuna · v1.6<div class="count">4 reminders scheduled</div></div>
+      <div class="settings-footer">Enzuna · v2.0<div class="count">4 reminders scheduled</div></div>
     </div></div>
     <nav class="tab-bar">
       <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
@@ -817,13 +817,13 @@
         <div class="copy">A quiet log of what has changed in Enzuna recently.</div>
       </div>
       <div class="release-card">
-        <div class="release-meta"><div class="version-pill">v1.6</div><div class="release-date">Nov 19, 2026</div></div>
-        <div class="release-title">Recently updated, and a People list that stays open</div>
-        <div class="release-summary">Recently updated follows the edits you actually made, and the People list stays usable while your address book syncs.</div>
+        <div class="release-meta"><div class="version-pill">v2.0</div><div class="release-date">Dec 20, 2026</div></div>
+        <div class="release-title">A new look, notes, and family birthdays</div>
+        <div class="release-summary">Enzuna has a paper look, dated notes on each profile, and birthdays for partners, kids, and pets.</div>
         <div class="release-highlights">
-          <div class="release-highlight">Sorting by Recently updated uses the last change you made to someone. A sync that rewrites the whole address book no longer sends everyone to the top.</div>
-          <div class="release-highlight">Opening the app no longer sits frozen for half a minute. You can scroll and open someone while the address book is still syncing.</div>
-          <div class="release-highlight">When a rename merges two cards into one person, that person keeps the new name and phone number.</div>
+          <div class="release-highlight">The app uses a warm paper look, with Today as the first tab.</div>
+          <div class="release-highlight">What's new lives in Settings, and a card on Today points to the latest notes.</div>
+          <div class="release-highlight">Each person can keep dated notes, shown above the rest of the profile.</div>
         </div>
         <div class="release-feedback">Share what you think ›</div>
       </div>
@@ -848,9 +848,9 @@
     <div class="screen-scroll"><div class="screen-scroll-inner">
       <div class="whats-new-card">
         <div class="whats-new-main">
-          <div class="whats-new-eyebrow">✦ New in Enzuna · v1.6</div>
-          <div class="whats-new-title">Recently updated, and a People list that stays open</div>
-          <div class="whats-new-summary">Recently updated follows the edits you actually made, and the People list stays usable while your address book syncs.</div>
+          <div class="whats-new-eyebrow">✦ New in Enzuna · v2.0</div>
+          <div class="whats-new-title">A new look, notes, and family birthdays</div>
+          <div class="whats-new-summary">Enzuna has a paper look, dated notes on each profile, and birthdays for partners, kids, and pets.</div>
           <div class="whats-new-link">Read more ›</div>
         </div>
         <div class="whats-new-dismiss">×</div>
@@ -1018,7 +1018,7 @@
     <div class="stack-nav"><div class="back">‹ Back</div><div class="nav-title">Send feedback</div></div>
     <div class="feedback-card">
       <div class="privacy-banner">🔒 Your message and any images you attach are sent. Nothing from your notebook is included.</div>
-      <div class="topic-chip">🏷 About: Whats new: v1.6</div>
+      <div class="topic-chip">🏷 About: Whats new: v2.0</div>
       <div class="field-label">Your message</div>
       <div class="textarea">What's on your mind?</div>
       <div class="field-label" style="margin-top:14px">Screenshots or photos (optional)</div>
@@ -1028,6 +1028,191 @@
       <div class="setting-sub">If you'd like a reply</div>
       <div class="input placeholder" style="margin-top:6px">you@example.com</div>
       <div class="feedback-actions"><div class="secondary-btn">Cancel</div><div class="save-note">Send</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Release newsletter crops for v2.0. Labels copied from the shipped components. -->
+
+<!-- app/(tabs)/index.tsx: Editorial Paper Today -->
+<div class="screen-wrap" id="screen-release-editorial-paper">
+  <div class="phone">
+    <div class="status-bar"><span>9:41</span><span class="icons">●●● ▮▮▮ 🔋</span></div>
+    <div class="header">
+      <div class="eyebrow">Saturday, 19 December</div>
+      <div class="title">Today</div>
+      <p class="page-subtitle">A quiet look at who you might be thinking of.</p>
+    </div>
+    <div class="screen-scroll"><div class="screen-scroll-inner">
+      <div class="highlight-stack">
+        <div class="highlight-card">
+          <div class="highlight-main">
+            <div class="avatar md sage">MR</div>
+            <div>
+              <div class="highlight-tag">Birthday today</div>
+              <div class="person-name">Maya Rosen</div>
+              <div class="row-meta">Turning 39 · Dec 19, 1987</div>
+            </div>
+          </div>
+          <div class="icon-dismiss">×</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Follow-ups</div><div class="section-count">1 open</div></div>
+        <div class="list-row">
+          <div class="done-ring"></div>
+          <div class="row-grow">
+            <div class="person-name">Daniel Kim</div>
+            <div class="row-meta">Trip to Lisbon · <span class="due">Due today</span></div>
+          </div>
+          <div class="later-btn">◷</div>
+        </div>
+      </div>
+      <div class="feed-section">
+        <div class="section-head"><div class="section-label">Maybe reach out</div><div class="section-count">Gentle nudges</div></div>
+        <div class="list-row">
+          <div class="avatar sm tan">LO</div>
+          <div class="row-grow"><div class="person-name">Lee Okafor</div><div class="row-meta">Last in touch 10 months ago</div></div>
+          <div class="checkin-actions"><div class="reached-out">Reached out</div><div class="more-btn">···</div></div>
+        </div>
+      </div>
+    </div></div>
+    <nav class="tab-bar">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1V9.5z"/></svg>Today</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>People</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>Settings</div>
+    </nav>
+  </div>
+</div>
+
+<!-- app/whats-new.tsx -->
+<div class="screen-wrap" id="screen-release-whats-new">
+  <div class="release-shot">
+    <div class="whats-new-intro">
+      <div class="eyebrow">Release notes</div>
+      <div class="copy">A quiet log of what has changed in Enzuna recently.</div>
+    </div>
+    <div class="release-card">
+      <div class="release-meta"><div class="version-pill">v2.0</div><div class="release-date">Dec 20, 2026</div></div>
+      <div class="release-title">A new look, notes, and family birthdays</div>
+      <div class="release-summary">Enzuna has a paper look, dated notes on each profile, and birthdays for partners, kids, and pets.</div>
+      <div class="release-highlights">
+        <div class="release-highlight">The app uses a warm paper look, with Today as the first tab.</div>
+        <div class="release-highlight">What's new lives in Settings, and a card on Today points to the latest notes.</div>
+        <div class="release-highlight">Each person can keep dated notes, shown above the rest of the profile.</div>
+      </div>
+      <div class="release-feedback">Share what you think ›</div>
+    </div>
+  </div>
+</div>
+
+<!-- components/people/PersonNotes.tsx -->
+<div class="screen-wrap" id="screen-release-dated-notes">
+  <div class="release-shot">
+    <div class="notes-card">
+      <div class="notes-head"><div class="section-label">Notes</div><div class="notes-link">2 notes</div></div>
+      <div class="note-row"><div class="note-date">Today</div><div class="note-body">Asked about the pottery class. Wants to try a weekend workshop.</div></div>
+      <div class="note-row"><div class="note-date">12 December</div><div class="note-body">Prefers a quiet cafe over a crowded bar.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- app/person/[id].tsx Family & close ones -->
+<div class="screen-wrap" id="screen-release-family-link">
+  <div class="release-shot">
+    <div class="section-card">
+      <div class="section-head-card"><div class="section-title">Family & close ones</div><div class="chevron">⌃</div></div>
+      <div class="section-body">
+        <div class="subcard family-card">
+          <div class="subcard-top">
+            <div class="rel">Partner</div>
+            <div class="linked-badge">⇄ Linked both ways</div>
+            <div class="spacer"></div>
+            <div class="family-actions"><div class="link-action">Unlink</div><div class="remove">Remove</div></div>
+          </div>
+          <div class="linked-tile"><div class="avatar sm pink">RS</div><div class="row-text"><div class="person-name">Rina Shah</div><div class="row-meta">Birthday Oct 12</div></div><div class="chevron">›</div></div>
+          <div class="input">Works in pediatric nursing</div>
+        </div>
+        <div class="subcard family-card">
+          <div class="subcard-top">
+            <div class="rel">Kid</div>
+            <div class="spacer"></div>
+            <div class="family-actions"><div class="link-action">Link contact</div><div class="remove">Remove</div></div>
+          </div>
+          <div class="input">Theo</div>
+          <div><div class="field-label">Birthday</div><div class="input">Mar 4</div></div>
+          <div class="input">6 · football obsessed</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- lib/database/today.ts related birthday -->
+<div class="screen-wrap" id="screen-release-related-birthday">
+  <div class="release-shot">
+    <div class="highlight-stack">
+      <div class="highlight-card">
+        <div class="highlight-main">
+          <div class="avatar md gold">TH</div>
+          <div>
+            <div class="highlight-tag">Birthday today</div>
+            <div class="person-name">Theo</div>
+            <div class="row-meta">Alex's kid · Mar 4</div>
+          </div>
+        </div>
+        <div class="icon-dismiss">×</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- components/today/FeedbackPromptCard.tsx -->
+<div class="screen-wrap" id="screen-release-quick-checkin">
+  <div class="release-shot">
+    <div class="checkin-prompt">
+      <div class="checkin-prompt-top"><div class="eyebrow">Quick check-in</div><div class="whats-new-dismiss">×</div></div>
+      <div class="checkin-prompt-title">How has Enzuna been feeling so far?</div>
+      <div class="checkin-prompt-actions"><div class="checkin-pill primary">Really helpful</div><div class="checkin-pill secondary">Could be better</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- app/(tabs)/settings.tsx Appearance -->
+<div class="screen-wrap" id="screen-release-seasonal-themes">
+  <div class="release-shot">
+    <div class="settings-section">
+      <div class="section-label" style="margin-bottom:8px">Appearance</div>
+      <div class="group-card">
+        <div class="setting-row"><div class="setting-copy"><div class="setting-title">Seasonal themes</div><div class="setting-sub">Allow occasional seasonal colors and art. Turn off to always keep the default Editorial Paper look.</div></div><div class="switch"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- app/whats-new.tsx UpdatesEmailCard -->
+<div class="screen-wrap" id="screen-release-update-emails">
+  <div class="release-shot">
+    <div class="subscribe-card">
+      <div class="eyebrow">Optional</div>
+      <div class="subscribe-title">Get occasional update notes by email</div>
+      <div class="subscribe-hint">A short note only when major releases ship. No newsletter spam, unsubscribe anytime.</div>
+      <div class="subscribe-form"><div class="input placeholder">you@example.com</div><div class="subscribe-btn">Subscribe</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- app/(tabs)/settings.tsx permission recovery -->
+<div class="screen-wrap" id="screen-release-permissions">
+  <div class="release-shot">
+    <div class="settings-section">
+      <div class="section-label" style="margin-bottom:8px">Contacts</div>
+      <div class="group-card">
+        <div class="permission-callout">
+          <div class="permission-callout-text">Enzuna needs your permission to read contacts on this phone.</div>
+          <div class="permission-btn">Allow contacts</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
