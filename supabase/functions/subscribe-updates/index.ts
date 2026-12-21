@@ -140,7 +140,87 @@ function isAlreadyExists(status: number, body: string): boolean {
   return status === 409 || status === 422 || /already exists|duplicate/i.test(body);
 }
 
-async function addResendContact(email: string): Promise<void> {
+function sourceLabel(source: string): string {
+  if (source === 'feedback') return 'Feedback';
+  if (source === 'settings') return 'Settings';
+  if (source === 'whats_new') return "What's new";
+  return 'Unknown';
+}
+
+type PriorSubscription = 'subscribed' | 'not_subscribed' | 'unknown';
+
+async function contactIsOnUpdatesSegment(
+  apiKey: string,
+  email: string,
+  segmentId: string,
+): Promise<boolean | null> {
+  let after: string | undefined;
+
+  for (let page = 0; page < 10; page += 1) {
+    const query = new URLSearchParams({ limit: '100' });
+    if (after) query.set('after', after);
+
+    const segmentsRes = await resendFetch(
+      apiKey,
+      `/contacts/${encodeURIComponent(email)}/segments?${query.toString()}`,
+    );
+    if (!segmentsRes.ok) {
+      console.error('Resend contact segments lookup failed:', segmentsRes.status);
+      return null;
+    }
+
+    const payload = (await segmentsRes.json()) as {
+      data?: Array<{ id?: string }>;
+      has_more?: boolean;
+    };
+    const segments = payload.data ?? [];
+    if (segments.some((segment) => segment.id === segmentId)) {
+      return true;
+    }
+    if (!payload.has_more || segments.length === 0) {
+      return false;
+    }
+    after = segments[segments.length - 1]?.id;
+    if (!after) {
+      return false;
+    }
+  }
+
+  return null;
+}
+
+async function lookupPriorSubscription(email: string): Promise<PriorSubscription> {
+  const resendApiKey = Deno.env.get('RESEND_API_KEY');
+  const segmentId = getUpdatesSegmentId();
+  if (!resendApiKey || !segmentId) {
+    return 'unknown';
+  }
+
+  const contactRes = await resendFetch(
+    resendApiKey,
+    `/contacts/${encodeURIComponent(email)}`,
+  );
+  if (contactRes.status === 404) {
+    return 'not_subscribed';
+  }
+  if (!contactRes.ok) {
+    console.error('Resend contact lookup failed:', contactRes.status);
+    return 'unknown';
+  }
+
+  const contact = (await contactRes.json()) as { unsubscribed?: boolean };
+  if (contact.unsubscribed) {
+    return 'not_subscribed';
+  }
+
+  const onSegment = await contactIsOnUpdatesSegment(resendApiKey, email, segmentId);
+  if (onSegment === null) {
+    return 'unknown';
+  }
+  return onSegment ? 'subscribed' : 'not_subscribed';
+}
+
+async function addResendContact(email: string): Promise<'created' | 'existing'> {
   const resendApiKey = Deno.env.get('RESEND_API_KEY');
   const segmentId = getUpdatesSegmentId();
 
@@ -162,7 +242,7 @@ async function addResendContact(email: string): Promise<void> {
   });
 
   if (createRes.ok) {
-    return;
+    return 'created';
   }
 
   const createBody = await createRes.text();
@@ -203,6 +283,44 @@ async function addResendContact(email: string): Promise<void> {
       console.error('Resend segment add error:', segmentRes.status, segmentBody);
       throw new Error('subscribe_failed');
     }
+  }
+
+  return 'existing';
+}
+
+async function notifyTeamOfNewSubscribe(email: string, source: string): Promise<void> {
+  const resendApiKey = Deno.env.get('RESEND_API_KEY');
+  const fromEmail = Deno.env.get('FEEDBACK_FROM_EMAIL')?.trim();
+  const toEmail = Deno.env.get('FEEDBACK_TO_EMAIL')?.trim() || 'enzunateam@gmail.com';
+
+  if (!resendApiKey || !fromEmail) {
+    console.error('Subscribe notification skipped: email is not configured');
+    return;
+  }
+
+  const response = await fetch(`${RESEND_API}/emails`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [toEmail],
+      subject: 'Enzuna update signup',
+      text: [
+        'Someone left an email for Enzuna update notes.',
+        '',
+        `Email: ${email}`,
+        `Source: ${sourceLabel(source)}`,
+      ].join('\n'),
+      reply_to: email,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Subscribe notification send failed:', response.status, errorText);
   }
 }
 
@@ -247,13 +365,31 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'server_error' }, 500);
   }
 
+  const priorSubscription = await lookupPriorSubscription(validated.data.email);
+
+  let saveResult: 'created' | 'existing';
   try {
-    await addResendContact(validated.data.email);
+    saveResult = await addResendContact(validated.data.email);
   } catch (error) {
     if (error instanceof Error && error.message === 'updates_not_configured') {
       return jsonResponse({ error: 'server_misconfigured' }, 500);
     }
     return jsonResponse({ error: 'subscribe_failed' }, 502);
+  }
+
+  const isNewSubscribe =
+    priorSubscription === 'not_subscribed' ||
+    (priorSubscription === 'unknown' && saveResult === 'created');
+
+  if (isNewSubscribe) {
+    try {
+      await notifyTeamOfNewSubscribe(validated.data.email, validated.data.source);
+    } catch (error) {
+      console.error(
+        'Subscribe notification send failed:',
+        error instanceof Error ? error.message : 'unknown_error',
+      );
+    }
   }
 
   return jsonResponse({ ok: true }, 200);

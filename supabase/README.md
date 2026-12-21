@@ -5,6 +5,8 @@
 
 In-app feedback is delivered by a Supabase Edge Function that sends email via Resend to `enzunateam@gmail.com`.
 
+In-app update signups are stored as Resend contacts. After a successful new subscribe, `subscribe-updates` also emails `FEEDBACK_TO_EMAIL` (default `enzunateam@gmail.com`) with the address and the signup source. Repeat signups from an address that is already on the updates segment do not send another email.
+
 ## Data API grants
 
 On 30 Oct 2026, new tables in `public` no longer get automatic Data API grants. Existing tables are unaffected. The same applies when migrations recreate the schema (new projects, preview branches, local `supabase db reset`).
@@ -23,7 +25,7 @@ Keep RLS policies as they are. See `.cursor/rules/supabase-grants.mdc`.
 
 - `feedback_rate_limits` table: applied
 - `send-feedback` edge function: deployed (`verify_jwt: false`)
-- `subscribe-updates` edge function: deployed (`verify_jwt: false`)
+- `subscribe-updates` edge function: deployed (`verify_jwt: false`). Redeploy after changing `supabase/functions/subscribe-updates/index.ts`.
 - Secrets: `RESEND_API_KEY`, `FEEDBACK_TO_EMAIL`, `FEEDBACK_FROM_EMAIL`, `RESEND_UPDATES_SEGMENT_ID` configured
 - Mobile app: set `EXPO_PUBLIC_FEEDBACK_API_URL` and `EXPO_PUBLIC_UPDATES_SUBSCRIBE_URL` (see `.env.example`)
 
@@ -63,7 +65,7 @@ Set these in **Supabase Dashboard → Edge Functions → Secrets** (or via CLI):
 
 ### 4. Deploy the function
 
-After changing `supabase/functions/send-feedback/index.ts`, redeploy so production picks up the change.
+After changing `supabase/functions/send-feedback/index.ts` or `supabase/functions/subscribe-updates/index.ts`, redeploy so production picks up the change.
 
 **Option A — Supabase MCP (Cursor)**
 
@@ -80,6 +82,7 @@ Or without a global install:
 
 ```bash
 npx supabase functions deploy send-feedback --no-verify-jwt --project-ref lpzbeccbzcnchaxebfwt
+npx supabase functions deploy subscribe-updates --no-verify-jwt --project-ref lpzbeccbzcnchaxebfwt
 ```
 
 Your endpoint will be:
