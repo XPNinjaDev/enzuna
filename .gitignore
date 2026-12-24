@@ -25,6 +25,10 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+.cursor/debug-*.log
+
+# Supabase CLI local version cache
+supabase/.temp/cli-latest
 
 # macOS
 .DS_Store
