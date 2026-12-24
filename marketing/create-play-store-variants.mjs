@@ -6,6 +6,7 @@ import sharp from 'sharp';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLAY_STORE_DIR = path.join(__dirname, 'play-store');
+const PLAY_STORE_MID_DIR = path.join(__dirname, 'play-store-mid');
 const VARIANTS_DIR = path.join(PLAY_STORE_DIR, 'variants');
 const SCREENS_HTML = path.join(__dirname, 'screens.html');
 const STYLES_CSS = path.join(__dirname, 'styles.css');
@@ -1429,6 +1430,512 @@ async function renderPanoramaVariant({ browser, phones, stylesCss }) {
   await fgPage.close();
 }
 
+function buildMidPanoramaStripHtml({ phones, stylesCss }) {
+  const shot2 = SHOTS[1];
+  const shot3 = SHOTS[2];
+  const shot4 = SHOTS[3];
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+${stylesCss}
+${fontFaceCss()}
+
+html, body {
+  width: 1620px;
+  height: 960px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #F6F0E4;
+}
+
+.pano {
+  width: 1620px;
+  height: 960px;
+  position: relative;
+  overflow: hidden;
+  font-family: var(--sans);
+}
+
+.pano-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.pano-ribbon {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.panel-copy {
+  position: absolute;
+  top: 0;
+  width: 540px;
+  padding: 36px 36px 0;
+  text-align: center;
+  z-index: 4;
+  box-sizing: border-box;
+}
+.panel-copy.p2 { left: 0; }
+.panel-copy.p3 { left: 540px; }
+.panel-copy.p4 { left: 1080px; }
+
+.eyebrow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #D98B5F;
+}
+.p2 .eyebrow-pill,
+.p4 .eyebrow-pill { color: #7B6751; }
+.p3 .eyebrow-pill { color: #4A668C; }
+
+.headline {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+  font-size: 42px;
+  line-height: 45px;
+  letter-spacing: -0.9px;
+}
+.p2 .headline,
+.p3 .headline,
+.p4 .headline { color: #17181C; }
+.p2 .headline .accent,
+.p3 .headline .accent,
+.p4 .headline .accent { color: #16325B; }
+
+.phone-stage {
+  position: absolute;
+  top: 190px;
+  transform-origin: center top;
+  transform: translateX(-50%) scale(0.98);
+  z-index: 2;
+}
+.phone-stage.p2 { left: 270px; }
+.phone-stage.p3 { left: 810px; }
+.phone-stage.p4 { left: 1350px; }
+
+.phone-frame {
+  padding: 8px;
+  border-radius: 40px;
+  position: relative;
+  background: linear-gradient(180deg, rgba(22, 50, 91, 0.14) 0%, rgba(22, 50, 91, 0.06) 100%);
+  box-shadow:
+    0 32px 60px rgba(22, 50, 91, 0.18),
+    0 10px 22px rgba(23, 24, 28, 0.09);
+}
+
+.phone-frame .phone {
+  width: 390px;
+  height: 742px;
+  border-radius: 32px;
+  overflow: hidden;
+  border: 1px solid rgba(23, 24, 28, 0.06);
+}
+
+.status-bar {
+  height: 40px;
+  padding: 10px 22px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #17181C;
+}
+.android-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #17181C;
+}
+.stack-nav .back { font-weight: 500; }
+
+#screen-profile-inner .notes-card .note-row:nth-of-type(2) { opacity: 0; }
+#screen-profile-inner .notes-card .note-row:nth-of-type(3) { padding-top: 18px; }
+#screen-profile-family-inner .family-card:first-of-type { opacity: 0; }
+
+.pano-callout {
+  position: absolute;
+  z-index: 6;
+}
+.pano-callout.c2 {
+  left: 54px;
+  top: 540px;
+  width: 526px; /* crosses x=540 by 40px into Shot 3; phone 3 starts near x=611 */
+}
+.pano-callout.c3 {
+  left: 606px;
+  top: 492px;
+  width: 514px; /* crosses x=1080 by 40px into Shot 4; phone 4 starts near x=1151 */
+}
+
+.callout-card {
+  width: 100%;
+  border-radius: 22px;
+  background: #FFFFFF;
+  border: 1px solid #E5DFD4;
+  box-shadow:
+    0 24px 48px rgba(10, 35, 68, 0.22),
+    0 8px 18px rgba(10, 35, 68, 0.12);
+  box-sizing: border-box;
+}
+
+.callout-copy { flex: 1; min-width: 0; }
+.callout-bridge-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 18px;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+.bridge-line {
+  width: 44px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(217, 139, 95, 0.25) 0%, #D98B5F 100%);
+}
+.bridge-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #D98B5F;
+  box-shadow: 0 0 0 4px rgba(217, 139, 95, 0.22);
+}
+
+.callout-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+.callout-avatar.pink { background: #F0E6EA; color: #7A4459; }
+.callout-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.callout-tag.muted { color: #8F897F; }
+.callout-title {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 24px;
+  color: #17181C;
+}
+.callout-meta {
+  font-size: 13.5px;
+  color: #6E6A63;
+  margin-top: 2px;
+}
+
+.callout-note {
+  padding: 13px 20px;
+  border-left: 4px solid #16325B;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.callout-note-main {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
+}
+.callout-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.callout-note-person {
+  font-size: 12px;
+  font-weight: 600;
+  color: #16325B;
+}
+.callout-body {
+  font-size: 15px;
+  line-height: 21px;
+  color: #17181C;
+}
+
+.callout-family {
+  padding: 16px 12px 16px 20px;
+  background: #FCFBF8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.callout-family-main {
+  flex: 1;
+  min-width: 0;
+}
+.callout-family-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 11px;
+  gap: 10px;
+}
+.callout-family-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.callout-pill {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.callout-pill.sage { background: #E7F0EB; color: #3D6E59; }
+.callout-chevron {
+  font-size: 20px;
+  color: #9E9990;
+  padding-right: 2px;
+}
+</style>
+</head>
+<body>
+  <div class="pano">
+    <!-- Continuous background sweep: Warm Sand (Shot 2) -> Soft Slate (Shot 3) -> Paper (Shot 4) -->
+    <svg class="pano-bg" width="1620" height="960" viewBox="0 0 1620 960" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="sandBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#F6F0E4"/>
+          <stop offset="100%" stop-color="#EBE0CC"/>
+        </linearGradient>
+        <linearGradient id="slateBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ECF1F7"/>
+          <stop offset="100%" stop-color="#DCE6F2"/>
+        </linearGradient>
+        <linearGradient id="paperBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#EFE9DC"/>
+          <stop offset="100%" stop-color="#E3DAC8"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="1620" height="960" fill="url(#sandBg)"/>
+      <!-- Shot 3 slate starts after the Shot 2 seam; cream from Shot 2 reaches into Shot 3 -->
+      <path d="M648,0 L1620,0 L1620,960 L624,960 C588,820 670,680 632,500 C596,320 664,160 648,0 Z" fill="url(#slateBg)"/>
+      <path d="M648,0 C664,160 596,320 632,500 C670,680 588,820 624,960" fill="none" stroke="#4A6FA5" stroke-width="2" stroke-opacity="0.28"/>
+      <!-- Shot 4 paper starts after the Shot 3 seam; slate from Shot 3 reaches into Shot 4 -->
+      <path d="M1188,0 L1620,0 L1620,960 L1164,960 C1128,820 1210,680 1172,500 C1136,320 1204,160 1188,0 Z" fill="url(#paperBg)"/>
+      <path d="M1188,0 C1204,160 1136,320 1172,500 C1210,680 1128,820 1164,960" fill="none" stroke="#D98B5F" stroke-width="2" stroke-opacity="0.32"/>
+    </svg>
+
+    <svg class="pano-ribbon" width="1620" height="960" viewBox="0 0 1620 960" xmlns="http://www.w3.org/2000/svg">
+      <path d="M-20,660 C210,560 410,610 580,520 C750,430 910,490 1100,455 C1290,420 1440,510 1640,470"
+        fill="none" stroke="#D98B5F" stroke-width="84" stroke-opacity="0.11" stroke-linecap="round"/>
+      <path d="M-20,660 C210,560 410,610 580,520 C750,430 910,490 1100,455 C1290,420 1440,510 1640,470"
+        fill="none" stroke="#D98B5F" stroke-width="2" stroke-opacity="0.42" stroke-dasharray="6 8"/>
+    </svg>
+
+    <div class="panel-copy p2">
+      <div class="eyebrow-pill"><span class="eyebrow-dot"></span>${shot2.eyebrow}</div>
+      <div class="headline">${shot2.headlineLine1}<br/><span class="accent">${shot2.headlineAccent}</span></div>
+    </div>
+    <div class="panel-copy p3">
+      <div class="eyebrow-pill"><span class="eyebrow-dot"></span>${shot3.eyebrow}</div>
+      <div class="headline">${shot3.headlineLine1}<br/><span class="accent">${shot3.headlineAccent}</span></div>
+    </div>
+    <div class="panel-copy p4">
+      <div class="eyebrow-pill"><span class="eyebrow-dot"></span>${shot4.eyebrow}</div>
+      <div class="headline">${shot4.headlineLine1}<br/><span class="accent">${shot4.headlineAccent}</span></div>
+    </div>
+
+    <div class="phone-stage p2">
+      <div class="phone-frame" id="screen-profile-inner">${phones['screen-profile']}</div>
+    </div>
+    <div class="phone-stage p3">
+      <div class="phone-frame" id="screen-profile-family-inner">${phones['screen-profile-family']}</div>
+    </div>
+    <div class="phone-stage p4">
+      <div class="phone-frame" id="screen-people-inner">${phones['screen-people']}</div>
+    </div>
+
+    <div class="pano-callout c2">
+      <div class="callout-card callout-note">
+        <div class="callout-note-main">
+          <div class="callout-note-head">
+            <span class="callout-tag muted">Today · Note</span>
+            <span class="callout-note-person">Alex Morgan</span>
+          </div>
+          <div class="callout-body">Asked about the pottery class. Wants to try a weekend workshop.</div>
+        </div>
+        <div class="callout-bridge-tail" aria-hidden="true">
+          <span class="bridge-line"></span>
+          <span class="bridge-dot"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pano-callout c3">
+      <div class="callout-card callout-family">
+        <div class="callout-family-main">
+          <div class="callout-family-top">
+            <span class="callout-tag muted">Partner</span>
+            <span class="callout-pill sage">⇄ Linked both ways</span>
+          </div>
+          <div class="callout-family-row">
+            <div class="callout-avatar pink">RS</div>
+            <div class="callout-copy">
+              <div class="callout-title">Rina Shah</div>
+              <div class="callout-meta">Birthday Oct 12 · Pediatric nursing</div>
+            </div>
+            <div class="callout-chevron">›</div>
+          </div>
+        </div>
+        <div class="callout-bridge-tail" aria-hidden="true">
+          <span class="bridge-line"></span>
+          <span class="bridge-dot"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+async function renderStandaloneShot({ page, shot, phones, stylesCss, outDir, variantName }) {
+  const html = buildScreenshotHtml({
+    shot,
+    phoneHtml: phones[shot.screenId],
+    stylesCss,
+    tilted: false,
+  });
+  await page.setContent(html, { waitUntil: 'load' });
+  await page.evaluateHandle('document.fonts.ready');
+
+  const rawBuf = await page.screenshot({ type: 'png' });
+  const outPath = path.join(outDir, shot.file);
+  await sharp(rawBuf)
+    .resize(1080, 1920, { fit: 'cover' })
+    .flatten({ background: shot.flattenBg })
+    .png({ compressionLevel: 9 })
+    .toFile(outPath);
+  console.log(`Wrote play-store/variants/${variantName}/${shot.file}`);
+}
+
+async function renderMidPanoramaVariant({ browser, phones, stylesCss }) {
+  const variantName = 'panorama-mid';
+  const outDir = path.join(VARIANTS_DIR, variantName);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  // 1. Shot 1 stays a self-contained upright frame, matching Shot 5
+  const shotPage = await browser.newPage();
+  await shotPage.setViewport({ width: 540, height: 960, deviceScaleFactor: 2 });
+  await renderStandaloneShot({
+    page: shotPage,
+    shot: SHOTS[0],
+    phones,
+    stylesCss,
+    outDir,
+    variantName,
+  });
+
+  // 2. Shots 2-4 as a single 1620x960 (@2x = 3240x1920) connected canvas and slice cleanly
+  const panoPage = await browser.newPage();
+  await panoPage.setViewport({ width: 1620, height: 960, deviceScaleFactor: 2 });
+  const panoHtml = buildMidPanoramaStripHtml({ phones, stylesCss });
+  await panoPage.setContent(panoHtml, { waitUntil: 'load' });
+  await panoPage.evaluateHandle('document.fonts.ready');
+
+  const stripBuf = await panoPage.screenshot({ type: 'png' });
+  await panoPage.close();
+
+  for (let i = 1; i <= 3; i++) {
+    const shot = SHOTS[i];
+    const outPath = path.join(outDir, shot.file);
+    await sharp(stripBuf)
+      .extract({ left: (i - 1) * 1080, top: 0, width: 1080, height: 1920 })
+      .flatten({ background: shot.flattenBg })
+      .png({ compressionLevel: 9 })
+      .toFile(outPath);
+    console.log(`Wrote play-store/variants/${variantName}/${shot.file}`);
+  }
+
+  // 3. Shot 5 stays a self-contained upright frame
+  await renderStandaloneShot({
+    page: shotPage,
+    shot: SHOTS[4],
+    phones,
+    stylesCss,
+    outDir,
+    variantName,
+  });
+  await shotPage.close();
+
+  // 4. Matching upright Feature Graphic (1024x500 opaque 24-bit PNG)
+  const fgPage = await browser.newPage();
+  await fgPage.setViewport({ width: 1024, height: 500, deviceScaleFactor: 2 });
+  const fgHtml = buildFeatureGraphicHtml({ stylesCss, tilted: false });
+  await fgPage.setContent(fgHtml, { waitUntil: 'load' });
+  await fgPage.evaluateHandle('document.fonts.ready');
+
+  const fgRaw = await fgPage.screenshot({ type: 'png' });
+  const fgOutPath = path.join(outDir, 'feature-graphic-1024x500.png');
+  await sharp(fgRaw)
+    .resize(1024, 500, { kernel: 'lanczos3' })
+    .flatten({ background: { r: 10, g: 35, b: 68 } })
+    .png({ compressionLevel: 9 })
+    .toFile(fgOutPath);
+  console.log(`Wrote play-store/variants/${variantName}/feature-graphic-1024x500.png`);
+  await fgPage.close();
+}
+
+function publishMidPanoramaFolder() {
+  const srcDir = path.join(VARIANTS_DIR, 'panorama-mid');
+  if (!fs.existsSync(srcDir)) {
+    throw new Error(`Mid panorama variant not found: ${srcDir}. Generate variants first.`);
+  }
+
+  const destScreenshots = path.join(PLAY_STORE_MID_DIR, 'screenshots');
+  fs.mkdirSync(destScreenshots, { recursive: true });
+
+  const iconSrc = path.join(PLAY_STORE_DIR, 'play-icon-512.png');
+  if (fs.existsSync(iconSrc)) {
+    fs.copyFileSync(iconSrc, path.join(PLAY_STORE_MID_DIR, 'play-icon-512.png'));
+    console.log('Wrote play-store-mid/play-icon-512.png');
+  }
+
+  fs.copyFileSync(
+    path.join(srcDir, 'feature-graphic-1024x500.png'),
+    path.join(PLAY_STORE_MID_DIR, 'feature-graphic-1024x500.png'),
+  );
+  console.log('Wrote play-store-mid/feature-graphic-1024x500.png');
+
+  for (const existing of fs.readdirSync(destScreenshots)) {
+    if (existing.endsWith('.png')) {
+      fs.unlinkSync(path.join(destScreenshots, existing));
+    }
+  }
+  for (const shot of SHOTS) {
+    fs.copyFileSync(path.join(srcDir, shot.file), path.join(destScreenshots, shot.file));
+    console.log(`Wrote play-store-mid/screenshots/${shot.file}`);
+  }
+}
+
 async function createComparisonSheet() {
   const thumbW = 240;
   const thumbH = 427;
@@ -1457,6 +1964,11 @@ async function createComparisonSheet() {
       label: 'SET C · UPRIGHT PANORAMA (SHOTS 1 TO 3 CONNECTED)',
       note: 'Upright phones · Continuous background curve, ribbon, and bridge cards across shots 1 to 3',
     },
+    {
+      key: 'panorama-mid',
+      label: 'SET D · MID PANORAMA (SHOTS 2 TO 4 CONNECTED)',
+      note: 'Shot 1 and Shot 5 standalone · Continuous background curve, ribbon, and bridge cards across shots 2 to 4',
+    },
   ];
 
   const canvasH = 72 + sectionH * variants.length + 24;
@@ -1465,7 +1977,7 @@ async function createComparisonSheet() {
   const titleSvg = Buffer.from(
     `<svg width="${canvasW}" height="72" xmlns="http://www.w3.org/2000/svg">
       <text x="${padX}" y="48" fill="#17181C" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="700">
-        Enzuna Play Store Variants · Upright vs. Tilted vs. Upright Panorama
+        Enzuna Play Store Variants · Upright vs. Tilted vs. Panorama vs. Mid Panorama
       </text>
     </svg>`,
   );
@@ -1579,12 +2091,56 @@ async function createComparisonSheet() {
     .toFile(path.join(VARIANTS_DIR, 'panorama-strip-preview.png'));
 
   console.log('Wrote play-store/variants/panorama-strip-preview.png');
+
+  // Close-up preview of Set D Shots 2-4 as Google Play displays them (12px gap)
+  const midCloseComposites = [
+    {
+      input: Buffer.from(
+        `<svg width="${closeCanvasW}" height="46" xmlns="http://www.w3.org/2000/svg">
+          <text x="${closePad}" y="32" fill="#16325B" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" letter-spacing="1.1">
+            SET D · PLAY LISTING PREVIEW (SHOTS 2 TO 4 WITH PLAY STORE GAP)
+          </text>
+        </svg>`,
+      ),
+      top: closePad - 10,
+      left: 0,
+    },
+  ];
+  for (let i = 1; i <= 3; i++) {
+    const buf = await sharp(path.join(VARIANTS_DIR, 'panorama-mid', SHOTS[i].file))
+      .resize(closeW, closeH)
+      .png()
+      .toBuffer();
+    midCloseComposites.push({
+      input: buf,
+      top: closePad + 46,
+      left: closePad + (i - 1) * (closeW + playGap),
+    });
+  }
+  await sharp({
+    create: {
+      width: closeCanvasW,
+      height: closeCanvasH,
+      channels: 3,
+      background: { r: 255, g: 255, b: 255 },
+    },
+  })
+    .composite(midCloseComposites)
+    .png({ compressionLevel: 9 })
+    .toFile(path.join(VARIANTS_DIR, 'panorama-mid-strip-preview.png'));
+
+  console.log('Wrote play-store/variants/panorama-mid-strip-preview.png');
 }
 
 function applyVariant(variantName) {
-  if (variantName !== 'upright' && variantName !== 'tilted' && variantName !== 'panorama') {
+  if (
+    variantName !== 'upright' &&
+    variantName !== 'tilted' &&
+    variantName !== 'panorama' &&
+    variantName !== 'panorama-mid'
+  ) {
     throw new Error(
-      `Invalid variant "${variantName}". Use --apply upright, --apply tilted, or --apply panorama.`,
+      `Invalid variant "${variantName}". Use --apply upright, --apply tilted, --apply panorama, or --apply panorama-mid.`,
     );
   }
   const srcDir = path.join(VARIANTS_DIR, variantName);
@@ -1629,11 +2185,13 @@ async function main() {
     await renderVariant({ browser, variantName: 'upright', tilted: false, phones, stylesCss });
     await renderVariant({ browser, variantName: 'tilted', tilted: true, phones, stylesCss });
     await renderPanoramaVariant({ browser, phones, stylesCss });
+    await renderMidPanoramaVariant({ browser, phones, stylesCss });
   } finally {
     await browser.close();
   }
 
   await createComparisonSheet();
+  publishMidPanoramaFolder();
 }
 
 main().catch((err) => {

@@ -18,7 +18,11 @@ npm run play-store:variants
 node create-play-store-variants.mjs --apply upright
 node create-play-store-variants.mjs --apply tilted
 node create-play-store-variants.mjs --apply panorama
+node create-play-store-variants.mjs --apply panorama-mid
 ```
+
+The mid panorama set is also copied into [`../play-store-mid/`](../play-store-mid/) as a separate upload folder. Shot 1 and shot 5 stay standalone, and shots 2 to 4 connect.
+
 
 ## Files
 

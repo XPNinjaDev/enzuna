@@ -11,27 +11,40 @@ Enzuna
 ## Short description (max 80 characters)
 
 ```text
-Remember the people who matter with private notes and gentle reminders.
+A private relationship notebook for notes, birthdays, and gentle reminders.
 ```
 
 ## Full description
 
 ```text
-Enzuna is a private relationship notebook that helps you remember the details that make staying in touch feel natural.
+Enzuna is a private relationship notebook for the people you care about. It helps you remember the small details, stories, and dates that make staying in touch feel natural, without turning your friendships into a sales pipeline.
 
-Bring in people from your phone contacts, keep thoughtful notes about the things that matter to them, and set gentle reminders for birthdays, follow-ups, and check-ins.
+Start from your phone contacts, jot down what matters after a catch-up, and let Enzuna surface gentle reminders at your own pace.
 
-With Enzuna you can:
+A calm Today view
+• See birthdays for your contacts, plus partners, kids, and pets you want to remember
+• Catch first-met anniversaries, due follow-ups, and gentle check-in nudges in one quiet place
+• Stays uncluttered until there is actually something worth remembering
 
-• See upcoming birthdays, follow-ups, and check-ins in one calm Today view
-• Find and organize people from your phone contacts
-• Remember family members, preferences, important moments, and life events
-• Schedule local reminders so thoughtful follow-ups do not slip away
-• Keep your relationship notebook stored on your device
+Remember the little details
+• Keep dated private notes on each profile after a coffee, call, or dinner
+• Save family and close ones (partners, parents, siblings, kids, and pets) and link them to contacts
+• Track gift ideas, favorite places, topics they love, and things to avoid
+• Record how you met, when you last caught up, and personal details alongside your phone contacts
 
-Your notebook is private by design. Enzuna has no account and no ads. Contact and relationship information stays on your device. Enzuna collects only anonymous usage statistics to improve the app, and you can turn this off in Settings. If you choose to send feedback or use online place search, the information needed for that action is sent over the internet as explained in Enzuna's privacy policy (https://enzuna.app/privacy).
+Stay in touch on your terms
+• Schedule one-off or repeating follow-ups with local reminders so thoughtful promises do not slip away
+• Pick your own check-in rhythm (from every month to once a year), snooze a nudge for later, or mute check-ins for anyone
+• Organize your circle into private lists like Family, Close Friends, or Work, and sort by last in touch or recently updated
 
-Enzuna is built for people who want to be more thoughtful without turning relationships into a sales pipeline.
+Private by design
+• No account, no cloud sync, and no ads
+• Your contacts, notes, lists, and reminders stay on your device
+• Export a backup file you control whenever you want, and restore it if you switch phones
+
+Enzuna collects anonymous usage statistics to improve the app (which you can turn off in Settings) and crash reports to fix bugs, never your contact names, notes, or search queries. Optional features like sending feedback, subscribing to release emails, or online place search send data only when you choose to use them. Full details: https://enzuna.app/privacy
+
+Built for people who want to be more thoughtful, quietly and on their own terms.
 ```
 
 ## Privacy policy URL
