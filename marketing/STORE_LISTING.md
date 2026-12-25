@@ -5,35 +5,36 @@ Use this text in Play Console when creating the Enzuna listing. The full descrip
 ## App name
 
 ```text
-Enzuna
+Enzuna - Personal CRM App
 ```
 
 ## Short description (max 80 characters)
 
 ```text
-A private relationship notebook for notes, birthdays, and gentle reminders.
+Private personal CRM for friends: remember details and stay in touch.
 ```
 
 ## Full description
 
 ```text
-Enzuna is a private relationship notebook for the people you care about. It helps you remember the small details, stories, and dates that make staying in touch feel natural, without turning your friendships into a sales pipeline.
+Enzuna is a free, private personal CRM for friends, family and colleagues. It is a relationship notebook for the people you care about: remember the small details, stories, and dates that make staying in touch feel natural, without turning friendships into a sales pipeline. There is no account, no cloud sync, and no ads.
 
 Start from your phone contacts, jot down what matters after a catch-up, and let Enzuna surface gentle reminders at your own pace.
 
 A calm Today view
 • See birthdays for your contacts, plus partners, kids, and pets you want to remember
+• Keep birthday reminders, notes, and gift ideas ready for the dates that matter
 • Catch first-met anniversaries, due follow-ups, and gentle check-in nudges in one quiet place
 • Stays uncluttered until there is actually something worth remembering
 
 Remember the little details
-• Keep dated private notes on each profile after a coffee, call, or dinner
+• Keep dated private contact notes on each profile after a coffee, call, or dinner
 • Save family and close ones (partners, parents, siblings, kids, and pets) and link them to contacts
 • Track gift ideas, favorite places, topics they love, and things to avoid
 • Record how you met, when you last caught up, and personal details alongside your phone contacts
 
 Stay in touch on your terms
-• Schedule one-off or repeating follow-ups with local reminders so thoughtful promises do not slip away
+• Keep in touch with friends by scheduling one-off or repeating follow-ups with local reminders so thoughtful promises do not slip away
 • Pick your own check-in rhythm (from every month to once a year), snooze a nudge for later, or mute check-ins for anyone
 • Organize your circle into private lists like Family, Close Friends, or Work, and sort by last in touch or recently updated
 
@@ -59,6 +60,7 @@ https://enzuna.app/privacy
 | ----- | ----- |
 | Type | App |
 | Category | Productivity |
+| Tags | Lifestyle, Notebook, Productivity |
 | Contains ads | No |
 | App price | Free |
 
